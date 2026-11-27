@@ -526,6 +526,7 @@ for (const state of ['unconfigured', 'missing', 'empty']) {
       refresh: async () => { refreshes++; },
     });
     const actionsSource = readFileSync(require.resolve('../features/workspace/actions.mjs'), 'utf8')
+      .replace(/\r\n?/g, '\n')
       .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
     vm.runInContext(actionsSource + '\nbindWorkspaceActions({ load: refresh, showDoctor: async () => {} });', context);
     context.fixture = { workspace: state === 'unconfigured' ? '' : 'D:/workspace', projects: [], workspaceUnavailable: state === 'missing' };
