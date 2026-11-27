@@ -235,7 +235,7 @@ function render() {
   const entryNoteText = cmsEntryNoteText || portalEntryNoteText;
   projectEntryNote.hidden = !entryNoteText;
   projectEntryNote.textContent = entryNoteText;
-  const openLabel = cmsEntryNoteText ? '打开 CMS 测试登录' : '打开项目页面';
+  const openLabel = '打开项目页面';
   open.textContent = openLabel;
   const startup = info?.startup;
   const startupPending = startup && startup.stage !== 'ready';

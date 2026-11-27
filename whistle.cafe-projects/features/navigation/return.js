@@ -157,6 +157,20 @@
       location.replace(target.url);
       return;
     }
+    if (current === target.project && (current === 'cms' || current === 'newcms')
+        && !bootstrap.test(route) && route !== '/' && !state.loginSeen) {
+      let authenticated = true;
+      try {
+        authenticated = current === 'cms' ? Boolean(storage?.getItem('Token_berCafe'))
+          : Boolean(JSON.parse(storage?.getItem('cybercafe_newcms_user') || '{}').userinfo_newCms?.token);
+      } catch { authenticated = false; }
+      if (!authenticated) {
+        state.loginSeen = true;
+        save();
+        location.replace(new URL('/cybercafe-cms/#/testLogin', ORIGIN).href);
+        return;
+      }
+    }
     const isBootstrap = route === '/' || bootstrap.test(route);
     if (isBootstrap) {
       if (!state.loginSeen) { state.loginSeen = true; save(); }

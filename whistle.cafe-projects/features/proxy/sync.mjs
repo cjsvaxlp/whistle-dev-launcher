@@ -2,7 +2,7 @@
 // 把本地开发服务同步到 Whistle：生成一条托管规则，并写出面板/徽标共用的状态文件。
 // 由插件定期调用，错误显示在面板上。
 import { execFile } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -29,8 +29,6 @@ const RETURN_JS = join(here, '../navigation/return.js');
 const PORTAL_HTML = join(here, '../navigation/portal.html');
 const PORTAL_JS = join(here, '../navigation/portal.js');
 const BADGE_HTML = join(here, '../badge/badge.html');
-const BADGE_JS = join(here, '../badge/badge.js');
-const BADGE_CSS = join(here, '../badge/badge.css');
 const PROJECT_RE = /^cybercafe-[a-z0-9-]+$/;
 const prefixOf = project => `/cybercafe-${project}/`;
 
@@ -281,15 +279,15 @@ export function buildRule(projects, locals, compat = {}) {
     `${HOST}/__cafe/login-targets.js ${ruleUrl('file', LOGIN_TARGETS_JS)}`,
     `${HOST}/__cafe/return.js ${ruleUrl('file', RETURN_JS)}`,
     `${HOST}/__cafe/portal.js ${ruleUrl('file', PORTAL_JS)}`,
-    `${HOST}/__cafe/badge.js ${ruleUrl('file', BADGE_JS)}`,
-    `${HOST}/__cafe/badge.css ${ruleUrl('file', BADGE_CSS)}`,
+    `${HOST}/__cafe/badge.js cafe-projects://badge-js`,
+    `${HOST}/__cafe/badge.css cafe-projects://badge-css`,
     `${HOST}/__cafe/state.json ${ruleUrl('file', stateFile)}`,
   ];
   for (const project of new Set([...projects, 'power', 'cms', 'newcms'])) {
     lines.push(`${HOST}${prefixOf(project)} ${ruleUrl('htmlPrepend', project === 'power' ? PORTAL_HTML : RETURN_HTML)}`);
   }
   for (const project of projects) {
-    lines.push(`${HOST}${prefixOf(project)} ${ruleUrl('htmlAppend', BADGE_HTML)}`);
+    lines.push(`${HOST}${prefixOf(project)} htmlAppend://{cafe-badge-html}`);
   }
   // Store the current project before the business app redirects to the shared
   // power login. The cookie survives that redirect; power/cms/newcms are
@@ -323,6 +321,7 @@ export function buildRule(projects, locals, compat = {}) {
     lines.push(`${HOST}${prefixOf(project)} http://127.0.0.1:${port}/ reqHeaders://host=127.0.0.1:${port} cache://no-store resHeaders://x-cafe-local=${project}-${port}-${pid || 0}`);
     lines.push(`${HOST}${prefixOf(project)} ${ruleUrl('resReplace', compatFile(project))}`);
   }
+  lines.push('``` cafe-badge-html', readFileSync(BADGE_HTML, 'utf8'), '```');
   return lines.join('\n');
 }
 

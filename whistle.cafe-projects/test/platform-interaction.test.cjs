@@ -232,18 +232,18 @@ for (const project of ['store', 'hub']) {
 }
 
 
-test('newcms 走 CMS 登录，登录后进入 newcms 商品列表', () => {
+test('newcms 打开指定商品列表并携带登录回跳目标', () => {
   const url = new URL(projectPageUrl('newcms'));
-  assert.equal(url.pathname, '/cybercafe-cms/');
-  assert.equal(url.hash, '#/testLogin');
+  assert.equal(url.pathname, '/cybercafe-newcms/');
+  assert.equal(url.hash, '#/bercafe/product/productlist');
   assert.equal(url.searchParams.get('__cafe_return'),
     '/cybercafe-newcms/#/bercafe/product/productlist');
 });
 
-test('cms 走 CMS 登录，登录后进入 CMS 商品列表', () => {
+test('cms 打开指定商品列表并携带登录回跳目标', () => {
   const url = new URL(projectPageUrl('cms'));
   assert.equal(url.pathname, '/cybercafe-cms/');
-  assert.equal(url.hash, '#/testLogin');
+  assert.equal(url.hash, '#/businessManagement/product/productList');
   assert.equal(url.searchParams.get('__cafe_return'),
     '/cybercafe-cms/#/businessManagement/product/productList');
 });
@@ -415,3 +415,18 @@ test('power 普通页面不轮询，之后同页跳到登录入口才启动有�
   assert.equal([...page.timers.values()].filter(timer => timer.delay === 1200).length, 1);
   assert.equal(page.requests(), 0);
 });
+
+for (const project of ['cms', 'newcms']) {
+  for (const authenticated of [false, true]) {
+    test(`${project}: project entry ${authenticated ? 'keeps authenticated target' : 'opens test login and retains target'}`, () => {
+      const url = projectPageUrl(project);
+      const values = new Map();
+      if (authenticated) values.set(project === 'cms' ? 'Token_berCafe' : 'cybercafe_newcms_user',
+        project === 'cms' ? 'session-token' : JSON.stringify({ userinfo_newCms: { token: 'session-token' } }));
+      const page = returnPage(url, values);
+      assert.equal(page.redirects.length, authenticated ? 0 : 1);
+      if (!authenticated) assert.equal(page.redirects[0], 'https://cloudgametest2.migufun.com:18443/cybercafe-cms/#/testLogin');
+      assert.equal(page.window.__cafeReturn.read().project, project);
+    });
+  }
+}
