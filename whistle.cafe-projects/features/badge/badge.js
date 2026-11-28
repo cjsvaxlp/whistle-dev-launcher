@@ -60,6 +60,7 @@
   let state = null;
   let failed = false;
   let timer = null;
+  let suspended = false;
   let refreshing = false;
   let localConfirmed = false;
 
@@ -153,7 +154,7 @@
   }
 
   async function refresh() {
-    if (refreshing || document.hidden) return;
+    if (refreshing || suspended || document.hidden) return;
     refreshing = true;
     try {
       const response = await fetch('/__cafe/state.json?t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(5000) });
@@ -205,12 +206,19 @@
       pill.setAttribute('aria-expanded', 'false');
     }
   });
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) refresh();
-  });
+  function stopPolling() {
+    if (timer !== null) window.clearInterval(timer);
+    timer = null;
+  }
+  function resumePolling() {
+    if (suspended || document.hidden) { stopPolling(); return; }
+    if (timer === null) timer = window.setInterval(refresh, window.__cafeBadgeTiming.refreshInterval);
+    refresh();
+  }
+  document.addEventListener('visibilitychange', resumePolling);
+  window.addEventListener('pagehide', () => { suspended = true; stopPolling(); });
+  window.addEventListener('pageshow', () => { suspended = false; resumePolling(); });
 
   setCollapsed(isCollapsed());
-  refresh();
-  timer = window.setInterval(refresh, 5000);
-  window.addEventListener('pagehide', () => window.clearInterval(timer), { once: true });
+  resumePolling();
 })();

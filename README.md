@@ -147,7 +147,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/rules/` | 规则预览、复制和内嵌编辑器。 |
 | `features/whistle/` | Whistle 重启、规则查询与代理关闭清理。 |
 | `features/window-controls/` | 桌面工具栏拖动和 Windows 窗口按钮。 |
-| `features/badge/` | 测试页环境徽标。 |
+| `features/badge/` | 测试页环境徽标；`timing.js` 统一刷新周期和确认有效期，页面隐藏时暂停轮询，从前进后退缓存恢复时重启。 |
 | `features/proxy/` | 服务检测、规则同步和浏览器访问确认。 |
 | `features/startup/` | 启动进度、失败原因和超时。 |
 | `features/dependencies/` | 依赖安装、任务状态和安装后启动。 |
