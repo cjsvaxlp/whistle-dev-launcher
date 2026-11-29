@@ -72,11 +72,28 @@ fn startup_backup_row(current: Value, previous: &[Value]) -> Value {
     current
 }
 
+fn system_proxy_matches(text: &str) -> bool {
+    let value = |key: &str| text.lines().find_map(|line| {
+        let (name, value) = line.trim().split_once(':')?;
+        (name.trim() == key).then(|| value.trim())
+    });
+    value("ProxyAutoConfigEnable") == Some("1")
+        && value("ProxyAutoConfigURLString") == Some(PAC)
+        && value("HTTPEnable") != Some("1")
+        && value("HTTPSEnable") != Some("1")
+}
+
 pub fn enable() -> Result<(), String> {
     let _lock = LOCK.lock().map_err(|e| e.to_string())?;
     if QUITTING.load(Ordering::Acquire) || PAUSED.load(Ordering::Acquire) { return Ok(()); }
     let path = backup_path()?;
-    if ACTIVE.load(Ordering::Acquire) { return Ok(()); }
+    if ACTIVE.load(Ordering::Acquire) {
+        let output = Command::new("/usr/sbin/scutil").arg("--proxy").output().map_err(|e| e.to_string())?;
+        if !output.status.success() { return Err("无法检查当前系统代理配置。".into()); }
+        if system_proxy_matches(&String::from_utf8_lossy(&output.stdout)) { return Ok(()); }
+        ACTIVE.store(false, Ordering::Release);
+        return Err("系统代理已被其他软件或网络切换更改，Whistle 接管已失效。请点击「重新接管系统代理」；使用 TUN 时还需检查其路由与 DNS。".into());
+    }
     // Carry the original settings forward when an interrupted session still
     // owns the PAC. Restoring and re-enabling separately would prompt twice.
     let previous = if path.exists() {
@@ -212,6 +229,15 @@ pub fn monitor(app: tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn checks_real_pac_and_external_proxy_changes() {
+        let valid = format!("  ProxyAutoConfigEnable : 1\n  ProxyAutoConfigURLString : {PAC}\n  HTTPEnable : 0\n  HTTPSEnable : 0");
+        assert!(system_proxy_matches(&valid));
+        assert!(!system_proxy_matches(&valid.replace("Enable : 1", "Enable : 0")));
+        assert!(!system_proxy_matches(&valid.replace(PAC, "http://other/pac")));
+        assert!(!system_proxy_matches(&valid.replace("HTTPSEnable : 0", "HTTPSEnable : 1")));
+        assert!(!system_proxy_matches(""));
+    }
     #[test]
     fn restarting_keeps_original_backup_only_for_our_pac() {
         let original = json!({"service":"Wi-Fi","url":"http://vpn/pac","pac":true,"web":true,"secureweb":true,"discovery":false});

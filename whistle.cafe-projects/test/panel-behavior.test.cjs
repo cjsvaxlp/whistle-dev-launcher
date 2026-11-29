@@ -541,3 +541,21 @@ for (const state of ['unconfigured', 'missing', 'empty']) {
     assert.equal(nodes.get('#save-workspace').disabled, false);
   });
 }
+
+test('系统代理失效仅提示，用户点击才重新接管，恢复后隐藏入口', async () => {
+  const state = { mode: 'system', supported: true, browserEnabled: false, status: { error: '系统代理已被更改' } };
+  const requests = [];
+  const { context, nodes } = harness('../features/system-proxy/client.mjs', {
+    window: { cafeDesktop: true, addEventListener() {} },
+    fetch: async () => ({ ok: true, json: async () => state }),
+    post: async path => { requests.push(path); state.status = { mode: 'system', pending: false }; return { ok: true, json: async () => state }; },
+  });
+  await context.bindProxyMode();
+  const retry = nodes.get('#retry-system-proxy');
+  assert.equal(retry.hidden, false);
+  assert.deepEqual(requests, []);
+  await retry.click();
+  assert.deepEqual(requests, ['./api/proxy-mode/system']);
+  assert.equal(retry.hidden, true);
+  assert.equal(retry.disabled, false);
+});
