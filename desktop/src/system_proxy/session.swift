@@ -1,6 +1,7 @@
 // An unprivileged child of the desktop app. Authorization stays in memory and
 // is reused by SystemConfiguration; no password or authorization token is saved.
 import Foundation
+import AppKit
 import Security
 import SystemConfiguration
 
@@ -62,6 +63,19 @@ final class ProxySession {
         }
         // Reading and no-op requests do not need an authorization prompt.
         if try changes().isEmpty { return 0 }
+        // This executable is a pipe-driven child, not the foreground Tauri app.
+        // Register as an accessory app before asking SecurityAgent for UI, so
+        // the authorization dialog can take keyboard focus without another click.
+        let parent = NSRunningApplication(processIdentifier: getppid())
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        if #available(macOS 14.0, *) { app.activate() }
+        else { app.activate(ignoringOtherApps: true) }
+        let deadline = Date(timeIntervalSinceNow: 0.5)
+        while !NSRunningApplication.current.isActive && Date() < deadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02))
+        }
+        defer { parent?.activate(options: []) }
         guard SCPreferencesLock(prefs, true) else { throw failure("网络设置授权未完成或配置被占用") }
         defer { SCPreferencesUnlock(prefs) }
         SCPreferencesSynchronize(prefs)
