@@ -38,7 +38,7 @@ pub fn request_exit(app: &AppHandle) {
         let result = {
             let _operation = operation_lock();
             clean_up(
-                crate::services::stop_project_services,
+                crate::services::stop_for_exit,
                 || {
                     #[cfg(target_os = "macos")]
                     crate::system_proxy::restore()?;
@@ -56,6 +56,10 @@ pub fn request_exit(app: &AppHandle) {
                 app.exit(0);
             }
             Err(error) => {
+                let error = match crate::services::cancel_exit() {
+                    Ok(()) => error,
+                    Err(recovery) => format!("{error}；恢复项目操作失败：{recovery}"),
+                };
                 // Leave the monitor paused: it must not replace the restored
                 // settings while the user handles a failed exit.
                 EXITING.store(false, Ordering::Release);

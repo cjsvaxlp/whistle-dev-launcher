@@ -10,3 +10,10 @@ tauri-build = "2"
 serde_json = "1"
 tauri = { version = "2", features = ["tray-icon"] }
 rfd = "0.15"
+
+# Shared by macOS and Windows installers; keep development builds debuggable.
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

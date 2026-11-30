@@ -95,6 +95,9 @@ pub fn enable() -> Result<(), String> {
     })();
     if let Err(error) = save { let _ = fs::remove_file(&temporary); return Err(error); }
     if let Err(error) = session::apply(&json!(rows), false) {
+        // The timeout dialog was dismissed. Retain recovery data, but do not
+        // immediately create another authorization prompt through rollback.
+        if session::timed_out(&error) { return Err(error); }
         if let Err(rollback) = restore_file(&path) { return Err(format!("{error}；恢复失败：{rollback}")); }
         return Err(error);
     }

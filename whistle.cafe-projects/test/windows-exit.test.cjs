@@ -3,6 +3,36 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 
+for (const [label, rows, stopped] of [
+  ['only zombies', '22 S\n123 Z\n123 Z+', true],
+  ['group already removed', '22 S\n124 S', true],
+  ['live member still exists', '123 Z\n123 S', false],
+  ['invalid process listing', 'invalid', false],
+  ['empty process listing', '', false],
+  ['process listing unavailable', null, false],
+]) {
+  test(`POSIX group EPERM: ${label}`, async () => {
+    const denied = Object.assign(new Error('kill EPERM'), { code: 'EPERM' });
+    const { promisify } = require('node:util');
+    const execFile = () => {};
+    execFile[promisify.custom] = async (command, args) => {
+      assert.equal(command, '/bin/ps');
+      assert.deepEqual(Array.from(args), ['-axo', 'pgid=,stat=']);
+      if (rows === null) throw new Error('ps failed');
+      return { stdout: rows };
+    };
+    const context = vm.createContext({
+      module: { exports: {} },
+      process: { kill: (pid, signal) => { assert.equal(pid, -123); assert.equal(signal, 0); throw denied; } },
+      require: name => name === 'node:child_process' ? { execFile } : require(name),
+    });
+    vm.runInContext(readFileSync(require.resolve('../shared/process/group.cjs'), 'utf8'), context);
+    const action = context.module.exports.signalGroup(123, 0);
+    if (stopped) assert.equal(await action, false);
+    else await assert.rejects(action, error => error === denied);
+  });
+}
+
 // Run the actual route with Windows configuration. A disappeared checkout must
 // not prevent registry-based cleanup or cause any external process discovery.
 for (const platform of ['darwin', 'win32']) for (const failed of [false, true]) {
@@ -13,7 +43,7 @@ for (const platform of ['darwin', 'win32']) for (const failed of [false, true]) 
     const context = vm.createContext({
       authorized: () => true,
       json: (response, status, data) => Object.assign(response, { status, data }),
-      stoppingServices: false, changingWorkspace: false, isWindows: platform === 'win32',
+      URL, shutdownOwner: null, stoppingServices: false, changingWorkspace: false, isWindows: platform === 'win32',
       cancelInstalls() {}, operations: new Set(),
       listProjects() { throw Object.assign(new Error('checkout deleted'), { code: 'ENOENT' }); },
       runSync() { throw new Error('must not scan or sync before cleanup'); },
@@ -39,12 +69,13 @@ for (const isWindows of [false, true]) {
       jobs: new Map([['demo', job]]), isWindows,
       Date: { now: () => now },
       delay: async () => { now += 1000; if (!alive) job.exited = true; },
-      process: { kill(pid, signal) {
-        assert.equal(pid, -123);
+      signalGroup: async (pid, signal) => {
+        assert.equal(pid, 123);
         if (fail) throw new Error('stop failed');
-        if (!alive) throw Object.assign(new Error('gone'), { code: 'ESRCH' });
+        if (!alive) return false;
         if (signal === 'SIGKILL') { forced = true; alive = false; }
-      } },
+        return true;
+      },
       run: async (command, args, options) => {
         assert.equal(command, 'taskkill.exe');
         assert.deepEqual(Array.from(args), ['/PID', '123', '/T', '/F']);
@@ -63,3 +94,108 @@ for (const isWindows of [false, true]) {
     if (!isWindows) assert.equal(forced, true);
   });
 }
+
+test('desktop shutdown guard outlives stop-all and releases on cancel or owner exit', async () => {
+  const source = readFileSync(require.resolve('../features/projects/server.cjs'), 'utf8');
+  const helpers = source.slice(source.indexOf('let stoppingServices ='), source.indexOf('let changingWorkspace ='));
+  const handler = source.slice(source.indexOf('async function stopAllServices('), source.indexOf('\nmodule.exports'));
+  let alive = true;
+  const context = vm.createContext({
+    URL, authorized: () => true, isRunning: () => alive,
+    json: (response, status, data) => Object.assign(response, { status, data }),
+    changingWorkspace: false, cancelInstalls: async () => {}, operations: new Set(), stopLaunchedServices: async () => {},
+  });
+  vm.runInContext(helpers + handler, context);
+  const response = {};
+  await context.stopAllServices({ url: '/api/stop-all?desktop_pid=123' }, response);
+  assert.equal(response.status, 200);
+  assert.equal(context.isStoppingServices(), true);
+  context.cancelShutdown({ url: '/api/shutdown/cancel?desktop_pid=999' }, {});
+  assert.equal(context.isStoppingServices(), true);
+  context.cancelShutdown({ url: '/api/shutdown/cancel?desktop_pid=123' }, {});
+  assert.equal(context.isStoppingServices(), false);
+  await context.stopAllServices({ url: '/api/stop-all?desktop_pid=123' }, {});
+  alive = false;
+  assert.equal(context.isStoppingServices(), false);
+});
+
+test('manual cleanup uses the shared desktop policy and preserves configuration and linked files', async t => {
+  const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, symlinkSync } = require('node:fs');
+  const { tmpdir } = require('node:os');
+  const { join } = require('node:path');
+  const root = mkdtempSync(join(tmpdir(), 'cafe-cleanup-'));
+  const stateDir = join(root, 'data');
+  mkdirSync(join(stateDir, 'logs/archive'), { recursive: true });
+  const removed = ['state.json', 'cafe.pac', 'compat-demo.json', 'workspace.123.tmp', 'proxy-mode-status.123.tmp'];
+  const kept = ['workspace', 'workspaces.json', 'preferences.json', 'proxy-mode', 'proxy-disabled', 'system-proxy-backup.json', 'other.tmp'];
+  for (const name of [...removed, ...kept]) writeFileSync(join(stateDir, name), 'saved');
+  writeFileSync(join(root, 'external'), 'saved');
+  if (process.platform !== 'win32') symlinkSync(join(root, 'external'), join(stateDir, 'compat-linked.json'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const context = vm.createContext({
+    module: { exports: {} },
+    require(name) {
+      if (name.endsWith('/config.cjs')) return { stateDir };
+      if (name === './generated.json') return require('../features/cleanup/generated.json');
+      if (name.endsWith('/http.cjs')) return { authorized: () => true, json: (response, status, data) => Object.assign(response, { status, data }) };
+      if (name.endsWith('/launcher.cjs')) return { hasLaunchedServices: () => false };
+      if (name.endsWith('/projects/server.cjs')) return {
+        snapshot: () => ({ projects: [] }), jobs: new Map(), isProjectBusy: () => false,
+        runSync: async () => {}, isChangingWorkspace: () => false, isStoppingServices: () => false,
+      };
+      return require(name);
+    },
+  });
+  vm.runInContext(readFileSync(require.resolve('../features/cleanup/server.cjs'), 'utf8'), context);
+  const response = {};
+  await context.module.exports.cleanGeneratedFiles({}, response);
+  assert.equal(response.status, 200);
+  for (const name of ['logs', ...removed]) assert.equal(existsSync(join(stateDir, name)), false, name);
+  for (const name of kept) assert.equal(readFileSync(join(stateDir, name), 'utf8'), 'saved', name);
+  assert.equal(readFileSync(join(root, 'external'), 'utf8'), 'saved');
+  rmSync(stateDir, { recursive: true, force: true });
+  const empty = {};
+  await context.module.exports.cleanGeneratedFiles({}, empty);
+  assert.equal(empty.status, 200);
+  assert.equal(empty.data.removed, 0);
+});
+
+test('losing plugin IPC stops a real service and its detached-output worker before removing logs markers', { timeout: 15000 }, async t => {
+  const { spawn, execFileSync } = require('node:child_process');
+  const { once } = require('node:events');
+  const { setTimeout: delay } = require('node:timers/promises');
+  const { mkdtempSync, existsSync, rmSync } = require('node:fs');
+  const { tmpdir } = require('node:os');
+  const { join } = require('node:path');
+  const root = mkdtempSync(join(tmpdir(), 'cafe-disconnect-'));
+  const file = join(root, 'demo.log');
+  const session = spawn(process.execPath, [require.resolve('../features/logs/session.cjs')], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+  let pid;
+  t.after(() => {
+    if (pid) {
+      try {
+        if (process.platform === 'win32') execFileSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+        else process.kill(-pid, 'SIGKILL');
+      } catch {}
+    }
+    session.kill();
+    rmSync(root, { recursive: true, force: true });
+  });
+  await once(session, 'spawn');
+  const started = once(session, 'message');
+  const worker = "process.on('SIGTERM',()=>{});setInterval(()=>{},1000)";
+  const service = `process.on('SIGTERM',()=>{});const w=require('node:child_process').spawn(process.execPath,['-e',${JSON.stringify(worker)}],{stdio:'ignore'});console.log(w.pid);setInterval(()=>{},1000)`;
+  session.send({ type: 'start', id: 1, file, command: process.execPath, args: ['-e', service], options: { cwd: root, env: process.env } });
+  const [message] = await started;
+  assert.equal(message.type, 'started');
+  pid = message.pid;
+  for (let i = 0; i < 200 && !/\d+/.test(readFileSync(file, 'utf8')); i++) await delay(10);
+  const workerPid = Number(readFileSync(file, 'utf8').trim());
+  assert.ok(workerPid > 1);
+  assert.equal(existsSync(file + '.pid'), true);
+  const ended = once(session, 'exit');
+  session.disconnect();
+  await ended;
+  assert.equal(existsSync(file + '.pid'), false);
+  for (const child of [pid, workerPid]) assert.throws(() => process.kill(child, 0), { code: 'ESRCH' });
+});

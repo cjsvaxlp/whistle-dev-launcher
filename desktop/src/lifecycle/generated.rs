@@ -1,14 +1,18 @@
 //! Remove only reproducible runtime files after all managed writers have stopped.
 use std::{fs, io, path::Path};
 
-fn generated(name: &str) -> bool {
-    matches!(name, "logs" | "cache" | "tmp" | "state.json" | "cafe.pac" | "proxy-mode-status.json")
-        || (name.starts_with("compat-") && name.ends_with(".json"))
-        || (["state.json.", "workspace.", "system-proxy-backup.json."].iter()
-            .any(|prefix| name.starts_with(prefix)) && name.ends_with(".tmp"))
+fn generated(name: &str, policy: &serde_json::Value) -> bool {
+    policy["names"].as_array().is_some_and(|names| names.iter().any(|item| item.as_str() == Some(name)))
+        || policy["patterns"].as_array().is_some_and(|patterns| patterns.iter().any(|item| {
+            let Some((prefix, suffix)) = item.as_str().and_then(|pattern| pattern.split_once('*')) else { return false; };
+            name.strip_prefix(prefix).and_then(|middle| middle.strip_suffix(suffix))
+                .is_some_and(|middle| !middle.is_empty() && middle.bytes().all(|ch| ch.is_ascii_alphanumeric() || ch == b'-'))
+        }))
 }
 
 pub(super) fn clear(directory: &Path) -> Result<(), String> {
+    let policy: serde_json::Value = serde_json::from_str(include_str!("../../../whistle.cafe-projects/features/cleanup/generated.json"))
+        .map_err(|error| error.to_string())?;
     match fs::symlink_metadata(directory) {
         Ok(info) if info.file_type().is_symlink() => return Err("应用数据目录是符号链接，已取消清理。".into()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
@@ -24,7 +28,7 @@ pub(super) fn clear(directory: &Path) -> Result<(), String> {
     for entry in entries {
         let result = (|| -> io::Result<()> {
             let entry = entry?;
-            if !generated(&entry.file_name().to_string_lossy()) { return Ok(()); }
+            if !generated(&entry.file_name().to_string_lossy(), &policy) { return Ok(()); }
             // Never follow a link into a workspace or another application's data.
             let kind = entry.file_type()?;
             if kind.is_symlink() { return Ok(()); }
