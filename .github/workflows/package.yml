@@ -41,6 +41,8 @@ jobs:
         run: npm --prefix whistle.cafe-projects test
       - name: Test desktop
         run: cargo test --locked --release --manifest-path desktop/Cargo.toml
+      - name: Prepare script minifier
+        run: npm install --global terser
       - name: Build DMG
         run: ./scripts/commands/打包.command --mac-only
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,4 @@
+{
+  "names": ["logs", "cache", "tmp", "state.json", "cafe.pac", "proxy-mode-status.json"],
+  "patterns": ["compat-*.json", "state.json.*.tmp", "workspace.*.tmp", "system-proxy-backup.json.*.tmp", "proxy-mode-status.*.tmp"]
+}

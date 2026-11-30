@@ -24,6 +24,17 @@ const STALE_AFTER = 30000;
 const { jobs, startInstall, cancelInstalls } = require('../dependencies/installer.cjs');
 const operations = new Set();
 let stoppingServices = false;
+let shutdownOwner = null;
+function isStoppingServices() {
+  if (shutdownOwner && !isRunning(shutdownOwner)) shutdownOwner = null;
+  return stoppingServices || shutdownOwner !== null;
+}
+function cancelShutdown(request, response) {
+  if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作。' });
+  const owner = Number(new URL(request.url, 'http://localhost').searchParams.get('desktop_pid'));
+  if (owner === shutdownOwner) shutdownOwner = null;
+  return json(response, 200, { message: '已恢复项目操作。' });
+}
 let changingWorkspace = false;
 let logCleanups = 0;
 
@@ -32,7 +43,7 @@ function hasPendingWorkspaceStartup() {
   catch (error) { if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false; throw error; }
 }
 function beginWorkspaceChange() {
-  if (changingWorkspace || stoppingServices || changingProxy || operations.size || logCleanups
+  if (changingWorkspace || isStoppingServices() || changingProxy || operations.size || logCleanups
     || [...jobs.values()].some(job => job.status === 'running')
     || hasPendingWorkspaceStartup()
     || require('../cleanup/server.cjs').isCleaning()) {
@@ -49,7 +60,7 @@ async function stopWorkspaceServices(workspace) {
   return stopLaunchedServices(workspace);
 }
 function beginLogCleanup() {
-  if (changingWorkspace) {
+  if (changingWorkspace || isStoppingServices()) {
     const error = new Error('正在切换工作目录，请稍后清理日志。');
     error.code = 'WORKSPACE_BUSY';
     throw error;
@@ -168,7 +179,7 @@ function isProjectBusy(project) {
 }
 
 async function launchProject(project, attempt, runtime) {
-  if (stoppingServices) throw new Error('面板正在关闭，已取消启动服务。');
+  if (isStoppingServices()) throw new Error('面板正在关闭，已取消启动服务。');
   attempt.stage = 'starting';
   attempt.logFile = prepareLog(project);
   const log = openLog(attempt.logFile);
@@ -238,6 +249,7 @@ function saveProxyEnabled(enabled) {
 
 async function changeProxy(request, response, enabled) {
   if (!authorized(request)) return json(response, 403, { message: '请从本机 Whistle 面板操作。' });
+  if (isStoppingServices()) return json(response, 409, { message: '应用正在退出，请稍后重试。' });
   if (!readWorkspace()) return json(response, 409, { message: '请先选择项目工作区。' });
   if (changingWorkspace) return json(response, 409, { message: '正在切换工作区，请稍后再切换代理。' });
   if (changingProxy) return json(response, 409, { message: '正在切换本地代理。' });
@@ -288,7 +300,7 @@ async function projectAction(request, response, action, project) {
     json(response, 404, { message: '项目不存在。' });
     return;
   }
-  if (stoppingServices || changingWorkspace) return json(response, 409, { message: '正在停止服务或切换工作区，请稍后重试。' });
+  if (isStoppingServices() || changingWorkspace) return json(response, 409, { message: '正在停止服务或切换工作区，请稍后重试。' });
   if (require('../cleanup/server.cjs').isCleaning()) {
     return json(response, 409, { message: '正在清理生成文件，请稍后再操作。' });
   }
@@ -389,6 +401,8 @@ async function refreshWorkspace(previousProjects = null) {
 async function stopAllServices(request, response) {
   if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作。' });
   if (stoppingServices || changingWorkspace) return json(response, 409, { message: '正在停止所有服务或切换工作区。' });
+  const owner = Number(new URL(request.url || '/', 'http://localhost').searchParams.get('desktop_pid'));
+  if (Number.isSafeInteger(owner) && owner > 1 && isRunning(owner)) shutdownOwner = owner;
   stoppingServices = true;
   try {
     await cancelInstalls();
@@ -402,10 +416,11 @@ async function stopAllServices(request, response) {
     await stopLaunchedServices();
     return json(response, 200, { message: '工具启动的项目服务已停止。' });
   } catch (error) {
+    shutdownOwner = null;
     return json(response, 503, { message: error.message });
   } finally {
     stoppingServices = false;
   }
 }
 
-module.exports = { stopWorkspaceServices, beginLogCleanup, beginWorkspaceChange, endWorkspaceChange, isChangingWorkspace, stopAllServices, refreshWorkspace, snapshot, projectAction, runSync, jobs, isProjectBusy, changeProxy };
+module.exports = { cancelShutdown, isStoppingServices, stopWorkspaceServices, beginLogCleanup, beginWorkspaceChange, endWorkspaceChange, isChangingWorkspace, stopAllServices, refreshWorkspace, snapshot, projectAction, runSync, jobs, isProjectBusy, changeProxy };

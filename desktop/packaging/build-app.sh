@@ -18,8 +18,9 @@ contents="$app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 /bin/cp -X "$CARGO_TARGET_DIR/$binary_dir/cybercafe-desktop" "$contents/MacOS/"
 # A normal child process holds the native AuthorizationRef for this app session.
-/usr/bin/swiftc -O -module-cache-path "$CARGO_TARGET_DIR/swift-module-cache" \
+/usr/bin/swiftc -Osize -module-cache-path "$CARGO_TARGET_DIR/swift-module-cache" \
   "$desktop_dir/src/system_proxy/session.swift" -o "$contents/MacOS/cybercafe-proxy-session"
+/usr/bin/strip -x "$contents/MacOS/cybercafe-proxy-session"
 /usr/bin/codesign --force --sign - "$contents/MacOS/cybercafe-proxy-session" >&2
 /bin/cp -X "$desktop_dir/Info.plist" "$contents/"
 /usr/libexec/PlistBuddy -c "Set CFBundleShortVersionString $version" "$contents/Info.plist"

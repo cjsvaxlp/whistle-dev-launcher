@@ -87,7 +87,7 @@ test('confirmed page reports are reflected in startup text', () => {
   assert.doesNotMatch(readyMessage('browser', true), /尚未验证/);
 });
 
-test('共享日志会话隔离项目日志、清空请求和服务进程组，面板断开后继续记录', { skip: process.platform === 'win32', timeout: 10000 }, async t => {
+test('共享日志会话隔离项目日志、清空请求和服务进程组，插件断开后停止服务并关闭日志', { skip: process.platform === 'win32', timeout: 10000 }, async t => {
   const { spawn } = require('node:child_process');
   const { once } = require('node:events');
   const { existsSync, readFileSync } = require('node:fs');
@@ -118,7 +118,7 @@ test('共享日志会话隔离项目日志、清空请求和服务进程组，�
   for (const id of [1, 2]) {
     const file = join(directory, id + '.log');
     const value = await message('started', id, () => session.send({ type: 'start', id, file, command: process.execPath,
-      args: ['-e', `console.log('project-${id}');console.error('error-${id}');setInterval(()=>console.log('tick-${id}'),100)`],
+      args: ['-e', `${id === 2 ? "process.on('SIGTERM',()=>{});" : ''}console.log('project-${id}');console.error('error-${id}');setInterval(()=>console.log('tick-${id}'),100)`],
       options: { cwd: directory, env: { ...process.env, CAFE_LAUNCH_ID: String(id) } } }));
     services.push(value.pid);
     assert.equal(readFileSync(file + '.pid', 'utf8'), String(session.pid));
@@ -137,13 +137,12 @@ test('共享日志会话隔离项目日志、清空请求和服务进程组，�
   await message('closed', 1, () => process.kill(-services[0], 'SIGTERM'));
   assert.equal(existsSync(a + '.pid'), false);
   assert.equal(process.kill(services[1], 0), true);
-  session.disconnect();
-  const before = readFileSync(b, 'utf8').length;
-  for (let i = 0; i < 100 && readFileSync(b, 'utf8').length === before; i++) await delay(10);
-  assert.ok(readFileSync(b, 'utf8').length > before);
   const ended = once(session, 'exit');
-  process.kill(-services[1], 'SIGTERM');
+  session.disconnect();
   await ended;
+  assert.equal(existsSync(b + '.pid'), false);
+  assert.throws(() => process.kill(services[1], 0), { code: 'ESRCH' });
+  assert.match(readFileSync(b, 'utf8'), /exit SIGKILL/);
 });
 
 test('日志纯文本视图过滤颜色控制码，保留警告、搜索和原始文件', t => {

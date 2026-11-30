@@ -9,7 +9,7 @@ const { join } = require('node:path');
 const { origin, pluginDir, readWorkspace } = require('../shared/config/config.cjs');
 const { authorized, json, token } = require('../shared/http/http.cjs');
 const { listProjects } = require('../features/projects/store.cjs');
-const { projectAction, stopAllServices, runSync, snapshot, changeProxy, isChangingWorkspace, beginLogCleanup } = require('../features/projects/server.cjs');
+const { projectAction, cancelShutdown, isStoppingServices, stopAllServices, runSync, snapshot, changeProxy, isChangingWorkspace, beginLogCleanup } = require('../features/projects/server.cjs');
 const { doctor, fix } = require('../features/doctor/server.cjs');
 const { getLog, clearProjectLogs } = require('../features/logs/routes.cjs');
 const { listLogRuns } = require('../features/logs/store.cjs');
@@ -127,6 +127,10 @@ async function handle(request, response) {
   }
 
   if (request.method === 'POST') {
+    if (isStoppingServices() && !['/api/stop-all', '/api/shutdown/cancel'].includes(path)) {
+      return json(response, 409, { message: '应用正在退出，请稍后重试。' });
+    }
+    if (path === '/api/shutdown/cancel') return cancelShutdown(request, response);
     if (path === '/api/stop-all') return stopAllServices(request, response);
     if (path === '/api/cleanup') return cleanGeneratedFiles(request, response);
     if (path === '/api/workspace') return selectWorkspace(request, response);
