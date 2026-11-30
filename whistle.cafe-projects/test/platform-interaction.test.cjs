@@ -165,9 +165,11 @@ function returnPage(href, values = new Map(), name = '', referrer = '', targets 
   const window = { name, Storage, sessionStorage, __cafeLoginTargets: targets, setTimeout: () => 1, clearTimeout() {},
     addEventListener(type, callback) { events.set(type, callback); }, removeEventListener(type) { events.delete(type); } };
   window.top = window.self = window;
+  const documentEvents = new Map();
   let cookieValue = cookie;
   const document = {
-    addEventListener() {}, referrer,
+    addEventListener(name, callback) { documentEvents.set(name, callback); },
+    removeEventListener(name) { documentEvents.delete(name); }, referrer,
     get cookie() { return cookieValue; },
     set cookie(value) {
       const pair = String(value).split(';')[0];
@@ -178,7 +180,7 @@ function returnPage(href, values = new Map(), name = '', referrer = '', targets 
   };
   const originalClear = Storage.prototype.clear;
   vm.runInNewContext(fs.readFileSync(join(__dirname, '../features/navigation/return.js'), 'utf8'), { window, location, history, document, URL, Date });
-  return { window, location, redirects, events, sessionStorage, originalClear };
+  return { window, location, redirects, events, sessionStorage, originalClear, documentEvents };
 }
 
 test('登录跨页面后 window.name 丢失、会话被清理，仍返回原深链接，取消跟踪后清除临时记录', () => {
@@ -430,3 +432,21 @@ for (const project of ['cms', 'newcms']) {
     });
   }
 }
+
+
+test('store 主动点击标题返回门户清除工具回跳，普通点击保留登录恢复', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const values = new Map([['business-token', 'keep']]);
+  const page = returnPage(projectPageUrl('store'), values);
+  const handler = page.documentEvents.get('click');
+  handler({ target: { closest: () => null } });
+  assert.equal(page.window.__cafeReturn.read().project, 'store');
+  handler({ target: { closest: selector => selector === '.header .logo' ? {} : null } });
+  assert.equal(page.window.__cafeReturn.read(), null);
+  assert.equal(values.has('__cafe_return_state'), false);
+  assert.equal(values.get('business-token'), 'keep');
+  assert.equal(page.documentEvents.has('click'), false);
+  const portal = returnPage(origin + '/cybercafe-power/#/freeLogin', values, page.window.name);
+  assert.equal(portal.window.__cafeReturn, undefined);
+  assert.deepEqual(page.redirects, []);
+});
