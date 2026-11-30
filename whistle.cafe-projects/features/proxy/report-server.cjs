@@ -1,3 +1,5 @@
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const { recordBrowserReport } = require('./browser-status.cjs');
 const { readState } = require('../projects/store.cjs');
 const { json } = require('../../shared/http/http.cjs');
@@ -8,6 +10,13 @@ function handleReport(request, response) {
   response.setHeader('Cache-Control', 'no-store');
   try {
     const url = new URL(request.originalReq?.url || request.url, 'https://cloudgametest2.migufun.com:18443');
+    const asset = { '/__cafe/badge.js': ['badge.js', 'text/javascript'], '/__cafe/badge.css': ['badge.css', 'text/css'] }[url.pathname];
+    if (url.origin === 'https://cloudgametest2.migufun.com:18443' && asset && request.method === 'GET') {
+      response.setHeader('Content-Type', asset[1] + '; charset=utf-8');
+      const body = readFileSync(join(__dirname, '../badge', asset[0]), 'utf8');
+      return response.end(asset[0] === 'badge.js'
+        ? readFileSync(join(__dirname, '../badge/timing.js'), 'utf8') + '\n' + body : body);
+    }
     if (url.origin !== 'https://cloudgametest2.migufun.com:18443' || url.pathname !== '/__cafe/confirm') {
       return json(response, 404, { message: '接口不存在。' });
     }

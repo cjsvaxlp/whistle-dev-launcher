@@ -165,9 +165,11 @@ function returnPage(href, values = new Map(), name = '', referrer = '', targets 
   const window = { name, Storage, sessionStorage, __cafeLoginTargets: targets, setTimeout: () => 1, clearTimeout() {},
     addEventListener(type, callback) { events.set(type, callback); }, removeEventListener(type) { events.delete(type); } };
   window.top = window.self = window;
+  const documentEvents = new Map();
   let cookieValue = cookie;
   const document = {
-    addEventListener() {}, referrer,
+    addEventListener(name, callback) { documentEvents.set(name, callback); },
+    removeEventListener(name) { documentEvents.delete(name); }, referrer,
     get cookie() { return cookieValue; },
     set cookie(value) {
       const pair = String(value).split(';')[0];
@@ -178,7 +180,7 @@ function returnPage(href, values = new Map(), name = '', referrer = '', targets 
   };
   const originalClear = Storage.prototype.clear;
   vm.runInNewContext(fs.readFileSync(join(__dirname, '../features/navigation/return.js'), 'utf8'), { window, location, history, document, URL, Date });
-  return { window, location, redirects, events, sessionStorage, originalClear };
+  return { window, location, redirects, events, sessionStorage, originalClear, documentEvents };
 }
 
 test('登录跨页面后 window.name 丢失、会话被清理，仍返回原深链接，取消跟踪后清除临时记录', () => {
@@ -232,18 +234,18 @@ for (const project of ['store', 'hub']) {
 }
 
 
-test('newcms 走 CMS 登录，登录后进入 newcms 商品列表', () => {
+test('newcms 打开指定商品列表并携带登录回跳目标', () => {
   const url = new URL(projectPageUrl('newcms'));
-  assert.equal(url.pathname, '/cybercafe-cms/');
-  assert.equal(url.hash, '#/testLogin');
+  assert.equal(url.pathname, '/cybercafe-newcms/');
+  assert.equal(url.hash, '#/bercafe/product/productlist');
   assert.equal(url.searchParams.get('__cafe_return'),
     '/cybercafe-newcms/#/bercafe/product/productlist');
 });
 
-test('cms 走 CMS 登录，登录后进入 CMS 商品列表', () => {
+test('cms 打开指定商品列表并携带登录回跳目标', () => {
   const url = new URL(projectPageUrl('cms'));
   assert.equal(url.pathname, '/cybercafe-cms/');
-  assert.equal(url.hash, '#/testLogin');
+  assert.equal(url.hash, '#/businessManagement/product/productList');
   assert.equal(url.searchParams.get('__cafe_return'),
     '/cybercafe-cms/#/businessManagement/product/productList');
 });
@@ -414,4 +416,37 @@ test('power 普通页面不轮询，之后同页跳到登录入口才启动有�
   page.listeners.get('hashchange')();
   assert.equal([...page.timers.values()].filter(timer => timer.delay === 1200).length, 1);
   assert.equal(page.requests(), 0);
+});
+
+for (const project of ['cms', 'newcms']) {
+  for (const authenticated of [false, true]) {
+    test(`${project}: project entry ${authenticated ? 'keeps authenticated target' : 'opens test login and retains target'}`, () => {
+      const url = projectPageUrl(project);
+      const values = new Map();
+      if (authenticated) values.set(project === 'cms' ? 'Token_berCafe' : 'cybercafe_newcms_user',
+        project === 'cms' ? 'session-token' : JSON.stringify({ userinfo_newCms: { token: 'session-token' } }));
+      const page = returnPage(url, values);
+      assert.equal(page.redirects.length, authenticated ? 0 : 1);
+      if (!authenticated) assert.equal(page.redirects[0], 'https://cloudgametest2.migufun.com:18443/cybercafe-cms/#/testLogin');
+      assert.equal(page.window.__cafeReturn.read().project, project);
+    });
+  }
+}
+
+
+test('store 主动点击标题返回门户清除工具回跳，普通点击保留登录恢复', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const values = new Map([['business-token', 'keep']]);
+  const page = returnPage(projectPageUrl('store'), values);
+  const handler = page.documentEvents.get('click');
+  handler({ target: { closest: () => null } });
+  assert.equal(page.window.__cafeReturn.read().project, 'store');
+  handler({ target: { closest: selector => selector === '.header .logo' ? {} : null } });
+  assert.equal(page.window.__cafeReturn.read(), null);
+  assert.equal(values.has('__cafe_return_state'), false);
+  assert.equal(values.get('business-token'), 'keep');
+  assert.equal(page.documentEvents.has('click'), false);
+  const portal = returnPage(origin + '/cybercafe-power/#/freeLogin', values, page.window.name);
+  assert.equal(portal.window.__cafeReturn, undefined);
+  assert.deepEqual(page.redirects, []);
 });

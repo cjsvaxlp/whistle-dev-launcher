@@ -35,6 +35,12 @@ test('plugin protocol responds without redirect and shares confirmation with pan
   server.listen(0, '127.0.0.1'); panel.listen(0, '127.0.0.1');
   await Promise.all([once(server, 'listening'), once(panel, 'listening')]);
   const origin = 'http://127.0.0.1:' + server.address().port;
+  for (const [asset, type] of [['badge.js', 'text/javascript'], ['badge.css', 'text/css']]) {
+    const resource = await fetch(origin + '/__cafe/' + asset);
+    assert.equal(resource.status, 200);
+    assert.ok(resource.headers.get('content-type').startsWith(type));
+    assert.ok((await resource.text()).length > 100);
+  }
   const query = new URLSearchParams({ project: 'demo', proof: 'demo-5173-456', since, workspace: workspaceId });
   const response = await fetch(origin + '/__cafe/confirm?' + query, {
     redirect: 'manual', headers: { referer: 'https://cloudgametest2.migufun.com:18443/cybercafe-demo/' },

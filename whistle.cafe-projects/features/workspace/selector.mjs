@@ -26,7 +26,7 @@ export function bindWorkspaceSelector({ updateWorkspace }) {
       : directory || '选择包含 cybercafe-* 子项目的目录';
     path.title = snapshot?.workspace || '';
     select.title = snapshot?.workspace || '选择最近使用的工作目录';
-    branch.textContent = snapshot?.workspaceUnavailable ? '目录已失效' : overviewError ? '暂时无法读取分支与最近记录' : overview?.current === snapshot?.workspace
+    branch.textContent = snapshot?.workspaceUnavailable ? '目录已失效' : overviewError ? (overview?.branch ? `分支：${overview.branch}（暂未更新）` : '暂时无法读取分支与最近记录') : overview?.current === snapshot?.workspace
       ? overview.branch ? `分支：${overview.branch}` : snapshot?.workspace ? '未检测到 Git 分支' : ''
       : snapshot?.workspace ? '正在读取分支…' : '';
     const entries = overview?.workspaces || [];
@@ -67,8 +67,9 @@ export function bindWorkspaceSelector({ updateWorkspace }) {
           loadedAt = Date.now();
         }
       } catch (error) {
-        overviewError = error.message;
-        reportError('workspace-overview', error.message);
+        overviewError = /^(Load failed|Failed to fetch|NetworkError(?: when attempting to fetch resource\.)?)$/i.test(error.message || '')
+          ? '无法连接本机 Whistle，分支与最近记录暂未更新。' : error.message;
+        reportError('workspace-overview', overviewError);
         loadedAt = Date.now();
       } finally {
         inFlight = null;

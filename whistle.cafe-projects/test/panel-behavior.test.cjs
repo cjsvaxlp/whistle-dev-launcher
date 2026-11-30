@@ -526,6 +526,7 @@ for (const state of ['unconfigured', 'missing', 'empty']) {
       refresh: async () => { refreshes++; },
     });
     const actionsSource = readFileSync(require.resolve('../features/workspace/actions.mjs'), 'utf8')
+      .replace(/\r\n?/g, '\n')
       .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
     vm.runInContext(actionsSource + '\nbindWorkspaceActions({ load: refresh, showDoctor: async () => {} });', context);
     context.fixture = { workspace: state === 'unconfigured' ? '' : 'D:/workspace', projects: [], workspaceUnavailable: state === 'missing' };
@@ -538,5 +539,45 @@ for (const state of ['unconfigured', 'missing', 'empty']) {
     assert.equal(requests, 1);
     assert.equal(refreshes, 0); // Cancelling must not save, refresh or stop services.
     assert.equal(nodes.get('#save-workspace').disabled, false);
+  });
+}
+
+test('系统代理失效仅提示，用户点击才重新接管，恢复后隐藏入口', async () => {
+  const state = { mode: 'system', supported: true, browserEnabled: false, status: { error: '系统代理已被更改' } };
+  const requests = [];
+  const { context, nodes } = harness('../features/system-proxy/client.mjs', {
+    window: { cafeDesktop: true, addEventListener() {} },
+    fetch: async () => ({ ok: true, json: async () => state }),
+    post: async path => { requests.push(path); state.status = { mode: 'system', pending: false }; return { ok: true, json: async () => state }; },
+  });
+  await context.bindProxyMode();
+  const retry = nodes.get('#retry-system-proxy');
+  assert.equal(retry.hidden, false);
+  assert.deepEqual(requests, []);
+  await retry.click();
+  assert.deepEqual(requests, ['./api/proxy-mode/system']);
+  assert.equal(retry.hidden, true);
+  assert.equal(retry.disabled, false);
+});
+
+for (const message of ['Load failed', 'Failed to fetch']) {
+  test(`本机连接失败保留已有列表，重试恢复：${message}`, async () => {
+    let failing = false;
+    const { context, nodes } = harness('../features/projects/client.mjs', {
+      fetch: async () => {
+        if (failing) throw new TypeError(message);
+        return { ok: true, json: async () => ({ workspace: '/project', projects: [], proxyEnabled: false }) };
+      },
+    });
+    await context.load();
+    failing = true;
+    await context.load();
+    assert.equal(nodes.get('#issue-title').textContent, '本机面板连接中断');
+    assert.match(nodes.get('#issue-detail').textContent, /上次读取的结果/);
+    assert.equal(vm.runInContext('snapshot.workspace', context), '/project');
+    assert.equal(nodes.get('#issue-retry').textContent, '重试');
+    failing = false;
+    await nodes.get('#issue-retry').click();
+    assert.equal(nodes.get('#project-issue').hidden, true);
   });
 }

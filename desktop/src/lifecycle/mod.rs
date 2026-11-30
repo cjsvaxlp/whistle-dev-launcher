@@ -1,8 +1,7 @@
 //! A single, serialized shutdown path for the panel, tray menu and OS quit.
 use std::sync::{atomic::{AtomicBool, Ordering}, Mutex, MutexGuard};
 use tauri::{AppHandle, Manager};
-#[cfg(any(target_os = "windows", test))]
-mod windows;
+mod generated;
 
 static EXITING: AtomicBool = AtomicBool::new(false);
 static EXIT_READY: AtomicBool = AtomicBool::new(false);
@@ -18,6 +17,7 @@ fn clean_up(
     stop_projects: impl FnOnce() -> Result<(), String>,
     restore_proxy: impl FnOnce() -> Result<(), String>,
     stop_whistle: impl FnOnce() -> Result<(), String>,
+    clear_generated: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), String> {
     let mut errors = Vec::new();
     if let Err(error) = stop_projects() { errors.push(format!("停止项目服务失败：{error}")); }
@@ -25,28 +25,10 @@ fn clean_up(
     // alive on failure so the panel can show the reason and retry cleanup.
     if let Err(error) = restore_proxy() { errors.push(format!("恢复代理配置失败：{error}")); }
     if !errors.is_empty() { return Err(errors.join("；")); }
-    stop_whistle().map_err(|error| format!("停止 Whistle 失败：{error}"))
+    stop_whistle().map_err(|error| format!("停止 Whistle 失败：{error}"))?;
+    clear_generated().map_err(|error| format!("清理生成文件失败：{error}"))
 }
 
-#[cfg(target_os = "windows")]
-pub fn request_exit(app: &AppHandle) {
-    if EXITING.swap(true, Ordering::AcqRel) { return; }
-    let app = app.clone();
-    std::thread::spawn(move || {
-        let result = windows::bounded_cleanup(std::time::Duration::from_secs(15), || {
-            let _operation = operation_lock();
-            let projects = crate::services::stop_project_services();
-            // A failed API must never prevent attempting owned Whistle cleanup.
-            let whistle = crate::services::stop_owned();
-            projects.and(whistle)
-        });
-        if let Err(error) = result { eprintln!("退出清理未完成：{error}"); }
-        EXIT_READY.store(true, Ordering::Release);
-        app.exit(0);
-    });
-}
-
-#[cfg(not(target_os = "windows"))]
 pub fn request_exit(app: &AppHandle) {
     if EXITING.swap(true, Ordering::AcqRel) { return; }
     #[cfg(target_os = "macos")]
@@ -63,6 +45,7 @@ pub fn request_exit(app: &AppHandle) {
                     Ok(())
                 },
                 crate::services::stop_owned,
+                || generated::clear(&crate::services::state_directory()?),
             )
         };
         match result {
@@ -106,8 +89,9 @@ mod tests {
             || { order.borrow_mut().push("projects"); Ok(()) },
             || { order.borrow_mut().push("proxy"); Ok(()) },
             || { order.borrow_mut().push("whistle"); Ok(()) },
+            || { order.borrow_mut().push("files"); Ok(()) },
         ).unwrap();
-        assert_eq!(order.into_inner(), vec!["projects", "proxy", "whistle"]);
+        assert_eq!(order.into_inner(), vec!["projects", "proxy", "whistle", "files"]);
     }
 
     #[test]
@@ -117,14 +101,24 @@ mod tests {
             || Err("still running".into()),
             || { *restored.borrow_mut() = true; Ok(()) },
             || panic!("Whistle must remain available"),
+            || panic!("must retain files for retry"),
         ).unwrap_err();
         assert!(*restored.borrow());
         assert!(error.contains("still running"));
     }
 
     #[test]
+    fn failed_whistle_stop_keeps_logs_and_cleanup_failure_prevents_exit() {
+        assert!(clean_up(|| Ok(()), || Ok(()), || Err("still running".into()),
+            || panic!("must not delete active logs")).is_err());
+        assert!(clean_up(|| Ok(()), || Ok(()), || Ok(()),
+            || Err("file locked".into())).unwrap_err().contains("file locked"));
+    }
+
+    #[test]
     fn proxy_restore_failure_prevents_exit() {
         assert!(clean_up(|| Ok(()), || Err("cancelled".into()),
-            || panic!("must not stop Whistle before restoring proxy")).is_err());
+            || panic!("must not stop Whistle before restoring proxy"),
+            || panic!("must retain files for retry")).is_err());
     }
 }

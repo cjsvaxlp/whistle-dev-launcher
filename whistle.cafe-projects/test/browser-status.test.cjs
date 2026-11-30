@@ -36,3 +36,30 @@ test('generated rules expose local markers and the same-origin report route', as
   assert.match(rules, /resHeaders:\/\/x-cafe-local=demo-5173-456/);
   assert.match(rules, /resHeaders:\/\/x-cafe-local=compat-5174-789/);
 });
+
+test('badge injection and assets do not depend on native file paths', async () => {
+  const { buildRule } = await import('../features/proxy/sync.mjs');
+  const rules = buildRule(['cms'], {});
+  assert.match(rules, /htmlAppend:\/\/\{cafe-badge-html\}/);
+  assert.match(rules, /``` cafe-badge-html\n<script src="\/__cafe\/badge.js" defer>/);
+  assert.match(rules, /__cafe\/badge.js cafe-projects:\/\/badge-js/);
+  assert.match(rules, /__cafe\/badge.css cafe-projects:\/\/badge-css/);
+});
+
+test('badge refresh and confirmation expiry share timing and renew without extending stale proof', () => {
+  const { refreshInterval, confirmationMaxAge } = require('../features/badge/timing.js');
+  assert.equal(refreshInterval, 5000);
+  assert.equal(confirmationMaxAge, refreshInterval * 4);
+  const start = Date.now();
+  const state = { workspaceId: 'timing-test', updatedAt: new Date(start).toISOString(), proxyEnabled: true,
+    projects: { timing: { port: 5173, pid: '42', since: 'same-instance' } } };
+  const query = new URLSearchParams({ project: 'timing', workspace: state.workspaceId, since: 'same-instance', proof: 'timing-5173-42' });
+  const referer = 'https://cloudgametest2.migufun.com:18443/cybercafe-timing/';
+  assert.equal(recordBrowserReport(state, query, referer, start), true);
+  assert.equal(browserStatus(state, 'timing', start + confirmationMaxAge).confirmed, true);
+  assert.equal(browserStatus(state, 'timing', start + confirmationMaxAge + 1).confirmed, false);
+  const renewed = start + refreshInterval * 3;
+  assert.equal(recordBrowserReport(state, query, referer, renewed), true);
+  assert.equal(browserStatus(state, 'timing', start + confirmationMaxAge + 1).confirmed, true);
+  assert.equal(browserStatus(state, 'timing', renewed + confirmationMaxAge + 1).confirmed, false);
+});

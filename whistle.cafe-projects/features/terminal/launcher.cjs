@@ -209,14 +209,20 @@ async function stopLaunchedServices(workspace) {
     } catch (error) {
       if (error.code !== 'ESRCH' && launched.get(pid) === record) throw error;
     }
-    const deadline = Date.now() + 5000;
+    const started = Date.now();
+    const deadline = started + 5000;
+    let forced = false;
     while (true) {
       let running = !record.exited;
       if (!isWindows) {
         try { process.kill(-pid, 0); running = true; }
         catch (error) { if (error.code !== 'ESRCH') throw error; running = false; }
       }
-      if (!running) {
+      if (!isWindows && running && !forced && Date.now() - started > 2000) {
+        process.kill(-pid, 'SIGKILL');
+        forced = true;
+      }
+      if (!running && record.exited) {
         if (launched.get(pid) === record) launched.delete(pid);
         return;
       }

@@ -1,6 +1,6 @@
 # whistle-dev-launcher
 
-[官网](https://cjsvaxlp.github.io/whistle-dev-launcher/) · [下载安装包](https://github.com/cjsvaxlp/whistle-dev-launcher/releases) · [使用说明](使用说明.md)
+[官网部署说明](#项目官网) · [下载安装包](https://github.com/cjsvaxlp/whistle-dev-launcher/releases) · [使用说明](使用说明.md)
 
 Cybercafe 本地调试工具：通过 Whistle 将测试环境的 `cybercafe-*` 子应用接到本机服务，保留入口、路径和登录流程，不修改业务仓库。
 
@@ -49,7 +49,7 @@ w2 start -H 127.0.0.1 -p 8899
 3. 点击「选择项目目录」，选择直接包含 `cybercafe-hub` 等子项目的工作区。目录通过系统选择器或最近记录选择，并自动保存。
 4. 启动项目，按体检提示处理依赖、证书和代理，再打开项目页面。
 
-项目输出显示在主面板下方，不弹外部终端。切换工作区会先确认并停止原目录的托管服务；外部服务不停止，日志保留。关闭主窗口会清理项目服务、终端任务及本工具修改的代理，停止本工具启动且仍由其管理的 Whistle，然后退出。
+项目输出显示在主面板下方，不弹外部终端。切换工作区会先确认并停止原目录的托管服务；外部服务不停止，日志保留。关闭主窗口会停止本工具在各工作区启动的项目服务、终端和安装任务，恢复本工具修改的代理，停止本工具启动且仍由其管理的 Whistle，再清理工具生成的日志、运行缓存和临时文件。保留工作目录、最近记录、收藏、代理偏好和证书；失败时保留窗口并提示重试。
 
 安装包不内置 Node/npm/Whistle；使用安装包不需要 Rust 或 Xcode。macOS 使用 ad-hoc 签名，首次打开遇到系统拦截时按使用说明处理。
 
@@ -122,9 +122,9 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 
 ## 项目官网
 
-官网源码位于 `docs/site/`，使用 GitHub Pages 发布。首次在仓库 **Settings → Pages → Source** 选择 **GitHub Actions**，将网站改动合入仓库默认分支后自动部署，也可手动运行 **Deploy website**。
+官网源码位于 `docs/site/`，使用 GitHub Pages 发布。首次在仓库 **Settings → Pages → Source** 选择 **GitHub Actions**，网站改动合入默认分支后，在 Actions 中手动运行 **Deploy website → Run workflow** 发布；代码推送和桌面打包均不触发官网部署。
 
-默认地址：<https://cjsvaxlp.github.io/whistle-dev-launcher/>。官网根据当前仓库、默认分支及 Pages 地址自动生成链接；Web 源码优先使用当前仓库的 `myler`，不存在时使用默认分支。安装包构建成功后会刷新最新 Release 下载入口；私有仓库下载仍需 GitHub 访问权限。私有仓库启用 Pages 取决于组织套餐和设置，请勿为部署更改仓库可见性。
+官网地址以当前仓库 Settings → Pages 或部署任务输出为准，Fork 后自动跟随部署账号，不写死域名。官网根据当前仓库、默认分支及 Pages 地址生成链接；Web 源码优先使用当前仓库的 `myler`，不存在时使用默认分支。每次手动部署时读取最新 Release，更新安装包下载入口；私有仓库下载仍需 GitHub 访问权限。私有仓库启用 Pages 取决于组织套餐和设置，请勿为部署更改仓库可见性。
 
 本地预览：`node scripts/build-site.mjs`，然后用静态 HTTP 服务打开 `.cafe-tools/site/`。网站不依赖前端框架，不影响桌面端打包。
 
@@ -143,11 +143,11 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/workspace/` | 目录选择、最近记录、分支、切换与持久化；macOS 和 Windows 均将已删除或移动的目录显示为失效状态，保留原路径并提供重新选择入口，持续失效不重复弹出错误；Windows 统一使用 PowerShell STA + Windows Forms 系统目录选择器，不依赖 WebView IPC；取消不保存。 |
 | `features/terminal/` | 后台启动服务、内嵌终端和输出展示。 |
 | `features/doctor/` | 环境、证书、代理检查与修复。 |
-| `features/system-proxy/` | 代理模式、Advanced 选项和 PAC。 |
+| `features/system-proxy/` | 代理模式、Advanced 选项和 PAC；macOS 检测系统代理被外部软件覆盖后提示失效，可点击重新接管，不后台争抢设置。 |
 | `features/rules/` | 规则预览、复制和内嵌编辑器。 |
 | `features/whistle/` | Whistle 重启、规则查询与代理关闭清理。 |
 | `features/window-controls/` | 桌面工具栏拖动和 Windows 窗口按钮。 |
-| `features/badge/` | 测试页环境徽标。 |
+| `features/badge/` | 测试页环境徽标；`timing.js` 统一刷新周期和确认有效期，页面隐藏时暂停轮询，从前进后退缓存恢复时重启。 |
 | `features/proxy/` | 服务检测、规则同步和浏览器访问确认。 |
 | `features/startup/` | 启动进度、失败原因和超时。 |
 | `features/dependencies/` | 依赖安装、任务状态和安装后启动。 |
@@ -171,9 +171,9 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `desktop/src/main.rs` | 应用初始化与系统事件。 |
 | `desktop/src/menu/` | 菜单、后台操作和状态反馈。 |
 | `desktop/src/window/` | 窗口、原生按钮、导航与下载范围。 |
-| `desktop/src/lifecycle/` | 串行启停和退出清理；`windows.rs` 为 Windows 清理设置 15 秒上限，失败仍退出；macOS 保留原有代理恢复与失败保护。 |
+| `desktop/src/lifecycle/` | 两端共用的串行退出流程；`generated.rs` 按白名单清理运行产物，保留用户配置；清理失败时保留应用重试。 |
 | `desktop/src/services/` | 共用服务流程；仅环境查找和进程操作保留平台差异，嵌入脚本按需安装 Whistle。 |
-| `desktop/src/system_proxy/` | macOS PAC 接管、原设置备份、恢复与授权。 |
+| `desktop/src/system_proxy/` | macOS PAC 接管与恢复；`session.rs` 连接应用子进程，`session.swift` 复用原生授权会话，保留其他代理设置，不安装特权服务。 |
 | `desktop/capabilities/` | 仅向本机面板授予必要的窗口操作权限。 |
 | `desktop/ui/` | 连接异常页面。 |
 | `desktop/icons/` | 同款应用与 Dock 图标；修改时同步 PNG 和 ICNS。 |

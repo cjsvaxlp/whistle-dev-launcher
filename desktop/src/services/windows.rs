@@ -36,7 +36,7 @@ fn tools() -> Result<PathBuf, String> {
         .join("tools"))
 }
 pub(super) fn request(route: &str, post: bool) -> Result<serde_json::Value, String> {
-    let timeout = if route == "api/stop-all" { 5 } else { 45 };
+    let timeout = 45;
     let script = if post {
         format!("$ErrorActionPreference='Stop'; $b='{PANEL_URL}'; $t=(Invoke-RestMethod ($b+'api/token') -TimeoutSec 4).token; Invoke-RestMethod ($b+{}) -Method Post -Headers @{{'X-Cafe-Token'=$t}} -TimeoutSec {timeout} | ConvertTo-Json -Depth 12 -Compress", literal(route))
     } else {
@@ -91,7 +91,7 @@ pub fn stop_owned() -> Result<(), String> { stop().map(|_| ()) }
 pub fn stop() -> Result<Status, String> {
     let mut owned = OWNED_PID.lock().map_err(|e| e.to_string())?;
     if let Some(pid) = *owned {
-        shell(&format!("$ErrorActionPreference='Stop'; $p=Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 8899 -State Listen -ErrorAction SilentlyContinue; if($p.OwningProcess -contains {pid}){{Stop-Process -Id {pid} -ErrorAction Stop}}"))?;
+        shell(&format!("$ErrorActionPreference='Stop'; $p=Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 8899 -State Listen -ErrorAction SilentlyContinue; if($p.OwningProcess -contains {pid}){{& taskkill.exe /PID {pid} /T /F | Out-Null; if($LASTEXITCODE -ne 0){{throw 'Whistle 进程树未能停止，请重试'}}; $deadline=(Get-Date).AddSeconds(10); while(Get-Process -Id {pid} -ErrorAction SilentlyContinue){{if((Get-Date) -gt $deadline){{throw 'Whistle 尚未停止，请重试'}}; Start-Sleep -Milliseconds 100}}}}"))?;
         *owned = None;
     }
     Ok(status())

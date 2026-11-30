@@ -235,7 +235,7 @@ function render() {
   const entryNoteText = cmsEntryNoteText || portalEntryNoteText;
   projectEntryNote.hidden = !entryNoteText;
   projectEntryNote.textContent = entryNoteText;
-  const openLabel = cmsEntryNoteText ? '打开 CMS 测试登录' : '打开项目页面';
+  const openLabel = '打开项目页面';
   open.textContent = openLabel;
   const startup = info?.startup;
   const startupPending = startup && startup.stage !== 'ready';
@@ -332,8 +332,11 @@ export function load({ fresh = false } = {}) {
       refreshFailures++;
       snapshot ??= { projects: [] };
       snapshot.workspaceUnavailable = error.workspaceUnavailable === true;
-      reportError('projects-load', snapshot.workspaceUnavailable ? '' : error.message);
-      loadError = error.message || '暂时无法读取项目列表';
+      snapshot.connectionUnavailable = /^(Load failed|Failed to fetch|NetworkError(?: when attempting to fetch resource\.)?)$/i.test(error.message || '');
+      loadError = snapshot.connectionUnavailable
+        ? '无法连接本机 Whistle，当前列表为上次读取的结果。请确认 Whistle 正在运行，网络切换完成后点击重试。'
+        : error.message || '暂时无法读取项目列表';
+      reportError('projects-load', snapshot.workspaceUnavailable ? '' : loadError);
       render();
       sync.textContent = snapshot.workspaceUnavailable ? '等待重新选择工作区' : '暂时无法读取状态';
       sync.dataset.state = 'warn';
@@ -469,7 +472,7 @@ function renderReadiness(info) {
   const detail = loadError || error?.message || (failed && info.startup.message) || (info?.installStatus === 'failed' && '依赖安装失败，请查看终端中的具体原因，处理后重新安装。') || syncFailure;
   const issue = document.querySelector('#project-issue');
   issue.hidden = !detail;
-  document.querySelector('#issue-title').textContent = snapshot.workspaceUnavailable ? '项目目录已失效' : loadError ? '项目列表读取失败' : error || failed ? '项目操作未完成' : info?.installStatus === 'failed' ? '依赖安装失败' : '代理规则未就绪';
+  document.querySelector('#issue-title').textContent = snapshot.workspaceUnavailable ? '项目目录已失效' : snapshot.connectionUnavailable ? '本机面板连接中断' : loadError ? '项目列表读取失败' : error || failed ? '项目操作未完成' : info?.installStatus === 'failed' ? '依赖安装失败' : '代理规则未就绪';
   document.querySelector('#issue-detail').textContent = typeof detail === 'string' ? detail : '同步状态已过期，请在环境体检中检查并同步规则。';
   retryAction = loadError || (!error && !failed && info?.installStatus !== 'failed') ? 'load' : error?.action || (info?.installStatus === 'failed' ? 'install' : 'start');
   if (snapshot.workspaceUnavailable) retryAction = 'workspace';

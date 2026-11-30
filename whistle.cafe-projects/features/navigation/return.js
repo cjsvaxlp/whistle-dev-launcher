@@ -39,6 +39,7 @@
     try { if (window.name.startsWith(PREFIX)) window.name = previousName; } catch { /* No authentication state is stored here. */ }
     try { storage?.removeItem(STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
     if (clearWrapper && window.Storage.prototype.clear === clearWrapper) window.Storage.prototype.clear = originalClear;
+    document.removeEventListener('click', onExplicitPortalNavigation, true);
     window.removeEventListener('hashchange', check);
     window.removeEventListener('popstate', check);
     if (history.pushState === pushWrapper) history.pushState = originalPush;
@@ -157,6 +158,20 @@
       location.replace(target.url);
       return;
     }
+    if (current === target.project && (current === 'cms' || current === 'newcms')
+        && !bootstrap.test(route) && route !== '/' && !state.loginSeen) {
+      let authenticated = true;
+      try {
+        authenticated = current === 'cms' ? Boolean(storage?.getItem('Token_berCafe'))
+          : Boolean(JSON.parse(storage?.getItem('cybercafe_newcms_user') || '{}').userinfo_newCms?.token);
+      } catch { authenticated = false; }
+      if (!authenticated) {
+        state.loginSeen = true;
+        save();
+        location.replace(new URL('/cybercafe-cms/#/testLogin', ORIGIN).href);
+        return;
+      }
+    }
     const isBootstrap = route === '/' || bootstrap.test(route);
     if (isBootstrap) {
       if (!state.loginSeen) { state.loginSeen = true; save(); }
@@ -186,6 +201,13 @@
       save();
     }
   }
+  // Store's header logo is an explicit return to the shared portal, not an
+  // expired-login redirect. Cancel before Vue's click handler navigates away.
+  function onExplicitPortalNavigation(event) {
+    if (location.pathname === '/cybercafe-store/'
+        && event.target?.closest?.('.header .logo')) cancel();
+  }
+  document.addEventListener('click', onExplicitPortalNavigation, true);
   function schedule() { check(); }
   pushWrapper = history.pushState = function (...args) { const result = originalPush.apply(this, args); schedule(); return result; };
   replaceWrapper = history.replaceState = function (...args) { const result = originalReplace.apply(this, args); schedule(); return result; };

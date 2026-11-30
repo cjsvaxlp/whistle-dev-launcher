@@ -1,7 +1,7 @@
 // Reports are emitted by the injected badge only after a same-origin HEAD probe
 // receives the local-forwarding marker. This is diagnostic state, not authorization.
 const reports = new Map();
-const MAX_AGE = 20000;
+const { confirmationMaxAge: MAX_AGE } = require('../badge/timing.js');
 const identity = (project, local) => `${project}-${local.port}-${local.pid || 0}`;
 function browserStatus(state, project, now = Date.now()) {
   const report = reports.get(project);

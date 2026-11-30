@@ -47,7 +47,7 @@ function projectPageUrl(project, { channelCode } = {}) {
   if (project === 'game' && channelCode) target.hash += '?' + new URLSearchParams({ channelCode });
   // Preserve the existing login/session-exchange entry, carrying the intended module separately.
   const launch = ['power', 'service', 'open'].includes(project) ? new URL(entryUrl)
-    : project === 'newcms' ? new URL('/cybercafe-cms/#/testLogin', entryUrl) : new URL(target);
+    : ['cms', 'newcms'].includes(project) ? (loginTarget(project) || new URL(target)) : new URL(target);
   const returnTarget = loginTarget(project) || target;
   launch.searchParams.set('__cafe_return', returnTarget.pathname + returnTarget.search + returnTarget.hash);
   // The launch URL can be the shared power portal. Keep the intended project
