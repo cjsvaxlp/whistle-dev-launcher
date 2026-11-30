@@ -391,29 +391,16 @@ async function stopAllServices(request, response) {
   if (stoppingServices || changingWorkspace) return json(response, 409, { message: '正在停止所有服务或切换工作区。' });
   stoppingServices = true;
   try {
-    cancelInstalls();
+    await cancelInstalls();
     // Finish any start command already being dispatched before collecting its processes.
     for (let tries = 0; operations.size && tries < 100; tries++) {
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     if (operations.size) throw new Error('项目操作尚未结束，请稍后再次关闭面板。');
-    if (isWindows) {
-      // The in-memory registry owns these children even if the checkout was
-      // moved/deleted. Do not scan a missing directory or infer external ownership.
-      await stopLaunchedServices();
-      return json(response, 200, { message: '工具启动的项目服务已停止。' });
-    }
-    await runSync();
-    const projects = listProjects();
-    const results = await Promise.allSettled(projects.map(async project => {
-      const entry = stateEntry(project);
-      if (entry?.pid && isRunning(entry.pid)) await stopProject(project);
-      clearStartup(project);
-    }));
+    // The registry covers every workspace started by this plugin on either OS,
+    // including checkouts that have since been moved or removed.
     await stopLaunchedServices();
-    await runSync();
-    const errors = results.filter(result => result.status === 'rejected').map(result => result.reason.message);
-    return json(response, errors.length ? 503 : 200, { message: errors.join('；') || '所有项目服务已停止。' });
+    return json(response, 200, { message: '工具启动的项目服务已停止。' });
   } catch (error) {
     return json(response, 503, { message: error.message });
   } finally {
