@@ -1,4 +1,7 @@
-const { spawn } = require('node:child_process');
+const { spawn, execFile } = require('node:child_process');
+const { promisify } = require('node:util');
+const { setTimeout: delay } = require('node:timers/promises');
+const run = promisify(execFile);
 const { join } = require('node:path');
 const { readWorkspace, isWindows, POWERSHELL } = require('../../shared/config/config.cjs');
 const { openLog } = require('../logs/run-log.cjs');
@@ -50,6 +53,7 @@ function startInstall(project, launchAfter, attempt, runtime, launchAfterInstall
     append(`\n${error.message}\n`);
   });
   child.on('close', async code => {
+    job.exited = true;
     append('\n[install exit ' + code + ']\n');
     if (code === 0 && launchAfter && !job.cancelled) {
       try {
@@ -77,17 +81,38 @@ function startInstall(project, launchAfter, attempt, runtime, launchAfterInstall
   return { message: policy.notice || `开始安装依赖（${policy.manager}，Node ${runtime.version}）…` };
 }
 
-function cancelInstalls() {
-  for (const job of jobs.values()) {
-    if (job.status !== 'running') continue;
-    job.cancelled = true;
+async function cancelInstalls() {
+  const targets = [...jobs.values()].filter(job => job.status === 'running');
+  for (const job of targets) job.cancelled = true;
+  const results = await Promise.allSettled(targets.map(async job => {
+    if (job.exited) return;
+    const pid = job.child.pid;
+    if (!pid) throw new Error('安装进程尚未就绪，请稍后重试退出。');
     try {
-      if (isWindows) spawn('taskkill', ['/PID', String(job.child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {});
-      else process.kill(-job.child.pid, 'SIGTERM');
+      if (isWindows) await run('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 10000 });
+      else process.kill(-pid, 'SIGTERM');
     } catch (error) {
-      if (error.code !== 'ESRCH') throw error;
+      if (error.code !== 'ESRCH' && !job.exited) throw error;
     }
-  }
+    const started = Date.now();
+    let forced = false;
+    while (true) {
+      let running = !job.exited;
+      if (!isWindows) {
+        try { process.kill(-pid, 0); running = true; }
+        catch (error) { if (error.code !== 'ESRCH') throw error; running = false; }
+        if (running && !forced && Date.now() - started > 2000) {
+          process.kill(-pid, 'SIGKILL');
+          forced = true;
+        }
+      }
+      if (!running && job.exited) return;
+      if (Date.now() - started > 5000) throw new Error('安装任务未能完全停止，请重试退出。');
+      await delay(50);
+    }
+  }));
+  const errors = results.filter(result => result.status === 'rejected');
+  if (errors.length) throw new Error(errors.map(result => result.reason.message).join('；'));
 }
 
 module.exports = { jobs, startInstall, cancelInstalls };
