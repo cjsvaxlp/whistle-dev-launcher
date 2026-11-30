@@ -173,7 +173,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `desktop/src/window/` | 窗口、原生按钮、导航与下载范围。 |
 | `desktop/src/lifecycle/` | 串行启停和退出清理；`windows.rs` 为 Windows 清理设置 15 秒上限，失败仍退出；macOS 保留原有代理恢复与失败保护。 |
 | `desktop/src/services/` | 共用服务流程；仅环境查找和进程操作保留平台差异，嵌入脚本按需安装 Whistle。 |
-| `desktop/src/system_proxy/` | macOS PAC 接管、原设置备份、恢复与授权。 |
+| `desktop/src/system_proxy/` | macOS PAC 接管与恢复；`session.rs` 连接应用子进程，`session.swift` 复用原生授权会话，保留其他代理设置，不安装特权服务。 |
 | `desktop/capabilities/` | 仅向本机面板授予必要的窗口操作权限。 |
 | `desktop/ui/` | 连接异常页面。 |
 | `desktop/icons/` | 同款应用与 Dock 图标；修改时同步 PNG 和 ICNS。 |

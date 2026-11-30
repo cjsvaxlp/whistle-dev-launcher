@@ -102,3 +102,55 @@ printf '#!/bin/sh\\nexit 0\\n' > "$CAFE_TEST_BIN/w2"
   assert.match(result.stderr, /自动安装 Whistle 失败/);
   assert.match(result.stderr, /registry unavailable/);
 });
+
+
+test('macOS 原生代理计划保留 VPN、原始 PAC 和用户后改的代理，不触发真实授权', {
+  skip: process.platform !== 'darwin', timeout: 60000,
+}, t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cafe native proxy '));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const source = readFileSync(join(__dirname, '../../desktop/src/system_proxy/session.swift'), 'utf8');
+  const checks = `
+let original: [String: Any] = ["service":"Wi-Fi", "url":"", "pac":false, "web":true, "secureweb":true, "discovery":false]
+let proxies: [String: Any] = ["ProxyAutoConfigURLString":managedPAC, "ProxyAutoConfigEnable":1, "HTTPEnable":0, "HTTPProxy":"company", "HTTPPort":8080, "SOCKSEnable":1, "ExceptionsList":["*.local"]]
+let services: [String: [String: Any]] = ["wifi":["UserDefinedName":"Wi-Fi", "Proxies":proxies, "VPN":["remote":"unchanged"]]]
+let restored = try planChanges([original], services, restore:true)
+assert(restored.count == 1)
+assert(restored[0].proxies["ProxyAutoConfigURLString"] == nil)
+assert(restored[0].proxies["ProxyAutoConfigEnable"] as? Int == 0)
+assert(restored[0].proxies["HTTPEnable"] as? Int == 1)
+assert(restored[0].proxies["HTTPSEnable"] as? Int == 1)
+assert(restored[0].proxies["HTTPProxy"] as? String == "company")
+assert(restored[0].proxies["SOCKSEnable"] as? Int == 1)
+assert(restored[0].proxies["ExceptionsList"] as? [String] == ["*.local"])
+var later = services
+var laterProxy = proxies
+laterProxy["ProxyAutoConfigURLString"] = "https://vpn/new.pac"
+later["wifi"]?["Proxies"] = laterProxy
+let external = try planChanges([original], later, restore:true)
+assert(external.isEmpty)
+var saved = original
+saved["url"] = "https://vpn/original.pac"
+saved["pac"] = true
+let nonempty = try planChanges([saved], services, restore:true)
+assert(nonempty[0].proxies["ProxyAutoConfigURLString"] as? String == "https://vpn/original.pac")
+assert(nonempty[0].proxies["ProxyAutoConfigEnable"] as? Int == 1)
+let enabled = try planChanges([original], later, restore:false)
+assert(enabled[0].proxies["ProxyAutoConfigURLString"] as? String == managedPAC)
+assert(enabled[0].proxies["HTTPEnable"] as? Int == 0)
+assert(enabled[0].proxies["HTTPProxy"] as? String == "company")
+let ambiguous: [String: [String: Any]] = ["a":["UserDefinedName":"Wi-Fi"], "b":["UserDefinedName":"Wi-Fi"]]
+let duplicate = try planChanges([original], ambiguous, restore:false)
+assert(duplicate.isEmpty)
+let fallback: [String: [String: Any]] = ["usb":["Interface":["UserDefinedName":"Wi-Fi"], "Proxies":proxies]]
+let interface = try planChanges([original], fallback, restore:true)
+assert(interface.count == 1)
+do { _ = try planChanges([["service":"Wi-Fi"]], services, restore:false); fatalError("invalid backup accepted") } catch {}
+print("Native proxy planning passed")
+`;
+  const file = join(dir, 'checks.swift');
+  writeFileSync(file, source.slice(0, source.lastIndexOf('runSession()')) + checks);
+  const result = spawnSync('/usr/bin/swift', ['-module-cache-path', join(dir, 'cache'), file], { encoding: 'utf8', timeout: 55000 });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Native proxy planning passed/);
+});
