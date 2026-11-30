@@ -1,6 +1,6 @@
 # whistle-dev-launcher
 
-[官网](https://cjsvaxlp.github.io/whistle-dev-launcher/) · [下载安装包](https://github.com/cjsvaxlp/whistle-dev-launcher/releases) · [使用说明](使用说明.md)
+[官网部署说明](#项目官网) · [下载安装包](https://github.com/cjsvaxlp/whistle-dev-launcher/releases) · [使用说明](使用说明.md)
 
 Cybercafe 本地调试工具：通过 Whistle 将测试环境的 `cybercafe-*` 子应用接到本机服务，保留入口、路径和登录流程，不修改业务仓库。
 
@@ -122,9 +122,9 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 
 ## 项目官网
 
-官网源码位于 `docs/site/`，使用 GitHub Pages 发布。首次在仓库 **Settings → Pages → Source** 选择 **GitHub Actions**，将网站改动合入仓库默认分支后自动部署，也可手动运行 **Deploy website**。
+官网源码位于 `docs/site/`，使用 GitHub Pages 发布。首次在仓库 **Settings → Pages → Source** 选择 **GitHub Actions**，网站改动合入默认分支后，在 Actions 中手动运行 **Deploy website → Run workflow** 发布；代码推送和桌面打包均不触发官网部署。
 
-默认地址：<https://cjsvaxlp.github.io/whistle-dev-launcher/>。官网根据当前仓库、默认分支及 Pages 地址自动生成链接；Web 源码优先使用当前仓库的 `myler`，不存在时使用默认分支。安装包构建成功后会刷新最新 Release 下载入口；私有仓库下载仍需 GitHub 访问权限。私有仓库启用 Pages 取决于组织套餐和设置，请勿为部署更改仓库可见性。
+官网地址以当前仓库 Settings → Pages 或部署任务输出为准，Fork 后自动跟随部署账号，不写死域名。官网根据当前仓库、默认分支及 Pages 地址生成链接；Web 源码优先使用当前仓库的 `myler`，不存在时使用默认分支。每次手动部署时读取最新 Release，更新安装包下载入口；私有仓库下载仍需 GitHub 访问权限。私有仓库启用 Pages 取决于组织套餐和设置，请勿为部署更改仓库可见性。
 
 本地预览：`node scripts/build-site.mjs`，然后用静态 HTTP 服务打开 `.cafe-tools/site/`。网站不依赖前端框架，不影响桌面端打包。
 
