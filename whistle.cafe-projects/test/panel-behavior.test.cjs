@@ -559,3 +559,25 @@ test('系统代理失效仅提示，用户点击才重新接管，恢复后隐�
   assert.equal(retry.hidden, true);
   assert.equal(retry.disabled, false);
 });
+
+for (const message of ['Load failed', 'Failed to fetch']) {
+  test(`本机连接失败保留已有列表，重试恢复：${message}`, async () => {
+    let failing = false;
+    const { context, nodes } = harness('../features/projects/client.mjs', {
+      fetch: async () => {
+        if (failing) throw new TypeError(message);
+        return { ok: true, json: async () => ({ workspace: '/project', projects: [], proxyEnabled: false }) };
+      },
+    });
+    await context.load();
+    failing = true;
+    await context.load();
+    assert.equal(nodes.get('#issue-title').textContent, '本机面板连接中断');
+    assert.match(nodes.get('#issue-detail').textContent, /上次读取的结果/);
+    assert.equal(vm.runInContext('snapshot.workspace', context), '/project');
+    assert.equal(nodes.get('#issue-retry').textContent, '重试');
+    failing = false;
+    await nodes.get('#issue-retry').click();
+    assert.equal(nodes.get('#project-issue').hidden, true);
+  });
+}
