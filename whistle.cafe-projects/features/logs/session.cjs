@@ -1,3 +1,4 @@
+const { signalGroup } = require('../../shared/process/group.cjs');
 // One detached logging session for all services started by this plugin instance.
 // Closing a browser panel keeps services alive; losing the owning plugin stops them.
 const { spawn, execFile } = require('node:child_process');
@@ -77,11 +78,10 @@ process.on('disconnect', () => {
     const started = Date.now();
     let forced = false;
     try {
-      process.kill(-child.pid, 'SIGTERM');
-      while (true) {
-        process.kill(-child.pid, 0);
+      if (!await signalGroup(child.pid, 'SIGTERM')) return;
+      while (await signalGroup(child.pid, 0)) {
         if (!forced && Date.now() - started >= 2000) {
-          process.kill(-child.pid, 'SIGKILL');
+          await signalGroup(child.pid, 'SIGKILL');
           forced = true;
         }
         await delay(50);

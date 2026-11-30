@@ -22,6 +22,7 @@ function fixture(vite, paths, failStop = false) {
   const config = { pluginDir: paths.join(workspace, 'tools', 'plugin'), tools: paths.join(workspace, 'tools'), stateDir: paths.join(workspace, 'state'), isWindows: true,
     POWERSHELL: 'powershell.exe', readWorkspace: () => workspace };
   const mockRequire = name => {
+    if (name.endsWith('/process/group.cjs')) return require('../shared/process/group.cjs');
     if (name === 'node:path') return paths;
     if (name === 'node:child_process') return {
       spawn(command, args, options) {

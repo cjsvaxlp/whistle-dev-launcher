@@ -3,6 +3,36 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 
+for (const [label, rows, stopped] of [
+  ['only zombies', '22 S\n123 Z\n123 Z+', true],
+  ['group already removed', '22 S\n124 S', true],
+  ['live member still exists', '123 Z\n123 S', false],
+  ['invalid process listing', 'invalid', false],
+  ['empty process listing', '', false],
+  ['process listing unavailable', null, false],
+]) {
+  test(`POSIX group EPERM: ${label}`, async () => {
+    const denied = Object.assign(new Error('kill EPERM'), { code: 'EPERM' });
+    const { promisify } = require('node:util');
+    const execFile = () => {};
+    execFile[promisify.custom] = async (command, args) => {
+      assert.equal(command, '/bin/ps');
+      assert.deepEqual(Array.from(args), ['-axo', 'pgid=,stat=']);
+      if (rows === null) throw new Error('ps failed');
+      return { stdout: rows };
+    };
+    const context = vm.createContext({
+      module: { exports: {} },
+      process: { kill: (pid, signal) => { assert.equal(pid, -123); assert.equal(signal, 0); throw denied; } },
+      require: name => name === 'node:child_process' ? { execFile } : require(name),
+    });
+    vm.runInContext(readFileSync(require.resolve('../shared/process/group.cjs'), 'utf8'), context);
+    const action = context.module.exports.signalGroup(123, 0);
+    if (stopped) assert.equal(await action, false);
+    else await assert.rejects(action, error => error === denied);
+  });
+}
+
 // Run the actual route with Windows configuration. A disappeared checkout must
 // not prevent registry-based cleanup or cause any external process discovery.
 for (const platform of ['darwin', 'win32']) for (const failed of [false, true]) {
@@ -39,12 +69,13 @@ for (const isWindows of [false, true]) {
       jobs: new Map([['demo', job]]), isWindows,
       Date: { now: () => now },
       delay: async () => { now += 1000; if (!alive) job.exited = true; },
-      process: { kill(pid, signal) {
-        assert.equal(pid, -123);
+      signalGroup: async (pid, signal) => {
+        assert.equal(pid, 123);
         if (fail) throw new Error('stop failed');
-        if (!alive) throw Object.assign(new Error('gone'), { code: 'ESRCH' });
+        if (!alive) return false;
         if (signal === 'SIGKILL') { forced = true; alive = false; }
-      } },
+        return true;
+      },
       run: async (command, args, options) => {
         assert.equal(command, 'taskkill.exe');
         assert.deepEqual(Array.from(args), ['/PID', '123', '/T', '/F']);

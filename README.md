@@ -159,6 +159,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/browser/` | 默认浏览器打开入口。 |
 | `features/navigation/` | 仅测试域名的工具入口加载登录脚本，保留同标签页回跳；门户监听收敛到门户节点，profile 补查仅在 power 登录入口执行，最多 40 次，成功、离开或页面关闭即停止。 |
 | `shared/toast/` | 公共胶囊提示，错误显示 2 秒，持续错误去重。 |
+| `shared/process/` | 托管 POSIX 进程组的信号与存活检查；识别 macOS 僵尸进程组的 EPERM，保留真实权限错误。 |
 | `shared/http/` | 请求、令牌、本机鉴权和操作确认。 |
 | `shared/config/` | 公共路径、测试入口和登录目标配置。 |
 | `server/` | 页面资源映射和 API 路由；插件入口为 `index.cjs`。 |
