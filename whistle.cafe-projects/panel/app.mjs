@@ -11,7 +11,6 @@ async function startPanel() {
       import('../features/workspace/selector.mjs'),
       import('../features/workspace/actions.mjs'),
       import('../features/node-versions/client.mjs'),
-      import('../features/node-versions/page.mjs'),
       import('../features/window-controls/client.mjs'),
     ]);
   } catch (error) {
@@ -28,7 +27,6 @@ async function startPanel() {
     { bindWorkspaceSelector },
     { bindWorkspaceActions },
     { bindNodeVersions },
-    { bindNodeVersionsPage },
     { bindWindowControls },
   ] = loaded;
 
@@ -36,7 +34,6 @@ async function startPanel() {
   const { showDoctor } = bindDoctor({ load });
   bindRules();
   bindNodeVersions();
-  bindNodeVersionsPage();
   const proxyModeReady = bindProxyMode();
   bindCleanup({ load });
   bindWhistleControls({ load, setStatus, shouldOpenDirectly });

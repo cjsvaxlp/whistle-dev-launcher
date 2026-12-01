@@ -6,6 +6,32 @@ export function bindNodeVersions() {
   const select = document.querySelector('#node-version-select');
   const refresh = document.querySelector('#node-version-refresh');
   const projectRuntime = document.querySelector('#project-node-runtime');
+  const menu = document.querySelector('#node-version-menu');
+  const options = document.querySelector('#node-version-options');
+  const dialog = document.querySelector('#node-version-dialog');
+  const entry = document.querySelector('#open-node-versions');
+  entry.addEventListener('click', () => { menu.open = false; document.querySelector('#node-install-panel').open = true; dialog.showModal(); });
+  document.querySelector('#close-node-versions').addEventListener('click', () => dialog.close());
+  document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
+  menu.addEventListener('keydown', event => { if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); } });
+  menu.addEventListener('toggle', () => { if (menu.open && loadedRevision !== revision) request(null); });
+  function renderOptions() {
+    options.replaceChildren();
+    for (const option of select.options) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = option.textContent;
+      button.disabled = select.disabled || option.disabled;
+      button.setAttribute('aria-pressed', String(option.value === savedChoice));
+      button.addEventListener('click', async () => {
+        menu.open = false;
+        if (option.value === savedChoice) return;
+        select.value = option.value;
+        await request('save');
+      });
+      options.append(button);
+    }
+  }
   let refreshing = false;
   let projectBusy = false;
   let installationStage = '';
@@ -24,9 +50,10 @@ export function bindNodeVersions() {
     refresh.ariaBusy = String(refreshing);
     const ready = loadedRevision === revision;
     select.disabled = locked || !project || !ready;
-    const save = document.querySelector('#node-version-save');
-    save.hidden = !ready || select.value === savedChoice;
-    save.disabled = locked || !project || !ready;
+    menu.hidden = !project;
+    menu.querySelector('summary').setAttribute('aria-disabled', String(select.disabled));
+    entry.disabled = busy || confirming || !project;
+    renderOptions();
     const exact = method.value === 'exact';
     const input = document.querySelector('#node-version-input');
     input.hidden = !exact;
@@ -40,7 +67,7 @@ export function bindNodeVersions() {
     document.querySelector('#node-manager-required').hidden = !ready || managerInstalled;
     document.querySelector('#node-install-options').hidden = !ready || !managerInstalled;
   }
-  select.addEventListener('change', controls);
+  select.addEventListener('change', () => request('save'));
   method.addEventListener('change', controls);
   document.querySelector('#node-version-input').addEventListener('input', controls);
   document.addEventListener('cafe-projects-updated', event => {
@@ -54,7 +81,9 @@ export function bindNodeVersions() {
         project = valid; workspace = event.detail.workspace; revision++;
         savedChoice = ''; managerInstalled = false; method.value = 'matched';
         projectRuntime.hidden = !project;
-        projectRuntime.textContent = project ? '正在读取项目 Node 版本…' : '';
+        projectRuntime.textContent = 'Node';
+        menu.open = false;
+        dialog.close();
         installationStage = '';
         document.querySelector('#node-install-panel').open = false;
         document.querySelector('#node-version-input').value = '';
@@ -131,13 +160,13 @@ export function bindNodeVersions() {
         managerInstalled = data.installed; savedChoice = data.selected || '';
         projectBusy = data.projectBusy === true;
         projectRuntime.hidden = false;
-        projectRuntime.textContent = data.effectiveVersion
-          ? '当前的 Node 版本：Node ' + data.effectiveVersion + (data.selected ? '' : '（自动匹配）')
-          : '项目 Node 版本不可用：' + (data.runtimeError || '请选择兼容版本');
+        projectRuntime.textContent = data.effectiveVersion || 'Node 不可用';
+        document.querySelector('#node-menu-label').textContent = data.installed ? 'Node 版本 · NVM' : '系统 Node';
+        entry.textContent = data.installed ? '安装与管理…' : '+ 安装 NVM…';
         projectRuntime.title = '运行中的服务保持原版本；实际安装、启动时会重新检查所选 Node 是否可用。';
         document.querySelector('#node-manager-install').hidden = data.installed;
         const autoVersion = data.autoVersion || (!data.selected ? data.effectiveVersion : '');
-        select.replaceChildren(new Option(autoVersion ? `自动匹配（${autoVersion}）` : '自动匹配', ''));
+        select.replaceChildren(new Option(autoVersion ? `${autoVersion}（自动匹配）` : '自动匹配', ''));
         for (const item of data.versions) {
           if (autoVersion && item.version === autoVersion && data.selected !== item.version) continue;
           const option = new Option(item.version + (item.source === 'local' ? '（本机）' : '（nvm）'), item.version); option.title = item.node; if (!item.compatible) { option.textContent += '（不兼容）'; option.disabled = true; } select.append(option);
@@ -146,15 +175,16 @@ export function bindNodeVersions() {
         select.value = data.selected;
         status.textContent = data.installed ? '项目要求：' + (data.requirements.join(' 且 ') || '未声明') : '未检测到 nvm，仍可使用兼容的本机 Node；不会自动安装 nvm。';
       }
-    } catch (error) { if (current === revision) { status.textContent = '操作未完成，请重试。'; if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请进入版本管理刷新。'; showError(error.message); } }
+    } catch (error) { if (current === revision) { status.textContent = '操作未完成，请重试。'; if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试。'; showError(error.message); } }
     finally {
       // Keep a fast local refresh visible for one rotation.
       if (animate) await new Promise(resolve => setTimeout(resolve, Math.max(0, 800 - (Date.now() - startedAt))));
+      if (current === revision) select.value = savedChoice;
       busy = false; refreshing = false; controls();
       if (project && (current !== revision || (loadedRevision !== revision && action))) request(null);
     }
   }
-  for (const [id, action] of [['refresh', null], ['save', 'save'], ['install', 'install'], ['manager', 'install-manager'], ['match', 'install-matched']]) {
+  for (const [id, action] of [['refresh', null], ['install', 'install'], ['manager', 'install-manager'], ['match', 'install-matched']]) {
     const selector = id === 'manager' ? '#node-manager-install' : '#node-version-' + id;
     document.querySelector(selector).addEventListener('click', event => {
       if (id === 'refresh') { event.preventDefault(); event.stopPropagation(); }
@@ -162,7 +192,6 @@ export function bindNodeVersions() {
     });
   }
   panel.addEventListener('toggle', () => { if (panel.open && loadedRevision !== revision) request(null); });
-  document.addEventListener('cafe-node-page-open', () => { if (loadedRevision !== revision) request(null); });
-  document.addEventListener('cafe-node-page-return', () => request(null));
+  dialog.addEventListener('close', () => { if (project && !busy) request(null); });
   controls();
 }

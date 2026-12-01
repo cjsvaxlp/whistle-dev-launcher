@@ -616,26 +616,6 @@ h1 {
   gap: 8px;
 }
 
-.dialog-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
-  font: 22px/1 system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.dialog-close:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
 .modal-state[hidden] + .dialog-close {
   margin-left: auto;
 }
@@ -1031,3 +1011,9 @@ input, select, textarea { color: inherit; }
   font: 13px/1.6 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 .browser-proxy-help::backdrop { background: transparent; }
+
+.star { display: inline-block; height: 14px; background: currentColor; mask: url("../shared/icons/star.svg") center / contain no-repeat; }
+.star.on { mask-image: url("../shared/icons/star-filled.svg"); }
+#readiness-steps li { display: inline-flex; align-items: center; gap: 4px; }
+#readiness-steps li::before { content: ''; flex: 0 0 12px; width: 12px; height: 12px; background: currentColor; mask: url("../shared/icons/circle.svg") center / contain no-repeat; }
+#readiness-steps li[data-complete="true"]::before { mask-image: url("../shared/icons/check.svg"); }

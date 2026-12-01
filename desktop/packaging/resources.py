@@ -29,7 +29,7 @@ def collect(destination, platform):
         relative = source.relative_to(plugin)
         if not source.is_file() or any(part in {"test", "node_modules"} for part in relative.parts):
             continue
-        if source.suffix not in {".cjs", ".mjs", ".js", ".html", ".css"} and relative not in {Path("package.json"), Path("features/cleanup/generated.json")}:
+        if source.suffix not in {".cjs", ".mjs", ".js", ".html", ".css", ".svg"} and relative not in {Path("package.json"), Path("features/cleanup/generated.json")}:
             continue
         output = target / relative
         output.parent.mkdir(parents=True, exist_ok=True)
