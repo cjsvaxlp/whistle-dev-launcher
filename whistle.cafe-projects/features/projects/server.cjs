@@ -114,6 +114,7 @@ function snapshot() {
   return {
     workspace: readWorkspace(),
     syncError,
+    syncPending: syncedWorkspace !== readWorkspace() && !syncError,
     proxyMode: modeSnapshot().mode,
     proxyEnabled: state?.proxyEnabled ?? isLocalProxyEnabled(),
     updatedAt: updatedAt || null,
@@ -215,6 +216,7 @@ const syncScript = join(pluginDir, 'features/proxy/sync.mjs');
 let syncInFlight;
 let syncTimer;
 let syncError = null;
+let syncedWorkspace = null;
 
 function runSync() {
   if (syncInFlight) return syncInFlight;
@@ -226,6 +228,7 @@ function runSync() {
     .then(state => {
       if (readWorkspace() !== workspace) return false;
       syncError = null;
+      syncedWorkspace = workspace;
       observeStartup(state, scanStartedAt);
       return true;
     })

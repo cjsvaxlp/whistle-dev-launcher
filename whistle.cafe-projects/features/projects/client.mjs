@@ -481,17 +481,19 @@ function renderReadiness(info) {
   const service = Boolean(info?.active);
   const rules = service && snapshot.proxyEnabled === true && !snapshot.stale && !snapshot.syncError && Boolean(snapshot.updatedAt) && !loadError;
   const confirmed = rules && Boolean(info?.browser?.confirmed);
+  const preparing = Boolean(snapshot.syncPending && snapshot.proxyEnabled !== false && !loadError);
   const steps = document.querySelector('#readiness-steps');
   steps.replaceChildren();
-  for (const [label, done] of [['服务已启动', service && !loadError], ['代理已经开启', rules], ['测试链接已代理到本地资源', confirmed]]) {
+  for (const [label, done, pending] of [['服务已启动', service && !loadError], [preparing ? '正在准备代理…' : '代理已经开启', rules, preparing], ['测试链接已代理到本地资源', confirmed]]) {
     const item = document.createElement('li');
     item.dataset.complete = String(done);
+    item.dataset.pending = String(Boolean(pending));
     item.textContent = label;
     steps.append(item);
   }
   const error = actionErrors.get(selected);
   const failed = info?.startup?.stage === 'failed';
-  const syncFailure = snapshot.proxyEnabled !== false && (snapshot.syncError || (snapshot.workspace && snapshot.stale && Boolean(snapshot.updatedAt) && !info?.launching && !info?.installing));
+  const syncFailure = snapshot.proxyEnabled !== false && (snapshot.syncError || (!snapshot.syncPending && snapshot.workspace && snapshot.stale && Boolean(snapshot.updatedAt) && !info?.launching && !info?.installing));
   const detail = loadError || error?.message || (failed && info.startup.message) || (info?.installStatus === 'failed' && '依赖安装失败，请查看终端中的具体原因，处理后重新安装。') || syncFailure;
   const issue = document.querySelector('#project-issue');
   issue.hidden = !detail;

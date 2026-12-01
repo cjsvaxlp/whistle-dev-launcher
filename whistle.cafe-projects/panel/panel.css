@@ -1008,3 +1008,16 @@ input, select, textarea { color: inherit; }
 #readiness-steps li { display: inline-flex; align-items: center; gap: 4px; }
 #readiness-steps li::before { content: ''; flex: 0 0 12px; width: 12px; height: 12px; background: currentColor; mask: url("../shared/icons/circle.svg") center / contain no-repeat; }
 #readiness-steps li[data-complete="true"]::before { mask-image: url("../shared/icons/check.svg"); }
+#readiness-steps li[data-pending="true"]::before {
+  box-sizing: border-box;
+  background: none;
+  mask: none;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: readiness-spin .8s linear infinite;
+}
+@keyframes readiness-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #readiness-steps li[data-pending="true"]::before { animation: none; }
+}
