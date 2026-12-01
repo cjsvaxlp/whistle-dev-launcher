@@ -64,9 +64,11 @@
       <div class="list" id="projects"></div>
     </nav>
     <section class="project-card">
-      <h1 id="title">选择项目</h1>
+      <div class="project-heading-row">
+        <h1 id="title">选择项目</h1>
+        <a id="open-node-versions" class="node-navigation-link" href="#node-environment" hidden>Node 版本管理 <span aria-hidden="true">›</span></a>
+      </div>
       <p class="meta" id="meta">在左侧选择项目后，可以启动本地开发服务。</p>
-      <button class="secondary" id="open-node-versions" type="button" disabled>Node 版本管理 <span aria-hidden="true">›</span></button>
       <div class="readiness" id="readiness" hidden aria-live="polite">
         <ol id="readiness-steps" aria-label="本地调试准备状态"></ol>
       </div>
@@ -100,8 +102,8 @@
   </div>
   <section id="node-version-page" class="project-card" aria-labelledby="node-page-title" hidden>
     <header class="node-page-header">
-      <button class="secondary" id="node-page-back" type="button">‹ 返回项目</button>
-      <div><h1 id="node-page-title">Node 版本管理</h1><p id="node-page-project"></p></div>
+      <a class="node-navigation-link" id="node-page-back" href="#">‹ 返回项目</a>
+      <div class="node-page-heading-row"><h1 id="node-page-title">Node 版本管理</h1><span id="node-page-project"></span></div>
     </header>
       <details id="node-versions" open>
         <summary>

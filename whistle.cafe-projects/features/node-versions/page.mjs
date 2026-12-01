@@ -24,7 +24,8 @@ export function bindNodeVersionsPage() {
     render();
     entry.focus();
   }
-  entry.addEventListener('click', () => {
+  entry.addEventListener('click', event => {
+    event.preventDefault?.();
     if (!project) return;
     const url = new URL(location.href);
     url.searchParams.set('project', project);
@@ -33,7 +34,8 @@ export function bindNodeVersionsPage() {
     history.pushState({ ...history.state, cafeNodePage: true }, '', url);
     render();
   });
-  back.addEventListener('click', () => {
+  back.addEventListener('click', event => {
+    event.preventDefault?.();
     if (history.state?.cafeNodePage) history.back();
     else returnToProject();
   });
@@ -44,7 +46,7 @@ export function bindNodeVersionsPage() {
     const valid = event.detail.projects?.some(item => item.name === name) ? name : '';
     const changed = project !== valid || workspace !== event.detail.workspace;
     project = valid; workspace = event.detail.workspace;
-    entry.disabled = !project;
+    entry.hidden = !project;
     if (changed && !page.hidden) returnToProject();
     else if (changed) render();
   }));

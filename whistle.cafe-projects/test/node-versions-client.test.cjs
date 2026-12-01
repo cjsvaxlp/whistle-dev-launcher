@@ -11,7 +11,7 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
     querySelectorAll() { return []; } }; }
   const document = { querySelector(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
     addEventListener(name, fn) { events[name] = fn; }, dispatchEvent() {} };
-  const context = vm.createContext({ document, queueMicrotask, URLSearchParams, AbortSignal,
+  const context = vm.createContext({ document, queueMicrotask, URLSearchParams, AbortSignal, setTimeout,
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     Option: function(text, value) { this.textContent = text; this.value = value; },
     showInfo() {}, showError(message) { assert.fail(message); }, confirmAction: async () => false,

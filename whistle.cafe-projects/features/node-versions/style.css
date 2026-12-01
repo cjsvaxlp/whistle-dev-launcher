@@ -7,10 +7,16 @@
   overflow: hidden;
 }
 #project-page[hidden], #node-version-page[hidden] { display: none; }
-#open-node-versions { align-self: flex-start; display: inline-flex; align-items: center; gap: 16px; margin: 4px 0 20px; }
+#project-page .project-heading-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 16px; }
+#project-page .project-heading-row h1 { flex: 1 1 auto; min-width: 0; margin: 0; }
+.node-navigation-link { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); text-decoration: none; font-size: 14px; line-height: 1.5; border-radius: 4px; }
+.node-navigation-link:hover { text-decoration: underline; }
+#open-node-versions { margin-left: auto; white-space: nowrap; }
+#open-node-versions[hidden] { display: none; }
+#node-version-page .node-page-heading-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; min-width: 0; }
 #node-version-page { overflow-y: auto; padding: 24px; }
 #node-version-page .node-page-header { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 20px; padding: 0 0 20px; margin-bottom: 24px; }
-#node-version-page .node-page-header h1 { margin: 0 0 6px; }
+#node-version-page .node-page-header h1 { margin: 0; }
 #node-page-project, #node-version-page .node-page-footnote { margin: 0; color: var(--secondary); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 #node-version-page #node-versions { margin: 0 0 20px; }
 @media (max-width: 640px) { #node-version-page { padding: 16px; } }

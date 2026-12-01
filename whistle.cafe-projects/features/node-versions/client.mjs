@@ -59,7 +59,7 @@ export function bindNodeVersions() {
       controls();
     });
   });
-  async function request(action) {
+  async function request(action, animate = false) {
     if (busy || confirming || !project) return;
     if (action === 'install') {
       const value = document.querySelector('#node-version-input').value.trim();
@@ -73,6 +73,7 @@ export function bindNodeVersions() {
       : '下载并安装指定 Node 版本到 nvm？不会停止现有项目或删除依赖。'); }
     finally { confirming = false; }
     if (!confirmed || current !== revision) return;
+    const startedAt = Date.now();
     busy = true; refreshing = !action; controls();
     try {
       if (action === 'save') {
@@ -122,13 +123,18 @@ export function bindNodeVersions() {
         status.textContent = data.installed ? '项目要求：' + (data.requirements.join(' 且 ') || '未声明') + '；切换版本会重新安装依赖，运行中需确认停止。' : '未检测到 nvm，仍可使用兼容的本机 Node；不会自动安装 nvm。';
       }
     } catch (error) { if (current === revision) { status.textContent = '操作未完成，请重试。'; showError(error.message); } }
-    finally { busy = false; refreshing = false; controls(); if (project && (current !== revision || (loadedRevision !== revision && action))) request(null); }
+    finally {
+      // Keep a fast local refresh visible for one rotation.
+      if (animate) await new Promise(resolve => setTimeout(resolve, Math.max(0, 800 - (Date.now() - startedAt))));
+      busy = false; refreshing = false; controls();
+      if (project && (current !== revision || (loadedRevision !== revision && action))) request(null);
+    }
   }
   for (const [id, action] of [['refresh', null], ['save', 'save'], ['install', 'install'], ['manager', 'install-manager'], ['match', 'install-matched']]) {
     const selector = id === 'manager' ? '#node-manager-install' : '#node-version-' + id;
     document.querySelector(selector).addEventListener('click', event => {
       if (id === 'refresh') { event.preventDefault(); event.stopPropagation(); }
-      return request(action);
+      return request(action, id === 'refresh');
     });
   }
   panel.addEventListener('toggle', () => { if (panel.open && loadedRevision !== revision) request(null); });
