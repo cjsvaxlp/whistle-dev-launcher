@@ -12,7 +12,9 @@ Cybercafe 本地调试工具：通过 Whistle 将测试环境的 `cybercafe-*` �
 ![Cybercafe 开发助手主面板](docs/images/main-panel.png)
 
 <details>
-<summary>查看环境体检与浏览器代理配置</summary>
+<summary>查看 Node 环境、体检与浏览器代理配置</summary>
+
+![Node 环境管理](docs/images/node-environment.png)
 
 ![环境体检](docs/images/environment-check.png)
 
