@@ -30,8 +30,7 @@ export function bindWindowControls() {
     try {
       const maximized = await nativeWindow.isMaximized();
       maximize.title = maximize.ariaLabel = maximized ? '还原' : '最大化';
-      maximize.querySelector('path').setAttribute('d', maximized
-        ? 'M5.5 3.5v-1h8v8h-1M2.5 5.5h8v8h-8z' : 'M3.5 3.5h9v9h-9z');
+      maximize.querySelector('use').setAttribute('href', './shared/icons/window-' + (maximized ? 'restore' : 'maximize') + '.svg#icon');
     } catch (error) {
       showError(`读取窗口状态失败：${error.message || error}`);
     } finally {

@@ -107,7 +107,14 @@ test('panel lifecycle, install guard, and project log cleanup', {
   const post = (path, key = token) => fetch(base + path, { method: 'POST', headers: { 'X-Cafe-Token': key } });
   const project = async name => (await (await get('/api/projects')).json()).projects.find(item => item.name === name);
 
-  for (const asset of ['client.mjs', 'page.mjs', 'style.css']) assert.equal((await get('/features/node-versions/' + asset)).status, 200);
+  for (const asset of ['client.mjs', 'style.css']) assert.equal((await get('/features/node-versions/' + asset)).status, 200);
+  for (const asset of ['/shared/icons/close.svg', '/features/node-versions/assets/nodejs.svg']) {
+    const response = await get(asset);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^image\/svg\+xml/);
+    assert.match(await response.text(), /<svg/);
+  }
+  assert.match((await get('/')).headers.get('content-security-policy'), /img-src 'self'/);
   const nodePath = '/api/node-versions?' + new URLSearchParams({ project: 'demo', workspace });
   const nodeResponse = await get(nodePath);
   assert.equal(nodeResponse.status, 200);

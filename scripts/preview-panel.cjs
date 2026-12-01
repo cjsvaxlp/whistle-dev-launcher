@@ -65,7 +65,7 @@ http.createServer((request, response) => {
   const file = resolve(root, relative);
   if (!file.startsWith(root + sep)) return json(response, 403, { message: '路径无效。' });
   try {
-    const type = /\.(?:mjs|js)$/.test(file) ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html';
+    const type = /\.(?:mjs|js)$/.test(file) ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
     let text = readFileSync(file, 'utf8');
     if (type === 'text/html') {
       text = text.replace(/<header\b/, '<script src="/__preview/readonly.js" defer></script><header');
