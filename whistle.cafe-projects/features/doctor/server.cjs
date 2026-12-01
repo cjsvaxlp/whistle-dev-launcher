@@ -216,7 +216,7 @@ async function doctor() {
     action: notReady.length ? '用面板里的「安装依赖」处理' : '',
   });
 
-  return { proxyMode: mode, checks, ok: checks.every(check => check.status === 'ok' || check.status === 'unknown') };
+  return { proxyMode: mode, proxyPending: modeConfig.status?.pending === true, checks, ok: checks.every(check => check.status === 'ok' || check.status === 'unknown') };
 }
 
 async function fix(request, response, action) {

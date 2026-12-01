@@ -797,3 +797,32 @@ test('启停共用按钮，运行后直接停止，停止成功后恢复启动�
   assert.equal(button.dataset.action, 'start');
   assert.deepEqual(actions, ['./api/start/demo', './api/stop/demo']);
 });
+
+
+test('首次体检等待系统代理完成后自动复检，不需要手动重试', async () => {
+  let reads = 0;
+  const { context, nodes } = harness('../features/doctor/client.mjs', {
+    window: { cafeDesktop: true, addEventListener() {} },
+    setTimeout: callback => callback(),
+    fetch: async () => ({ ok: true, json: async () => ({ ok: true, checks: [], proxyMode: 'system', proxyPending: ++reads < 3 }) }),
+  });
+  vm.runInContext('globalThis.doctor = bindDoctor({ load: async () => {} });', context);
+  await context.doctor.showDoctor({ auto: true });
+  assert.equal(reads, 3);
+  assert.equal(nodes.get('#doctor-modal').hidden, true);
+});
+
+test('关闭首次体检后停止等待，不继续发起证书授权', async () => {
+  let reads = 0, writes = 0;
+  const { context, nodes } = harness('../features/doctor/client.mjs', {
+    window: { cafeDesktop: true, addEventListener() {} },
+    setTimeout: callback => { nodes.get('#doctor-modal').hidden = true; callback(); },
+    fetch: async () => { reads++; return { ok: true, json: async () => ({ ok: false, proxyPending: true, proxyMode: 'system',
+      checks: [{ id: 'ca', label: 'CA', status: 'warn', fix: 'install-ca' }] }) }; },
+    post: () => { writes++; throw new Error('关闭后不应请求授权'); },
+  });
+  vm.runInContext('globalThis.doctor = bindDoctor({ load: async () => {} });', context);
+  await context.doctor.showDoctor({ auto: true });
+  assert.equal(reads, 1);
+  assert.equal(writes, 0);
+});
