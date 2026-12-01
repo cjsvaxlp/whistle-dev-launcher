@@ -10,7 +10,7 @@ await mkdir(join(output, 'assets'), { recursive: true });
 for (const name of ['index.html', 'style.css', 'app.js']) {
   await cp(join(root, 'docs/site', name), join(output, name));
 }
-for (const name of ['main-panel.png', 'node-environment.png', 'environment-check.png', 'browser-proxy-help.png']) {
+for (const name of ['main-panel.png', 'node-environment.png', 'environment-check.png']) {
   await cp(join(root, 'docs/images', name), join(output, 'assets', name));
 }
 await cp(join(root, 'desktop/icons/icon.png'), join(output, 'assets/icon.png'));
