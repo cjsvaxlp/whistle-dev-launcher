@@ -99,5 +99,5 @@
 
 #node-versions .node-install-group[open] > summary::before { transform: rotate(45deg); }
 
-#project-node-runtime { margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: var(--secondary); overflow-wrap: anywhere; }
+#project-node-runtime { margin: 0; font-size: 13px; line-height: 1.6; color: var(--secondary); overflow-wrap: anywhere; }
 #project-node-runtime[hidden] { display: none; }

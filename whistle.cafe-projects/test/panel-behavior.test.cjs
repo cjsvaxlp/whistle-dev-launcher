@@ -359,6 +359,13 @@ test('主动关闭代理时不把旧同步状态显示为同步故障', () => {
   assert.equal(nodes.get('#readiness-steps').children[1].dataset.complete, 'false');
 });
 
+test('清理生成文件后尚未完成首次同步时不短暂显示同步过期警告', () => {
+  const initial = render({ proxyEnabled: true, stale: true, updatedAt: null, syncError: null });
+  assert.equal(initial.get('#project-issue').hidden, true);
+  const expired = render({ proxyEnabled: true, stale: true, updatedAt: Date.now() - 60000, syncError: null });
+  assert.equal(expired.get('#project-issue').hidden, false);
+});
+
 test('Windows 窗口按钮在平台标记提前或延迟到达时均显示，只绑定一次操作', async () => {
   for (const delayed of [false, true]) {
     const events = {};

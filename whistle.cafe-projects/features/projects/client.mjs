@@ -485,7 +485,7 @@ function renderReadiness(info) {
   }
   const error = actionErrors.get(selected);
   const failed = info?.startup?.stage === 'failed';
-  const syncFailure = snapshot.proxyEnabled !== false && (snapshot.syncError || (snapshot.workspace && snapshot.stale && !info?.launching && !info?.installing));
+  const syncFailure = snapshot.proxyEnabled !== false && (snapshot.syncError || (snapshot.workspace && snapshot.stale && Boolean(snapshot.updatedAt) && !info?.launching && !info?.installing));
   const detail = loadError || error?.message || (failed && info.startup.message) || (info?.installStatus === 'failed' && '依赖安装失败，请查看终端中的具体原因，处理后重新安装。') || syncFailure;
   const issue = document.querySelector('#project-issue');
   issue.hidden = !detail;
