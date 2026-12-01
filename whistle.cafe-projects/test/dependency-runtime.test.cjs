@@ -1,0 +1,41 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { join } = require('node:path');
+const { tmpdir } = require('node:os');
+
+test('依赖环境记录识别版本和安装变动，开发缓存不使记录失效', t => {
+  const root = fs.mkdtempSync(join(tmpdir(), 'cafe-dependency-proof-'));
+  const previous = process.env.CAFE_STATE_DIR;
+  process.env.CAFE_STATE_DIR = join(root, 'state');
+  const proof = require('../features/dependencies/runtime-proof.cjs');
+  t.after(() => {
+    if (previous === undefined) delete process.env.CAFE_STATE_DIR;
+    else process.env.CAFE_STATE_DIR = previous;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const project = join(root, 'project');
+  fs.mkdirSync(join(project, 'node_modules'), { recursive: true });
+  fs.writeFileSync(join(project, 'package.json'), '{}');
+  const runtime = { version: 'v22.19.0' };
+  assert.equal(proof.check(project, runtime).state, 'unknown');
+  proof.record(project, runtime);
+  assert.equal(proof.check(project, runtime).state, 'matched');
+  assert.equal(proof.check(project).installedVersion, 'v22.19.0', '当前 Node 不可用时仍可读取依赖安装版本');
+  assert.equal(proof.check(project, { version: 'v20.19.0' }).state, 'mismatch');
+  fs.mkdirSync(join(project, 'node_modules', '.vite'));
+  assert.equal(proof.check(project, runtime).state, 'matched');
+  fs.writeFileSync(join(project, 'package-lock.json'), '{}');
+  assert.equal(proof.check(project, runtime).state, 'unknown');
+  proof.record(project, runtime);
+  fs.renameSync(join(project, 'node_modules'), join(project, 'previous_modules'));
+  fs.mkdirSync(join(project, 'node_modules'));
+  assert.equal(proof.check(project, runtime).state, 'unknown');
+  proof.record(project, runtime);
+  fs.rmSync(join(project, 'node_modules'), { recursive: true });
+  assert.equal(proof.check(project).state, 'unknown', '依赖已删除时不展示旧安装版本');
+  fs.mkdirSync(join(project, 'node_modules'));
+  proof.record(project, runtime);
+  proof.invalidate(project);
+  assert.equal(proof.check(project, runtime).state, 'unknown');
+});

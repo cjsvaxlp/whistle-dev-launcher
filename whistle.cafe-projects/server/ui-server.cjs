@@ -164,7 +164,7 @@ async function handle(request, response) {
     return setMode(request, response, modeMatch[1]);
   }
 
-  const actionMatch = /^\/api\/(install|install-and-start|start|stop|restart-service|takeover|favorite|touch)\/([a-z0-9-]+)$/.exec(path);
+  const actionMatch = /^\/api\/(switch-node|install|install-and-start|start|stop|restart-service|takeover|favorite|touch)\/([a-z0-9-]+)$/.exec(path);
   if (actionMatch) return projectAction(request, response, actionMatch[1], actionMatch[2]);
   json(response, 404, { message: '接口不存在。' });
 }

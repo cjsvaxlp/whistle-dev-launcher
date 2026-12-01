@@ -5,18 +5,21 @@ const { readFileSync } = require('node:fs');
 
 test('Node 管理按需扫描，保留已保存选择，轮询不重复扫描，取消安装不执行', async () => {
   const elements = new Map(), events = {}, reads = [], writes = [];
+  let dependencyVersion = 'v18.20.0';
   function element() { return { textContent: '', value: '', disabled: false, open: false, listeners: {},
     addEventListener(name, fn) { this.listeners[name] = fn; },
     replaceChildren(...children) { this.children = children; }, append(child) { this.children.push(child); },
     querySelectorAll() { return []; } }; }
   const document = { querySelector(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
-    addEventListener(name, fn) { events[name] = fn; } };
+    addEventListener(name, fn) { events[name] = fn; }, dispatchEvent() {} };
   const context = vm.createContext({ document, queueMicrotask, URLSearchParams, AbortSignal,
+    CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     Option: function(text, value) { this.textContent = text; this.value = value; },
     showInfo() {}, showError(message) { assert.fail(message); }, confirmAction: async () => false,
     fetch: async path => { reads.push(path); return { ok: true, json: async () => ({ installed: true, requirements: [],
+      dependencyStatus: { state: 'mismatch', installedVersion: dependencyVersion },
       selected: 'v20.0.0', versions: [{ version: 'v20.0.0', node: '/nvm/node', compatible: true }] }) }; },
-    post: async (path, body) => { writes.push({ path, body }); return { ok: true, json: async () => ({ message: 'saved' }) }; },
+    post: async (path, body, options) => { writes.push({ path, body, options }); return { ok: true, json: async () => ({ message: 'saved' }) }; },
   });
   const source = readFileSync(require.resolve('../features/node-versions/client.mjs'), 'utf8')
     .replace(/\r\n?/g, '\n').replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
@@ -31,6 +34,7 @@ test('Node 管理按需扫描，保留已保存选择，轮询不重复扫描，
   panel.listeners.toggle(); await tick();
   assert.equal(reads.length, 1);
   assert.equal(document.querySelector('#node-version-select').value, 'v20.0.0');
+  assert.equal(document.querySelector('#node-dependency-runtime').textContent, '项目依赖安装环境：Node v18.20.0（与当前选择不一致）');
   const save = document.querySelector('#node-version-save');
   const select = document.querySelector('#node-version-select');
   assert.equal(save.hidden, true);
@@ -56,7 +60,33 @@ test('Node 管理按需扫描，保留已保存选择，轮询不重复扫描，
   await document.querySelector('#node-version-save').listeners.click();
   assert.equal(writes.length, 1);
   assert.equal(writes[0].body.get('version'), 'v20.0.0');
-  assert.ok(writes[0].path.includes('workspace=%2Fclone'));
+  assert.equal(writes[0].path, './api/switch-node/demo');
+  assert.equal(writes[0].options.workspace, '/clone');
   await document.querySelector('#node-manager-install').listeners.click();
   assert.equal(writes.length, 1);
+
+  // A running service must receive explicit confirmation before any mutation.
+  const switches = [];
+  context.post = async (path, body) => {
+    switches.push(body.get('confirmed'));
+    return body.get('confirmed') === 'yes'
+      ? { ok: true, json: async () => ({ message: '安装已提交' }) }
+      : { status: 409, ok: false, json: async () => ({ action: 'confirm-stop', message: '将停止终端' }) };
+  };
+  select.value = ''; select.listeners.change();
+  await save.listeners.click();
+  assert.deepEqual(switches, ['no']);
+  assert.equal(save.hidden, false);
+  context.confirmAction = async message => { assert.match(message, /停止终端/); return true; };
+  await save.listeners.click();
+  assert.deepEqual(switches, ['no', 'no', 'yes']);
+  assert.equal(save.hidden, true);
+  assert.match(document.querySelector('#node-dependency-runtime').textContent, /正在安装/);
+  dependencyVersion = 'v22.14.0';
+  update(); await tick();
+  assert.match(document.querySelector('#node-dependency-runtime').textContent, /Node v22\.14\.0/);
+  assert.equal(reads.length, 2, '依赖安装结束后自动刷新安装版本');
+  title.textContent = 'cybercafe-other';
+  update(); await tick();
+  assert.equal(document.querySelector('#node-dependency-runtime').textContent, '项目依赖安装环境：待读取');
 });

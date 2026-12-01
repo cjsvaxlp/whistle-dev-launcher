@@ -121,6 +121,10 @@ test('panel lifecycle, install guard, and project log cleanup', {
   assert.equal((await (await get(nodePath)).json()).selected, process.version);
   assert.equal((await get('/api/node-versions?' + new URLSearchParams({ project: 'demo', workspace: '/stale' }))).status, 409);
 
+  const unverified = await post('/api/start/demo');
+  assert.equal(unverified.status, 409);
+  assert.equal((await unverified.json()).action, 'reinstall');
+  require('../features/dependencies/runtime-proof.cjs').record(serviceDir, { version: process.version });
   const launch = await post('/api/start/demo');
   assert.equal(launch.status, 200, await launch.text());
   assert.equal((await project('demo')).startup.stage, 'waiting');
@@ -165,6 +169,20 @@ test('panel lifecycle, install guard, and project log cleanup', {
   assert.equal((await project('missing')).startup.stage, 'failed');
   assert.match((await (await get('/api/logs/missing')).json()).lines.join('\n'), /fixture install failure/);
   assert.equal(terminalLaunches.length, 1);
+
+  const switchNode = version => fetch(base + '/api/switch-node/missing', {
+    method: 'POST', headers: { 'X-Cafe-Token': token, 'X-Cafe-Workspace': encodeURIComponent(workspace) },
+    body: new URLSearchParams({ version }),
+  });
+  assert.equal((await post('/api/switch-node/missing', 'wrong-token')).status, 403);
+  assert.equal((await switchNode('v0.0.1')).status, 503);
+  assert.equal(require('../features/node-versions/store.cjs').selected(join(workspace, 'cybercafe-missing')), '');
+  write(join(workspace, 'cybercafe-missing/node_modules/old-native-module'), 'previous runtime');
+  assert.equal((await switchNode(process.version)).status, 200);
+  assert.equal(existsSync(join(workspace, 'cybercafe-missing/node_modules/old-native-module')), false);
+  for (let checks = 0; checks < 40 && (await project('missing')).startup.stage !== 'failed'; checks++) await delay(50);
+  assert.equal((await project('missing')).startup.stage, 'failed');
+  assert.equal(terminalLaunches.length, 1, '切换后安装失败不得自动启动');
 
   assert.equal((await post('/api/install-and-start/alternate')).status, 200);
   for (let checks = 0; checks < 40 && terminalLaunches.length < 2; checks++) await delay(50);

@@ -35,6 +35,7 @@
 #node-versions p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--secondary); overflow-wrap: anywhere; }
 #node-versions #node-version-status { margin: 12px 0 16px; padding: 10px 12px; background: var(--subtle); border-radius: 8px; color: var(--muted); }
 #node-versions .node-group label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+#node-versions .node-dependency-runtime { margin: 0 0 16px; color: var(--text); font-weight: 500; }
 #node-versions .node-group label span { font-size: 12px; font-weight: 400; color: var(--secondary); }
 #node-versions .node-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #node-versions select, #node-versions input {

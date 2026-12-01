@@ -18,6 +18,7 @@ const {
   hasPendingStartup, hasWaitingStartup, clearStartup,
 } = require('../startup/startup.cjs');
 const run = promisify(execFile);
+const runtimeProof = require('../dependencies/runtime-proof.cjs');
 
 const SYNC_INTERVAL = 10000;
 const STALE_AFTER = 30000;
@@ -344,6 +345,33 @@ async function projectAction(request, response, action, project) {
     }
     await runSync();
     const entry = stateEntry(project);
+    if (action === 'switch-node') {
+      let raw = '';
+      for await (const chunk of request) { raw += chunk; if (raw.length > 4096) throw new Error('请求过大。'); }
+      const body = new URLSearchParams(raw);
+      const directory = join(readWorkspace(), 'cybercafe-' + project);
+      const versions = require('../node-versions/store.cjs');
+      const { ranges, semver } = require('../runtime/runtime.cjs').nodeRequirements(directory);
+      const choice = body.get('version') || '';
+      const runtime = versions.choose(directory, ranges, semver, choice);
+      // Validate the installer before interrupting an existing service.
+      const { installPolicy, installInvocation } = require('../runtime/runtime.cjs');
+      installInvocation(runtime, installPolicy(directory));
+      const running = entry && await pidMatches(entry, project);
+      if (running && body.get('confirmed') !== 'yes') return json(response, 409, {
+        action: 'confirm-stop', message: '切换版本并重新安装依赖会停止当前项目正在运行的终端和服务。安装完成后需要手动启动，是否继续？',
+      });
+      if (running) { await stopProject(project); await runSync(); }
+      versions.save(directory, choice);
+      runtimeProof.invalidate(directory);
+      // Recreate dependencies under the selected runtime, including native modules.
+      // Keep the manifest and lockfiles so the existing package policy still applies.
+      await require('node:fs/promises').rm(join(directory, 'node_modules'), { recursive: true, force: true });
+      attempt = beginStartup(project, 'installing');
+      attempt.nodeVersion = runtime.version;
+      const result = startInstall(project, false, attempt, runtime, launchAfterInstall);
+      return json(response, result.error ? 409 : 200, result.error ? { message: result.error } : result);
+    }
     const restarting = action === 'restart-service' || action === 'takeover';
     if (!restarting && entry && await pidMatches(entry, project)) {
       json(response, 409, { message: '项目正在运行，请先停止本地服务。' });
@@ -351,7 +379,7 @@ async function projectAction(request, response, action, project) {
     }
     if (action === 'install' || action === 'install-and-start') {
       const runtime = nodeRuntime(join(readWorkspace(), 'cybercafe-' + project));
-      if (action === 'install-and-start' && depInfo(project).status !== 'missing') {
+      if (action === 'install-and-start' && depInfo(project).status !== 'missing' && runtimeProof.check(join(readWorkspace(), 'cybercafe-' + project), runtime).state === 'matched') {
         attempt = beginStartup(project, 'starting');
         attempt.nodeVersion = runtime.version;
         await launchProject(project, attempt, runtime);
@@ -370,6 +398,8 @@ async function projectAction(request, response, action, project) {
       return;
     }
     const runtime = nodeRuntime(join(readWorkspace(), 'cybercafe-' + project));
+    const proof = runtimeProof.check(join(readWorkspace(), 'cybercafe-' + project), runtime);
+    if (proof.state !== 'matched') return json(response, 409, { action: 'reinstall', message: proof.message + ' 需要重新安装依赖后再启动。' });
     if (restarting) {
       await stopProject(project);
       await runSync();

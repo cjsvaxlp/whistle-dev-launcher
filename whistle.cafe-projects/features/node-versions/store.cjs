@@ -57,8 +57,7 @@ function save(directory, version) {
   const temp = file + '.' + process.pid + '.tmp';
   fs.writeFileSync(temp, JSON.stringify(data), { mode: 0o600 }); fs.renameSync(temp, file);
 }
-function choose(directory, ranges, semver) {
-  const wanted = selected(directory);
+function choose(directory, ranges, semver, wanted = selected(directory)) {
   const all = versions();
   const matches = item => ranges.every(range => semver.satisfies(item.version, range));
   if (wanted) {

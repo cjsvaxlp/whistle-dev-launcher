@@ -388,6 +388,20 @@ async function projectAction(action, pending) {
       response = await post('./api/' + action + '/' + project, undefined, { workspace });
       data = await response.json();
     }
+    if (response.status === 409 && data.action === 'reinstall') {
+      const restart = ['restart-service', 'takeover'].includes(action);
+      if (!await confirmAction(data.message + (restart ? '\n将先停止该项目服务，然后重新安装依赖并启动。' : '\n重新安装依赖并启动？'),
+        { title: '依赖运行环境需要更新', label: '重新安装依赖并启动' })) return;
+      if (snapshot?.workspace !== workspace) return;
+      if (restart) {
+        const stopped = await post('./api/stop/' + project, undefined, { workspace });
+        const result = await stopped.json();
+        if (!stopped.ok) throw new Error(result.message || '停止失败，未重新安装依赖。');
+      }
+      action = 'install-and-start';
+      response = await post('./api/' + action + '/' + project, undefined, { workspace });
+      data = await response.json();
+    }
     if (!response.ok) throw new Error(data.message || '操作失败。');
     if (selected === project && snapshot?.workspace === workspace) {
       setStatus(action === 'stop' ? data.message : '');
@@ -404,6 +418,11 @@ async function projectAction(action, pending) {
   }
 }
 
+document.addEventListener('cafe-node-dependencies-installing', event => {
+  if (event.detail.workspace !== snapshot?.workspace) return;
+  if (selected === event.detail.project) focusTerminal(selected);
+  load();
+});
 start.addEventListener('click', () => projectAction('start', '正在检查依赖并启动…'));
 install.addEventListener('click', () => projectAction('install', '正在安装依赖…'));
 stop.addEventListener('click', () => projectAction('stop', '正在停止本地服务…'));
