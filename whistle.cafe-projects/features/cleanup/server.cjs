@@ -1,18 +1,24 @@
 const { readdir, lstat, rm } = require('node:fs/promises');
 const { join } = require('node:path');
-const { stateDir, logsDir, stateFile, pacFile } = require('../../shared/config/config.cjs');
+const { stateDir } = require('../../shared/config/config.cjs');
+const policy = require('./generated.json');
 const { authorized, json } = require('../../shared/http/http.cjs');
 const { hasLaunchedServices } = require('../terminal/launcher.cjs');
-const { snapshot, jobs, isProjectBusy, runSync, isChangingWorkspace } = require('../projects/server.cjs');
+const { snapshot, jobs, isProjectBusy, runSync, isChangingWorkspace, isStoppingServices } = require('../projects/server.cjs');
 
 let cleaning = false;
 
 async function cleanGeneratedFiles(request, response) {
   if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作。' });
-  if (isChangingWorkspace()) return json(response, 409, { message: '正在切换工作区，请稍后清理。' });
+  if (isChangingWorkspace() || isStoppingServices()) return json(response, 409, { message: '正在退出或切换工作区，请稍后清理。' });
   if (cleaning) return json(response, 409, { message: '正在清理，请稍候。' });
   cleaning = true;
   try {
+    let directory;
+    try { directory = await lstat(stateDir); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+    if (!directory) return json(response, 200, { removed: 0, message: '没有可清理的文件。' });
+    if (directory.isSymbolicLink()) throw new Error('应用数据目录是符号链接，已取消清理。');
     await runSync();
     const state = snapshot();
     if (hasLaunchedServices() || state.syncError || state.projects.some(project => project.active || project.unmatched
@@ -20,7 +26,7 @@ async function cleanGeneratedFiles(request, response) {
       return json(response, 409, { message: '请先停止所有项目服务和安装任务，确认同步正常后再清理。' });
     }
 
-    const files = [logsDir, stateFile, pacFile];
+    const files = [];
     let entries = [];
     try {
       entries = await readdir(stateDir);
@@ -28,11 +34,13 @@ async function cleanGeneratedFiles(request, response) {
       if (error.code !== 'ENOENT') throw error;
     }
     for (const name of entries) {
-      if (/^compat-[a-z0-9-]+\.json$/.test(name)
-        || /^state\.json\.\d+\.tmp$/.test(name)
-        || /^workspace\.\d+\.tmp$/.test(name)) {
-        files.push(join(stateDir, name));
-      }
+      const generated = policy.names.includes(name) || policy.patterns.some(pattern => {
+        const [prefix, suffix] = pattern.split('*');
+        if (!name.startsWith(prefix) || !name.endsWith(suffix)) return false;
+        const middle = name.slice(prefix.length, name.length - suffix.length);
+        return /^[a-z0-9-]+$/i.test(middle);
+      });
+      if (generated) files.push(join(stateDir, name));
     }
     let removed = 0;
     const errors = [];

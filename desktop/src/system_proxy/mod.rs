@@ -95,6 +95,9 @@ pub fn enable() -> Result<(), String> {
     })();
     if let Err(error) = save { let _ = fs::remove_file(&temporary); return Err(error); }
     if let Err(error) = session::apply(&json!(rows), false) {
+        // The timeout dialog was dismissed. Retain recovery data, but do not
+        // immediately create another authorization prompt through rollback.
+        if session::timed_out(&error) { return Err(error); }
         if let Err(rollback) = restore_file(&path) { return Err(format!("{error}；恢复失败：{rollback}")); }
         return Err(error);
     }
@@ -161,7 +164,7 @@ pub fn monitor(app: tauri::AppHandle) {
                 } else { false };
                 let changes = if target { !ACTIVE.load(Ordering::Acquire) } else { backup_path()?.exists() };
                 if changes {
-                    write_status(&dir, serde_json::json!({"mode":null,"error":null,"pending":true,"message":"等待系统授权"}));
+                    write_status(&dir, serde_json::json!({"mode":null,"error":null,"pending":true,"message":"正在配置系统代理…"}));
                 }
                 let applied = if target { enable() } else { restore() };
                 if applied.is_err() { failed_intent = Some(intent); } else { failed_intent = None; }

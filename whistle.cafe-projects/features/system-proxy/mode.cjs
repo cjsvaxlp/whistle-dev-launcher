@@ -5,18 +5,18 @@ const { authorized, json } = require('../../shared/http/http.cjs');
 const modeFile = join(stateDir, 'proxy-mode');
 const browserOptionFile = join(stateDir, 'browser-proxy-enabled');
 function modeSnapshot() {
-  let mode = process.platform === 'darwin' ? 'system' : 'browser';
+  let mode = ['darwin', 'win32'].includes(process.platform) ? 'system' : 'browser';
   let browserEnabled = false;
   try { const saved = readFileSync(modeFile, 'utf8').trim(); if (['system', 'browser'].includes(saved)) mode = saved; } catch {}
   try { browserEnabled = readFileSync(browserOptionFile, 'utf8').trim() === '1'; } catch {}
   let status = null;
   try { status = JSON.parse(readFileSync(join(stateDir, 'proxy-mode-status.json'), 'utf8')); } catch {}
-  return { mode, browserEnabled, status, supported: process.platform === 'darwin' };
+  return { mode, browserEnabled, status, supported: ['darwin', 'win32'].includes(process.platform) };
 }
 function setMode(request, response, mode) {
   if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作。' });
   if (!['system', 'browser'].includes(mode)) return json(response, 400, { message: '代理模式无效。' });
-  if (mode === 'system' && process.platform !== 'darwin') return json(response, 409, { message: '自动系统代理模式目前仅支持 macOS 桌面端。' });
+  if (mode === 'system' && !['darwin', 'win32'].includes(process.platform)) return json(response, 409, { message: '自动系统代理模式仅支持 macOS 和 Windows 桌面端。' });
   saveMode(mode);
   json(response, 200, modeSnapshot());
 }
@@ -40,7 +40,7 @@ function setBrowserOption(request, response, enabled) {
   mkdirSync(stateDir, { recursive: true });
   if (!enabled) {
     // Write the mode intent before hiding its control; the desktop restores/applies PAC.
-    if (process.platform === 'darwin') saveMode('system');
+    if (['darwin', 'win32'].includes(process.platform)) saveMode('system');
     saveBrowserOption(false);
     return json(response, 200, modeSnapshot());
   }

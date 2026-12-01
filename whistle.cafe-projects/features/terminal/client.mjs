@@ -36,6 +36,7 @@ function setStatus(text, state) {
 }
 
 function renderDiagnostics(list) {
+  list = list.filter(item => item.text !== 'Node 版本不匹配');
   const key = JSON.stringify(list);
   if (diagnosticsKey === key) return;
   diagnosticsKey = key;

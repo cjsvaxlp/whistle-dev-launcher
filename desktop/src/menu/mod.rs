@@ -63,15 +63,15 @@ pub fn run_action(app: &AppHandle, action: &str) {
             } else {
                 match task.as_str() {
                     "start" => {
-                        #[cfg(target_os = "macos")]
+                        #[cfg(any(target_os = "macos", target_os = "windows"))]
                         crate::system_proxy::resume();
                         services::resume_proxy()
                     }
                     "stop" => {
-                        #[cfg(target_os = "macos")]
+                        #[cfg(any(target_os = "macos", target_os = "windows"))]
                         crate::system_proxy::pause();
                         services::stop_project_services().and_then(|_| {
-                            #[cfg(target_os = "macos")]
+                            #[cfg(any(target_os = "macos", target_os = "windows"))]
                             crate::system_proxy::restore()?;
                             services::stop()
                         })
@@ -147,7 +147,7 @@ pub fn setup(app: &App) -> tauri::Result<()> {
 
     TrayIconBuilder::new()
         .icon(icon::tray_icon())
-        .icon_as_template(false)
+        .icon_as_template(cfg!(target_os = "macos"))
         .tooltip("Cybercafe 本地调试")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {

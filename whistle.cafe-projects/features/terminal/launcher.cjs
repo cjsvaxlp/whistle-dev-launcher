@@ -1,3 +1,4 @@
+const { signalGroup } = require('../../shared/process/group.cjs');
 const { execFile, spawn } = require('node:child_process');
 const { accessSync, constants, existsSync, statSync } = require('node:fs');
 const { once } = require('node:events');
@@ -204,7 +205,7 @@ async function stopLaunchedServices(workspace) {
       if (isWindows) {
         await run('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 10000 });
       } else {
-        process.kill(-pid, 'SIGTERM');
+        await signalGroup(pid, 'SIGTERM');
       }
     } catch (error) {
       if (error.code !== 'ESRCH' && launched.get(pid) === record) throw error;
@@ -215,11 +216,10 @@ async function stopLaunchedServices(workspace) {
     while (true) {
       let running = !record.exited;
       if (!isWindows) {
-        try { process.kill(-pid, 0); running = true; }
-        catch (error) { if (error.code !== 'ESRCH') throw error; running = false; }
+        running = await signalGroup(pid, 0);
       }
       if (!isWindows && running && !forced && Date.now() - started > 2000) {
-        process.kill(-pid, 'SIGKILL');
+        await signalGroup(pid, 'SIGKILL');
         forced = true;
       }
       if (!running && record.exited) {
@@ -232,6 +232,17 @@ async function stopLaunchedServices(workspace) {
   }));
   const errors = results.filter(result => result.status === 'rejected');
   if (errors.length) throw new Error(errors.map(result => result.reason.message).join('；'));
+  // An externally owned Whistle can outlive the desktop. Close our idle log
+  // worker explicitly after stop-all instead of waiting for the plugin to exit.
+  if (workspace === undefined && logSession && !launched.size && !pendingLaunches.size) {
+    const session = logSession;
+    const closed = once(session, 'close');
+    if (session.connected) session.disconnect();
+    await Promise.race([
+      closed,
+      delay(5000, undefined, { ref: false }).then(() => { throw new Error('日志会话尚未退出，请稍后重试。'); }),
+    ]);
+  }
   return [...new Set(targets.map(([, record]) => record.project))];
 }
 

@@ -49,7 +49,7 @@ w2 start -H 127.0.0.1 -p 8899
 3. 点击「选择项目目录」，选择直接包含 `cybercafe-hub` 等子项目的工作区。目录通过系统选择器或最近记录选择，并自动保存。
 4. 启动项目，按体检提示处理依赖、证书和代理，再打开项目页面。
 
-项目输出显示在主面板下方，不弹外部终端。切换工作区会先确认并停止原目录的托管服务；外部服务不停止，日志保留。关闭主窗口会停止本工具在各工作区启动的项目服务、终端和安装任务，恢复本工具修改的代理，停止本工具启动且仍由其管理的 Whistle，再清理工具生成的日志、运行缓存和临时文件。保留工作目录、最近记录、收藏、代理偏好和证书；失败时保留窗口并提示重试。
+项目输出显示在主面板下方，不弹外部终端。切换工作区会先确认并停止原目录的托管服务；外部服务不停止，日志保留。关闭主窗口会停止本工具在各工作区启动的项目服务、终端和安装任务，恢复本工具修改的代理，停止本工具启动且仍由其管理的 Whistle，再清理工具生成的日志、运行缓存和临时文件。保留工作目录、最近记录、收藏、代理偏好和证书；退出期间禁止启动新任务，失败时保留窗口并恢复操作供重试。插件意外断连时，日志进程会停止它管理的项目服务。
 
 安装包不内置 Node/npm/Whistle；使用安装包不需要 Rust 或 Xcode。macOS 使用 ad-hoc 签名，首次打开遇到系统拦截时按使用说明处理。
 
@@ -69,7 +69,7 @@ w2 start -H 127.0.0.1 -p 8899
 ### 平台构建与系统能力
 
 - macOS：DMG、ad-hoc 签名；修改系统 PAC 需系统授权，浏览器标签页复用需自动化权限。
-- Windows：NSIS EXE、当前用户安装；目前使用浏览器代理，系统 PAC 自动配置及精确标签页复用尚未实现。
+- Windows：NSIS EXE、当前用户安装；支持系统 PAC 与浏览器代理，精确标签页复用尚未实现。
 
 ### 本机开发
 
@@ -108,6 +108,8 @@ git push origin v1.0.1
 ```
 
 手动运行时，`release_tag` 留空只生成 Artifacts；填写已有 tag 则构建并发布该版本。先提交需要发布的修改，再打 tag；重新运行旧 tag 不会包含新代码。
+
+正式构建共用 Rust 体积优化配置（大小优化、Thin LTO、移除符号）；两端在 Actions 中压缩脚本资源，macOS 授权助手使用 Swift 大小优化。实际安装包大小以构建结果为准。Rust 缓存按系统、架构、编译器、Cargo 配置和构建输入区分；源码变化时复用兼容的依赖缓存，成功后保存新的编译结果。首次构建或编译配置变更仍需重新编译。
 
 本机仅构建 macOS DMG：
 
@@ -150,17 +152,22 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/badge/` | 测试页环境徽标；`timing.js` 统一刷新周期和确认有效期，页面隐藏时暂停轮询，从前进后退缓存恢复时重启。 |
 | `features/proxy/` | 服务检测、规则同步和浏览器访问确认。 |
 | `features/startup/` | 启动进度、失败原因和超时。 |
-| `features/dependencies/` | 依赖安装、任务状态和安装后启动。 |
+| `features/dependencies/` | 依赖安装、任务状态、安装后启动，以及 `remove.cjs` 中仅删除当前项目 node_modules 的能力。 |
+| `features/node-versions/` | 项目 Node 版本菜单、安装弹窗、nvm 检测、用户确认后的安装、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
 | `features/runtime/` | 按项目约束选择 Node 和包管理器。 |
-| `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求；`run-log.cjs` 保留日志写入能力及旧包装入口。 |
-| `features/cleanup/` | 清理生成文件、临时状态和日志。 |
+| `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求，全部停止时回收空闲日志会话，插件断连时停止托管服务；`run-log.cjs` 保留日志写入能力及旧包装入口。 |
+| `features/cleanup/` | 手动清理生成文件、临时状态和日志；`generated.json` 是桌面退出与手动清理共用的白名单。 |
 | `features/browser/` | 默认浏览器打开入口。 |
-| `features/navigation/` | 仅测试域名的工具入口加载登录脚本，保留同标签页回跳；门户监听收敛到门户节点，profile 补查仅在 power 登录入口执行，最多 40 次，成功、离开或页面关闭即停止。 |
+| `features/navigation/` | 仅测试域名的工具入口加载登录脚本，保留同标签页回跳；CMS 未登录进入 `/testLogin`，New CMS 复用 CMS 登录后先经过自身 `/noPower` 初始化登录态与权限，再进入目标页面；门户监听收敛到门户节点，profile 补查仅在 power 登录入口执行，最多 40 次，成功、离开或页面关闭即停止。 |
+| `shared/icons/` | 系统与公共图标，一图一 SVG；`icons.css` 共用弹窗关闭按钮样式与动画；窗口状态切换引用对应素材，不在客户端拼写路径；功能专属素材放在对应功能的 `assets/`，Node 官方图标位于 `features/node-versions/assets/`。 |
 | `shared/toast/` | 公共胶囊提示，错误显示 2 秒，持续错误去重。 |
+| `shared/process/` | 托管 POSIX 进程组的信号与存活检查；识别 macOS 僵尸进程组的 EPERM，保留真实权限错误。 |
 | `shared/http/` | 请求、令牌、本机鉴权和操作确认。 |
 | `shared/config/` | 公共路径、测试入口和登录目标配置。 |
 | `server/` | 页面资源映射和 API 路由；插件入口为 `index.cjs`。 |
 | `test/` | 按功能组织关键回归测试，避免为单个修复新增零散文件。 |
+
+首次打开自动体检，无需先选择工作区或手动点击体检。Node 自动检测；桌面端发现 Whistle CA 未信任时直接请求系统授权，已信任则跳过。授权取消或失败保留原因和重试入口，不反复弹出。
 
 ### 桌面端与工具
 
@@ -169,14 +176,14 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | 目录或文件 | 职责 |
 | --- | --- |
 | `desktop/src/main.rs` | 应用初始化与系统事件。 |
-| `desktop/src/menu/` | 菜单、后台操作和状态反馈。 |
+| `desktop/src/menu/` | 菜单、后台操作和状态反馈；macOS 菜单栏使用跟随系统颜色的单色模板图标，Windows 沿用应用图标。 |
 | `desktop/src/window/` | 窗口、原生按钮、导航与下载范围。 |
 | `desktop/src/lifecycle/` | 两端共用的串行退出流程；`generated.rs` 按白名单清理运行产物，保留用户配置；清理失败时保留应用重试。 |
 | `desktop/src/services/` | 共用服务流程；仅环境查找和进程操作保留平台差异，嵌入脚本按需安装 Whistle。 |
-| `desktop/src/system_proxy/` | macOS PAC 接管与恢复；`session.rs` 连接应用子进程，`session.swift` 复用原生授权会话，保留其他代理设置，不安装特权服务。 |
+| `desktop/src/system_proxy/` | macOS PAC 接管与恢复；`session.rs` 连接应用子进程并处理断连、30 秒授权超时及原生重试弹框，`session.swift` 复用原生授权会话，保留其他代理设置，不安装特权服务。 |
 | `desktop/capabilities/` | 仅向本机面板授予必要的窗口操作权限。 |
 | `desktop/ui/` | 连接异常页面。 |
-| `desktop/icons/` | 同款应用与 Dock 图标；修改时同步 PNG 和 ICNS。 |
+| `desktop/icons/` | 应用与 Dock 图标同步 PNG 和 ICNS；菜单栏使用独立的 `tray-template.svg` 源图与 `tray-template.png` 单色模板，修改时同步。 |
 | `desktop/packaging/` | 共用资源收集、应用组装和签名。 |
 | `desktop/package-macos.sh` | 生成 DMG。 |
 | `desktop/windows/` | NSIS 安装钩子和旧版内置运行时清理。 |
@@ -190,3 +197,19 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `.cafe-tools/`、`dist/` | 本机数据、构建缓存及分发产物，均由 Git 忽略。 |
 
 移动模块时同步检查引用、静态资源映射和打包入口。其他协作约定见 [AGENTS.md](AGENTS.md)。
+
+项目操作栏的 Node 按钮展开版本列表，当前选择以对勾标识，选择后自动保存并重新安装依赖；运行中会先确认停止。安装与管理使用弹窗，不再打开独立页面。`features/node-versions/` 集中管理版本选择、安装与运行环境检测。版本管理优先复用已安装 nvm 和本机兼容版本，不再强制安装 nvm。macOS 自动安装使用 nvm 官方安装程序（不写 shell profile）；Windows 使用 winget 安装与当前目录适配兼容的 nvm-windows 1.2.2 软件包，安装后需重新打开工具加载环境变量。缺少 winget 时请从 nvm-windows 官方仓库安装后重试。版本管理操作只在点击时执行；不自动卸载 Node、修改业务仓库声明、删除依赖或重启项目。
+
+安装方式参考：[nvm 官方安装说明](https://github.com/nvm-sh/nvm#installing-and-updating)、[nvm-windows 1.2.2 官方包清单](https://github.com/microsoft/winget-pkgs/blob/master/manifests/c/CoreyButler/NVMforWindows/1.2.2/CoreyButler.NVMforWindows.installer.yaml)。
+
+Node 管理先识别已有用户/全局 nvm；无 nvm 时可直接使用本机兼容 Node。点击「匹配项目版本」先复用本机兼容版本，缺少时查询 Node 官方发布列表，按项目约束优先匹配 LTS 后下载；没有 nvm 且本机版本不兼容时提示处理，不自动安装管理器。手动输入前后端均校验格式、项目兼容性与官方发布版本。Windows 安装使用隐藏进程和 winget 静默参数，不启动 shell 终端。
+
+Windows 系统代理通过 `desktop/src/system_proxy/windows.rs` 和 `windows.ps1` 管理当前用户的 WinINet PAC（仅测试域名进入 Whistle）。原始配置持久备份，退出/切换浏览器模式恢复；其他软件后续修改代理时停止自动覆盖，面板提供重新接管。手动安装或外部启动的 Whistle 继续复用，不因退出工具而自动终止。
+
+不记录依赖安装时的 Node 版本，不依据历史安装记录拦截启动；缺少依赖时仍按原流程安装，安装失败不继续启动。“切换版本并重新安装依赖”会提交当前项目的依赖安装；项目运行中先二次确认停止终端和服务，取消不改变版本或服务，安装结束后由用户手动启动。不切换全局 Node 或 Whistle。
+
+主面板“删除依赖”仅删除当前项目的 `node_modules`，保留源码及锁文件。操作前确认；项目运行时先停止其服务，停止失败不删除。安装、启动、退出或切换工作区期间禁止并发删除，删除后可通过安装依赖或启动入口重新安装。
+
+项目面板展示“下次安装与启动使用”的实际 Node 版本，复用运行时选择规则；自动匹配也显示具体版本。从版本管理返回会重新读取当前配置。此信息不代表已有依赖的安装历史，也不改变运行中服务的版本。
+
+当前项目正在安装依赖或启动时，Node 菜单和安装弹窗禁用版本切换及安装操作；关闭后重新打开也保持禁用，任务结束后自动恢复。服务端同样拒绝冲突请求，刷新和关闭仍可使用。

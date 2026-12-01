@@ -11,7 +11,7 @@ test('proxy mode uses platform defaults, authenticates changes and persists inde
   const { token } = require('../shared/http/http.cjs');
   const { modeSnapshot, setMode, setBrowserOption } = require('../features/system-proxy/mode.cjs');
   const response = { writeHead(code) { this.code = code; }, end(body) { this.body = JSON.parse(body); } };
-  assert.equal(modeSnapshot().mode, process.platform === 'darwin' ? 'system' : 'browser');
+  assert.equal(modeSnapshot().mode, (['darwin', 'win32'].includes(process.platform) ? 'system' : 'browser'));
   assert.equal(modeSnapshot().browserEnabled, false);
   setMode({ headers: {} }, response, 'system');
   assert.equal(response.code, 403);
@@ -19,8 +19,8 @@ test('proxy mode uses platform defaults, authenticates changes and persists inde
   setMode(request, response, 'invalid');
   assert.equal(response.code, 400);
   setMode(request, response, 'system');
-  assert.equal(response.code, process.platform === 'darwin' ? 200 : 409);
-  if (process.platform === 'darwin') assert.equal(modeSnapshot().mode, 'system');
+  assert.equal(response.code, ['darwin', 'win32'].includes(process.platform) ? 200 : 409);
+  if (['darwin', 'win32'].includes(process.platform)) assert.equal(modeSnapshot().mode, 'system');
   setMode(request, response, 'browser');
   assert.equal(response.code, 200);
   assert.equal(modeSnapshot().mode, 'browser');
@@ -32,7 +32,7 @@ test('proxy mode uses platform defaults, authenticates changes and persists inde
   setBrowserOption(request, response, false);
   assert.equal(response.code, 200);
   assert.equal(modeSnapshot().browserEnabled, false);
-  if (process.platform === 'darwin') {
+  if (['darwin', 'win32'].includes(process.platform)) {
     assert.equal(modeSnapshot().mode, 'system');
     assert.equal(modeSnapshot().browserEnabled, false);
     setBrowserOption(request, response, true);
@@ -62,6 +62,7 @@ test('macOS 和 Windows 默认隐藏，advanced 的勾选与取消在重启后�
     const response = {};
     let api = restart();
     assert.equal(api.modeSnapshot().browserEnabled, false, platform);
+    assert.equal(api.modeSnapshot().supported, true, platform);
     api.setMode({}, response, 'browser');
     api = restart();
     assert.equal(api.modeSnapshot().browserEnabled, false, platform);
@@ -72,6 +73,6 @@ test('macOS 和 Windows 默认隐藏，advanced 的勾选与取消在重启后�
     api.setBrowserOption({}, response, false);
     api = restart();
     assert.equal(api.modeSnapshot().browserEnabled, false, platform);
-    assert.equal(api.modeSnapshot().mode, platform === 'darwin' ? 'system' : 'browser');
+    assert.equal(api.modeSnapshot().mode, 'system');
   }
 });

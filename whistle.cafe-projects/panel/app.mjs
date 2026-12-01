@@ -1,7 +1,4 @@
-import { bindWindowControls } from '../features/window-controls/client.mjs';
-
 async function startPanel() {
-  bindWindowControls();
   let loaded;
   try {
     loaded = await Promise.all([
@@ -13,6 +10,8 @@ async function startPanel() {
       import('../features/whistle/client.mjs'),
       import('../features/workspace/selector.mjs'),
       import('../features/workspace/actions.mjs'),
+      import('../features/node-versions/client.mjs'),
+      import('../features/window-controls/client.mjs'),
     ]);
   } catch (error) {
     showBootFailure(error);
@@ -23,25 +22,28 @@ async function startPanel() {
     { bindCleanup },
     { bindDoctor },
     { bindRules },
-    { hasWorkspace, load, setStatus, shouldOpenDirectly },
+    { load, setStatus, shouldOpenDirectly },
     { bindWhistleControls },
     { bindWorkspaceSelector },
     { bindWorkspaceActions },
+    { bindNodeVersions },
+    { bindWindowControls },
   ] = loaded;
 
+  bindWindowControls();
   const { showDoctor } = bindDoctor({ load });
   bindRules();
+  bindNodeVersions();
   const proxyModeReady = bindProxyMode();
   bindCleanup({ load });
   bindWhistleControls({ load, setStatus, shouldOpenDirectly });
 
   const { updateWorkspace } = bindWorkspaceActions({ load, showDoctor });
   bindWorkspaceSelector({ updateWorkspace });
+  const params = new URLSearchParams(location.search);
+  if (!localStorage.getItem('cafe-doctor-seen') && params.get('doctor') !== '0') showDoctor({ auto: true });
   await load();
   await proxyModeReady;
-  const params = new URLSearchParams(location.search);
-  if (hasWorkspace()
-    && !localStorage.getItem('cafe-doctor-seen') && params.get('doctor') !== '0') showDoctor({ auto: true });
   sessionStorage.removeItem('cafe-boot-restart');
 }
 
@@ -123,4 +125,4 @@ function showBootFailure(error) {
     setTimeout(restart, 250);
   }
 }
-startPanel();
+startPanel().catch(showBootFailure);

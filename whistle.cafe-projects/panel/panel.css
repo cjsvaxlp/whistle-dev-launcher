@@ -616,26 +616,6 @@ h1 {
   gap: 8px;
 }
 
-.dialog-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
-  font: 22px/1 system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.dialog-close:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
 .modal-state[hidden] + .dialog-close {
   margin-left: auto;
 }
@@ -831,8 +811,8 @@ input, select, textarea { color: inherit; }
 }
 .workspace-heading select {
   width: auto;
-  min-width: 100px;
-  max-width: min(240px, 30vw);
+  min-width: 0;
+  max-width: min(170px, 24vw);
   height: 26px;
   padding: 0 4px;
   border: 0;
@@ -991,20 +971,22 @@ input, select, textarea { color: inherit; }
   font-size: 13px;
 }
 .doctor-advanced summary { cursor: pointer; color: var(--secondary); }
-.browser-option-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-inline-start: 16px; }
-.browser-option-row label { display: inline-flex; align-items: center; gap: 8px; }
-.browser-option-row input { margin: 0; accent-color: var(--accent); }
-.browser-option-tip { color: var(--secondary); font-size: 12px; }
+.browser-option-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-inline-start: 16px; }
+.browser-option-row label { display: inline-flex; align-items: center; flex: none; gap: 8px; line-height: 20px; white-space: nowrap; }
+.browser-option-row input { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+.browser-option-tip { flex: 1 1 240px; min-width: 0; color: var(--secondary); font-size: 12px; line-height: 20px; }
+@media (max-width: 640px) { .browser-option-tip { flex-basis: 100%; margin-inline-start: 22px; } }
 .browser-proxy-guide { margin: 12px 0 0; padding-left: 16px; color: var(--secondary); }
 .browser-proxy-guide li + li { margin-top: 8px; }
 .browser-proxy-guide code { overflow-wrap: anywhere; user-select: text; }
 .browser-proxy-guide a { color: var(--link); }
 
 .browser-help-button {
+  flex: none;
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 14px;
+  height: 14px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -1014,6 +996,7 @@ input, select, textarea { color: inherit; }
   cursor: pointer;
 }
 .browser-help-button:hover { background: var(--hover); color: var(--accent); }
+.browser-help-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .browser-proxy-help {
   position: fixed;
   inset: auto;
@@ -1031,3 +1014,9 @@ input, select, textarea { color: inherit; }
   font: 13px/1.6 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 .browser-proxy-help::backdrop { background: transparent; }
+
+.star { display: inline-block; height: 14px; background: currentColor; mask: url("../shared/icons/star.svg") center / contain no-repeat; }
+.star.on { mask-image: url("../shared/icons/star-filled.svg"); }
+#readiness-steps li { display: inline-flex; align-items: center; gap: 4px; }
+#readiness-steps li::before { content: ''; flex: 0 0 12px; width: 12px; height: 12px; background: currentColor; mask: url("../shared/icons/circle.svg") center / contain no-repeat; }
+#readiness-steps li[data-complete="true"]::before { mask-image: url("../shared/icons/check.svg"); }

@@ -63,3 +63,26 @@ test('badge refresh and confirmation expiry share timing and renew without exten
   assert.equal(browserStatus(state, 'timing', start + confirmationMaxAge + 1).confirmed, true);
   assert.equal(browserStatus(state, 'timing', renewed + confirmationMaxAge + 1).confirmed, false);
 });
+
+test('Windows CLI matching handles quoted Unicode paths and extended-length prefixes without matching other files', async () => {
+  const { windowsCommandMatches } = await import('../features/proxy/sync.mjs');
+  const cli = 'D:\\项目 空格\\node_modules\\vite\\bin\\vite.js';
+  assert.equal(windowsCommandMatches('"D:\\NVM\\node.exe" "' + cli + '" --host 127.0.0.1', cli), true);
+  assert.equal(windowsCommandMatches('node "\\\\?\\' + cli + '"', cli), true);
+  assert.equal(windowsCommandMatches('node "' + cli + '.backup"', cli), false);
+  assert.equal(windowsCommandMatches('node D:/another/node_modules/vite/bin/vite.js', cli), false);
+});
+
+test('Windows listener scan discovers a real local Node server', { skip: process.platform !== 'win32', timeout: 20000 }, async t => {
+  const { createServer } = require('node:http');
+  const { once } = require('node:events');
+  const server = createServer((request, response) => response.end('test'));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const { windowsListeners } = await import('../features/proxy/sync.mjs');
+  const rows = await windowsListeners();
+  const row = rows.find(item => Number(item.pid) === process.pid && Number(item.port) === server.address().port);
+  assert.ok(row, 'The process and bound port must be present in the Windows scan');
+  assert.equal(typeof row.commandLine, 'string');
+});

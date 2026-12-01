@@ -24,6 +24,17 @@ const STALE_AFTER = 30000;
 const { jobs, startInstall, cancelInstalls } = require('../dependencies/installer.cjs');
 const operations = new Set();
 let stoppingServices = false;
+let shutdownOwner = null;
+function isStoppingServices() {
+  if (shutdownOwner && !isRunning(shutdownOwner)) shutdownOwner = null;
+  return stoppingServices || shutdownOwner !== null;
+}
+function cancelShutdown(request, response) {
+  if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作。' });
+  const owner = Number(new URL(request.url, 'http://localhost').searchParams.get('desktop_pid'));
+  if (owner === shutdownOwner) shutdownOwner = null;
+  return json(response, 200, { message: '已恢复项目操作。' });
+}
 let changingWorkspace = false;
 let logCleanups = 0;
 
@@ -32,7 +43,7 @@ function hasPendingWorkspaceStartup() {
   catch (error) { if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false; throw error; }
 }
 function beginWorkspaceChange() {
-  if (changingWorkspace || stoppingServices || changingProxy || operations.size || logCleanups
+  if (changingWorkspace || isStoppingServices() || changingProxy || operations.size || logCleanups
     || [...jobs.values()].some(job => job.status === 'running')
     || hasPendingWorkspaceStartup()
     || require('../cleanup/server.cjs').isCleaning()) {
@@ -49,7 +60,7 @@ async function stopWorkspaceServices(workspace) {
   return stopLaunchedServices(workspace);
 }
 function beginLogCleanup() {
-  if (changingWorkspace) {
+  if (changingWorkspace || isStoppingServices()) {
     const error = new Error('正在切换工作目录，请稍后清理日志。');
     error.code = 'WORKSPACE_BUSY';
     throw error;
@@ -168,7 +179,7 @@ function isProjectBusy(project) {
 }
 
 async function launchProject(project, attempt, runtime) {
-  if (stoppingServices) throw new Error('面板正在关闭，已取消启动服务。');
+  if (isStoppingServices()) throw new Error('面板正在关闭，已取消启动服务。');
   attempt.stage = 'starting';
   attempt.logFile = prepareLog(project);
   const log = openLog(attempt.logFile);
@@ -238,6 +249,7 @@ function saveProxyEnabled(enabled) {
 
 async function changeProxy(request, response, enabled) {
   if (!authorized(request)) return json(response, 403, { message: '请从本机 Whistle 面板操作。' });
+  if (isStoppingServices()) return json(response, 409, { message: '应用正在退出，请稍后重试。' });
   if (!readWorkspace()) return json(response, 409, { message: '请先选择项目工作区。' });
   if (changingWorkspace) return json(response, 409, { message: '正在切换工作区，请稍后再切换代理。' });
   if (changingProxy) return json(response, 409, { message: '正在切换本地代理。' });
@@ -288,7 +300,7 @@ async function projectAction(request, response, action, project) {
     json(response, 404, { message: '项目不存在。' });
     return;
   }
-  if (stoppingServices || changingWorkspace) return json(response, 409, { message: '正在停止服务或切换工作区，请稍后重试。' });
+  if (isStoppingServices() || changingWorkspace) return json(response, 409, { message: '正在停止服务或切换工作区，请稍后重试。' });
   if (require('../cleanup/server.cjs').isCleaning()) {
     return json(response, 409, { message: '正在清理生成文件，请稍后再操作。' });
   }
@@ -332,6 +344,47 @@ async function projectAction(request, response, action, project) {
     }
     await runSync();
     const entry = stateEntry(project);
+    if (action === 'delete-dependencies') {
+      let raw = '';
+      for await (const chunk of request) { raw += chunk; if (raw.length > 4096) throw new Error('请求过大。'); }
+      const running = entry && await pidMatches(entry, project);
+      if (entry && isRunning(Number(entry.pid)) && !running) throw new Error('无法确认项目进程归属，请先停止项目后再删除依赖。');
+      if (new URLSearchParams(raw).get('confirmed') !== 'yes') return json(response, 409, {
+        action: 'confirm-delete-dependencies',
+        message: (running ? '将停止当前项目正在运行的终端和服务，并删除依赖。' : '确定删除当前项目的依赖？若项目开始运行，会先停止当前项目终端和服务。') + '仅删除 node_modules，保留源码和锁文件；下次启动需重新安装依赖。',
+      });
+      if (running) { await stopProject(project); await runSync(); }
+      await require('../dependencies/remove.cjs').removeDependencies(join(readWorkspace(), 'cybercafe-' + project));
+      clearStartup(project);
+      await runSync();
+      return json(response, 200, { message: '已删除当前项目依赖。' });
+    }
+    if (action === 'switch-node') {
+      let raw = '';
+      for await (const chunk of request) { raw += chunk; if (raw.length > 4096) throw new Error('请求过大。'); }
+      const body = new URLSearchParams(raw);
+      const directory = join(readWorkspace(), 'cybercafe-' + project);
+      const versions = require('../node-versions/store.cjs');
+      const { ranges, semver } = require('../runtime/runtime.cjs').nodeRequirements(directory);
+      const choice = body.get('version') || '';
+      const runtime = versions.choose(directory, ranges, semver, choice);
+      // Validate the installer before interrupting an existing service.
+      const { installPolicy, installInvocation } = require('../runtime/runtime.cjs');
+      installInvocation(runtime, installPolicy(directory));
+      const running = entry && await pidMatches(entry, project);
+      if (running && body.get('confirmed') !== 'yes') return json(response, 409, {
+        action: 'confirm-stop', message: '切换版本并重新安装依赖会停止当前项目正在运行的终端和服务。安装完成后需要手动启动，是否继续？',
+      });
+      if (running) { await stopProject(project); await runSync(); }
+      versions.save(directory, choice);
+      // Recreate dependencies under the selected runtime, including native modules.
+      // Keep the manifest and lockfiles so the existing package policy still applies.
+      await require('node:fs/promises').rm(join(directory, 'node_modules'), { recursive: true, force: true });
+      attempt = beginStartup(project, 'installing');
+      attempt.nodeVersion = runtime.version;
+      const result = startInstall(project, false, attempt, runtime, launchAfterInstall);
+      return json(response, result.error ? 409 : 200, result.error ? { message: result.error } : result);
+    }
     const restarting = action === 'restart-service' || action === 'takeover';
     if (!restarting && entry && await pidMatches(entry, project)) {
       json(response, 409, { message: '项目正在运行，请先停止本地服务。' });
@@ -389,6 +442,8 @@ async function refreshWorkspace(previousProjects = null) {
 async function stopAllServices(request, response) {
   if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作。' });
   if (stoppingServices || changingWorkspace) return json(response, 409, { message: '正在停止所有服务或切换工作区。' });
+  const owner = Number(new URL(request.url || '/', 'http://localhost').searchParams.get('desktop_pid'));
+  if (Number.isSafeInteger(owner) && owner > 1 && isRunning(owner)) shutdownOwner = owner;
   stoppingServices = true;
   try {
     await cancelInstalls();
@@ -402,10 +457,11 @@ async function stopAllServices(request, response) {
     await stopLaunchedServices();
     return json(response, 200, { message: '工具启动的项目服务已停止。' });
   } catch (error) {
+    shutdownOwner = null;
     return json(response, 503, { message: error.message });
   } finally {
     stoppingServices = false;
   }
 }
 
-module.exports = { stopWorkspaceServices, beginLogCleanup, beginWorkspaceChange, endWorkspaceChange, isChangingWorkspace, stopAllServices, refreshWorkspace, snapshot, projectAction, runSync, jobs, isProjectBusy, changeProxy };
+module.exports = { cancelShutdown, isStoppingServices, stopWorkspaceServices, beginLogCleanup, beginWorkspaceChange, endWorkspaceChange, isChangingWorkspace, stopAllServices, refreshWorkspace, snapshot, projectAction, runSync, jobs, isProjectBusy, changeProxy };

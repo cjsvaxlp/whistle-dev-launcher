@@ -39,7 +39,12 @@ test('plugin protocol responds without redirect and shares confirmation with pan
     const resource = await fetch(origin + '/__cafe/' + asset);
     assert.equal(resource.status, 200);
     assert.ok(resource.headers.get('content-type').startsWith(type));
-    assert.ok((await resource.text()).length > 100);
+    const body = await resource.text();
+    assert.ok(body.length > 100);
+    if (asset === 'badge.js') {
+      assert.match(body, /window\.__cafeBadgeStyles = /);
+      new (require('node:vm').Script)(body);
+    }
   }
   const query = new URLSearchParams({ project: 'demo', proof: 'demo-5173-456', since, workspace: workspaceId });
   const response = await fetch(origin + '/__cafe/confirm?' + query, {

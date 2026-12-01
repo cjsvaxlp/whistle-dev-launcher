@@ -27,7 +27,9 @@ async function globalPluginTarget() {
   try {
     const npm = npmCliPath();
     const args = ['root', '-g'];
-    const { stdout } = await run(isWindows ? POWERSHELL : npm, isWindows ? windowsCommand(npm, args) : args, {
+    const npmCli = join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
+    const direct = isWindows && existsSync(npmCli);
+    const { stdout } = await run(direct ? process.execPath : isWindows ? POWERSHELL : npm, direct ? [npmCli, ...args] : isWindows ? windowsCommand(npm, args) : args, {
       encoding: 'utf8', timeout: 5000, windowsHide: true,
     });
     const root = stdout.trim();
@@ -165,6 +167,16 @@ async function doctor() {
     if (proxy.status !== 'ok') {
       proxy.action = '选择 Whistle 代理并允许 macOS 网络设置授权。';
     }
+    if (isWindows) {
+      try {
+        const { stdout } = await run(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command',
+          "Get-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' | Select-Object AutoConfigURL,ProxyEnable | ConvertTo-Json -Compress"], { timeout: 5000, windowsHide: true });
+        const settings = JSON.parse(stdout);
+        proxy = settings.AutoConfigURL === pacUrl && Number(settings.ProxyEnable) === 0
+          ? { status: 'ok', detail: '已启用本工具的 Windows 系统 PAC' }
+          : { status: 'warn', detail: 'Windows 系统代理尚未接管测试域名', fix: 'system-proxy' };
+      } catch { proxy = { status: 'unknown', detail: '无法读取 Windows 当前用户代理配置', fix: 'system-proxy' }; }
+    }
     checks.push(...proxyChecks(mode, { systemProxy: proxy }));
   }
 
@@ -213,6 +225,7 @@ async function fix(request, response, action) {
     return;
   }
   try {
+    if (action === 'system-proxy') return require('../system-proxy/mode.cjs').setMode(request, response, 'system');
     if (action === 'sync') {
       if (!readWorkspace()) {
         json(response, 409, { message: '请先选择项目工作区。' });
@@ -224,7 +237,7 @@ async function fix(request, response, action) {
     }
     if (action === 'open-ca') {
       const target = origin + '/#https';
-      if (isWindows) await run('cmd', ['/c', 'start', '', target]);
+      if (isWindows) await run(POWERSHELL, windowsCommand('Start-Process', [target]), { timeout: 8000, windowsHide: true });
       else await run(process.platform === 'darwin' ? '/usr/bin/open' : 'xdg-open', [target]);
       json(response, 200, { message: '已打开 Whistle 的 HTTPS 页面，请按页面提示安装并信任证书。' });
       return;

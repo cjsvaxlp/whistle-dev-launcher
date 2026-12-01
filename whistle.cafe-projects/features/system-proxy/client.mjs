@@ -31,7 +31,7 @@ export async function bindProxyMode() {
     browserOption.disabled = !window.cafeDesktop;
     control.hidden = !data.browserEnabled;
     document.querySelector('#system-proxy-mode').disabled = !data.supported;
-    if (!data.supported) browserTip.textContent = 'Windows 暂仅支持浏览器代理，请按下方说明配置扩展。';
+    if (!data.supported) browserTip.textContent = '当前平台不支持自动系统代理，请按下方说明配置扩展。';
     supported = Boolean(window.cafeDesktop);
     control.disabled = !supported;
     if (!data.status?.pending && data.status?.error && data.status.error !== lastError) showError(data.status.error);

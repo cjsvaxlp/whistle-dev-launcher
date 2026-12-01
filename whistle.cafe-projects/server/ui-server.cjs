@@ -9,13 +9,18 @@ const { join } = require('node:path');
 const { origin, pluginDir, readWorkspace } = require('../shared/config/config.cjs');
 const { authorized, json, token } = require('../shared/http/http.cjs');
 const { listProjects } = require('../features/projects/store.cjs');
-const { projectAction, stopAllServices, runSync, snapshot, changeProxy, isChangingWorkspace, beginLogCleanup } = require('../features/projects/server.cjs');
+const { projectAction, cancelShutdown, isStoppingServices, stopAllServices, runSync, snapshot, changeProxy, isChangingWorkspace, beginLogCleanup } = require('../features/projects/server.cjs');
 const { doctor, fix } = require('../features/doctor/server.cjs');
 const { getLog, clearProjectLogs } = require('../features/logs/routes.cjs');
 const { listLogRuns } = require('../features/logs/store.cjs');
 const { getRule, restartWhistle } = require('../features/whistle/server.cjs');
 
 const panelAssets = new Map([
+  ["/shared/icons/icons.css", ["shared/icons/icons.css", "text/css; charset=utf-8"]],
+  ...["alert", "check", "chevron-down", "chevron-right", "circle", "close", "folder", "info", "refresh", "star", "star-filled", "window-close", "window-maximize", "window-minimize", "window-restore"].map(name => [`/shared/icons/${name}.svg`, [`shared/icons/${name}.svg`, "image/svg+xml"]]),
+  ["/features/node-versions/assets/nodejs.svg", ["features/node-versions/assets/nodejs.svg", "image/svg+xml"]],
+  ["/features/node-versions/style.css", ["features/node-versions/style.css", "text/css; charset=utf-8"]],
+  ["/features/node-versions/client.mjs", ["features/node-versions/client.mjs", "text/javascript; charset=utf-8"]],
   ["/features/window-controls/client.mjs", ["features/window-controls/client.mjs", "text/javascript; charset=utf-8"]],
   ["/features/system-proxy/client.mjs", ["features/system-proxy/client.mjs", "text/javascript; charset=utf-8"]],
   ["/features/cleanup/client.mjs", ["features/cleanup/client.mjs", "text/javascript; charset=utf-8"]],
@@ -60,7 +65,7 @@ function servePanel(response, path) {
     const data = readPanel(file);
     response.setHeader('Content-Type', type);
     if (path === '/' || path === '/terminal.html') {
-      response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' ipc: http://ipc.localhost; frame-src 'self'; frame-ancestors 'self'");
+      response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ipc: http://ipc.localhost; frame-src 'self'; frame-ancestors 'self'");
     }
     response.end((path === '/' || path === '/terminal.html') ? data.replace('CAFE_CSRF', token) : data);
   } catch {
@@ -74,6 +79,7 @@ async function handle(request, response) {
   const url = new URL(request.url, origin);
   const path = url.pathname;
   if (path === pacRoute && ['GET', 'HEAD'].includes(request.method)) return servePac(response, request.method);
+  if (path === '/api/node-versions' && ['GET', 'POST'].includes(request.method)) return require('../features/node-versions/server.cjs').handle(request, response, url);
   if (request.method === 'GET') {
     if (panelAssets.has(path)) return servePanel(response, path);
     if (path === '/api/proxy-mode') return json(response, 200, modeSnapshot());
@@ -127,6 +133,10 @@ async function handle(request, response) {
   }
 
   if (request.method === 'POST') {
+    if (isStoppingServices() && !['/api/stop-all', '/api/shutdown/cancel'].includes(path)) {
+      return json(response, 409, { message: '应用正在退出，请稍后重试。' });
+    }
+    if (path === '/api/shutdown/cancel') return cancelShutdown(request, response);
     if (path === '/api/stop-all') return stopAllServices(request, response);
     if (path === '/api/cleanup') return cleanGeneratedFiles(request, response);
     if (path === '/api/workspace') return selectWorkspace(request, response);
@@ -157,7 +167,7 @@ async function handle(request, response) {
     return setMode(request, response, modeMatch[1]);
   }
 
-  const actionMatch = /^\/api\/(install|install-and-start|start|stop|restart-service|takeover|favorite|touch)\/([a-z0-9-]+)$/.exec(path);
+  const actionMatch = /^\/api\/(delete-dependencies|switch-node|install|install-and-start|start|stop|restart-service|takeover|favorite|touch)\/([a-z0-9-]+)$/.exec(path);
   if (actionMatch) return projectAction(request, response, actionMatch[1], actionMatch[2]);
   json(response, 404, { message: '接口不存在。' });
 }

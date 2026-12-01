@@ -1,11 +1,15 @@
 //! Keep the native authorization session alive for this desktop process only.
-use std::{io::{BufRead, BufReader, Write}, process::{Child, ChildStdin, ChildStdout, Command, Stdio}, sync::Mutex};
+use std::{io::{BufRead, BufReader, Write}, process::{Child, ChildStdin, Command, Stdio}, sync::{Mutex, mpsc}, thread, time::Duration};
 use serde_json::{json, Value};
+
+const AUTHORIZATION_TIMEOUT: Duration = Duration::from_secs(30);
+const TIMEOUT_ERROR: &str = "系统授权等待已超过 30 秒，本次授权已结束。";
 
 struct Session {
     child: Child,
     input: ChildStdin,
-    output: BufReader<ChildStdout>,
+    responses: mpsc::Receiver<Result<Value, String>>,
+    usable: bool,
 }
 impl Session {
     fn start() -> Result<Self, String> {
@@ -15,34 +19,123 @@ impl Session {
             .stderr(Stdio::inherit()).spawn().map_err(|e| format!("无法启动原生代理授权会话，请重新安装桌面端：{e}"))?;
         let input = child.stdin.take().ok_or("无法打开授权会话输入")?;
         let output = BufReader::new(child.stdout.take().ok_or("无法打开授权会话输出")?);
-        Ok(Self { child, input, output })
+        let (sender, responses) = mpsc::channel();
+        thread::spawn(move || {
+            for line in output.lines() {
+                let response = line.map_err(|e| e.to_string()).and_then(|line|
+                    serde_json::from_str(&line).map_err(|e| format!("授权响应无效：{e}")));
+                let failed = response.is_err();
+                if sender.send(response).is_err() || failed { break; }
+            }
+        });
+        Ok(Self { child, input, responses, usable: true })
     }
     fn request(&mut self, rows: &Value, restore: bool) -> Result<(), String> {
-        writeln!(self.input, "{}", json!({"rows": rows, "restore": restore})).and_then(|_| self.input.flush())
-            .map_err(|e| format!("授权会话连接失败：{e}"))?;
-        let mut line = String::new();
-        if self.output.read_line(&mut line).map_err(|e| e.to_string())? == 0 {
-            return Err("原生授权会话已退出，请重试。".into());
+        if let Err(error) = writeln!(self.input, "{}", json!({"rows": rows, "restore": restore})).and_then(|_| self.input.flush()) {
+            self.usable = false;
+            return Err(format!("授权会话连接失败：{error}"));
         }
-        let response: Value = serde_json::from_str(&line).map_err(|e| format!("授权响应无效：{e}"))?;
+        // Allow time for password/Touch ID interaction, but never hold shutdown
+        // forever if the native helper or SecurityAgent stops responding.
+        let response = match receive_response(&self.responses, AUTHORIZATION_TIMEOUT) {
+            Ok(response) => response,
+            Err(error) => { self.usable = false; return Err(error); }
+        };
         if response["ok"] == true { Ok(()) }
         else { Err(response["error"].as_str().unwrap_or("无法更新系统代理，请确认网络设置授权后重试。").into()) }
     }
 }
+fn receive_response(responses: &mpsc::Receiver<Result<Value, String>>, timeout: Duration) -> Result<Value, String> {
+    match responses.recv_timeout(timeout) {
+        Ok(response) => response,
+        Err(mpsc::RecvTimeoutError::Timeout) => Err(TIMEOUT_ERROR.into()),
+        Err(_) => Err("原生授权会话已断开，请重试。".into()),
+    }
+}
+
 impl Drop for Session {
     fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); }
 }
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 
+pub fn timed_out(error: &str) -> bool { error == TIMEOUT_ERROR }
+
+fn retry_after_timeout(
+    mut request: impl FnMut() -> Result<(), String>,
+    mut confirm_retry: impl FnMut() -> bool,
+) -> Result<(), String> {
+    loop {
+        let result = request();
+        if !result.as_ref().err().is_some_and(|error| timed_out(error)) || !confirm_retry() { return result; }
+    }
+}
+
 pub fn apply(rows: &Value, restore: bool) -> Result<(), String> {
     let mut session = SESSION.lock().map_err(|e| e.to_string())?;
-    if let Some(current) = session.as_mut() {
-        if current.child.try_wait().map_err(|e| e.to_string())?.is_some() { *session = None; }
-    }
-    if session.is_none() { *session = Some(Session::start()?); }
-    // Do not automatically retry an authorization cancellation or a failed write.
-    session.as_mut().unwrap().request(rows, restore)
+    retry_after_timeout(|| {
+        if let Some(current) = session.as_mut() {
+            if current.child.try_wait().map_err(|e| e.to_string())?.is_some() { *session = None; }
+        }
+        if session.is_none() { *session = Some(Session::start()?); }
+        let current = session.as_mut().unwrap();
+        let result = current.request(rows, restore);
+        // End the old authorization process before showing the retry dialog.
+        if !current.usable { *session = None; }
+        result
+    }, || {
+        let result = rfd::MessageDialog::new()
+            .set_title("系统授权已超时")
+            .set_description("30 秒内未完成系统授权，本次授权已结束。点击“重新授权”再次打开系统验证窗口，或取消后稍后重试。")
+            .set_level(rfd::MessageLevel::Warning)
+            .set_buttons(rfd::MessageButtons::OkCancelCustom("重新授权".into(), "取消".into()))
+            .show();
+        matches!(result, rfd::MessageDialogResult::Custom(label) if label == "重新授权")
+    })
 }
+
 pub fn close() {
     if let Ok(mut session) = SESSION.lock() { *session = None; }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn unresponsive_or_disconnected_helper_does_not_wait_forever() {
+        let (sender, receiver) = mpsc::channel();
+        assert!(receive_response(&receiver, Duration::from_millis(1)).unwrap_err().contains("30 秒"));
+        drop(sender);
+        assert!(receive_response(&receiver, Duration::from_secs(1)).unwrap_err().contains("断开"));
+    }
+    #[test]
+    fn authorization_cancellation_is_a_response_and_keeps_the_channel_reusable() {
+        let (sender, receiver) = mpsc::channel();
+        sender.send(Ok(json!({"ok":false,"error":"cancelled"}))).unwrap();
+        sender.send(Ok(json!({"ok":true}))).unwrap();
+        assert_eq!(receive_response(&receiver, Duration::from_secs(1)).unwrap()["ok"], false);
+        assert_eq!(receive_response(&receiver, Duration::from_secs(1)).unwrap()["ok"], true);
+    }
+    #[test]
+    fn timeout_retries_only_after_user_confirmation() {
+        let mut attempts = 0;
+        let mut prompts = 0;
+        retry_after_timeout(|| {
+            attempts += 1;
+            if attempts == 1 { Err(TIMEOUT_ERROR.into()) } else { Ok(()) }
+        }, || { prompts += 1; true }).unwrap();
+        assert_eq!((attempts, prompts), (2, 1));
+    }
+    #[test]
+    fn dismissing_timeout_or_other_errors_does_not_retry() {
+        let mut attempts = 0;
+        assert!(retry_after_timeout(|| {
+            attempts += 1;
+            Err(TIMEOUT_ERROR.into())
+        }, || false).is_err());
+        assert_eq!(attempts, 1);
+        assert!(retry_after_timeout(|| Err("cancelled".into()),
+            || panic!("only timeout should open the dialog")).is_err());
+        assert_eq!(AUTHORIZATION_TIMEOUT, Duration::from_secs(30));
+    }
+
 }

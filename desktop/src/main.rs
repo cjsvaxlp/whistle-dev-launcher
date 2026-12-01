@@ -4,6 +4,9 @@ mod menu;
 mod lifecycle;
 #[cfg(target_os = "macos")]
 mod system_proxy;
+#[cfg(target_os = "windows")]
+#[path = "system_proxy/windows.rs"]
+mod system_proxy;
 mod services;
 mod window;
 
@@ -41,7 +44,7 @@ fn main() {
                     "start"
                 },
             );
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             system_proxy::monitor(app.handle().clone());
             Ok(())
         })

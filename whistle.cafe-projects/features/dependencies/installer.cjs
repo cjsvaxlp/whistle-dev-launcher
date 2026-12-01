@@ -1,3 +1,4 @@
+const { signalGroup } = require('../../shared/process/group.cjs');
 const { spawn, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -55,7 +56,7 @@ function startInstall(project, launchAfter, attempt, runtime, launchAfterInstall
   child.on('close', async code => {
     job.exited = true;
     append('\n[install exit ' + code + ']\n');
-    if (code === 0 && launchAfter && !job.cancelled) {
+    if (code === 0 && launchAfter && !job.cancelled && !job.message) {
       try {
         await launchAfterInstall(project, attempt, runtime);
       } catch (error) {
@@ -90,7 +91,7 @@ async function cancelInstalls() {
     if (!pid) throw new Error('安装进程尚未就绪，请稍后重试退出。');
     try {
       if (isWindows) await run('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 10000 });
-      else process.kill(-pid, 'SIGTERM');
+      else await signalGroup(pid, 'SIGTERM');
     } catch (error) {
       if (error.code !== 'ESRCH' && !job.exited) throw error;
     }
@@ -99,10 +100,9 @@ async function cancelInstalls() {
     while (true) {
       let running = !job.exited;
       if (!isWindows) {
-        try { process.kill(-pid, 0); running = true; }
-        catch (error) { if (error.code !== 'ESRCH') throw error; running = false; }
+        running = await signalGroup(pid, 0);
         if (running && !forced && Date.now() - started > 2000) {
-          process.kill(-pid, 'SIGKILL');
+          await signalGroup(pid, 'SIGKILL');
           forced = true;
         }
       }

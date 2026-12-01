@@ -38,6 +38,29 @@ function harness(file, extra = {}) {
   return { context, nodes, document, values };
 }
 
+test('删除依赖取消不提交删除，确认后仅操作原项目工作区', async () => {
+  for (const accepted of [false, true]) {
+    const requests = [];
+    const { context } = harness('../features/projects/client.mjs', {
+      confirmAction: async () => accepted,
+      post: async (path, body, options) => {
+        requests.push({ path, body, options });
+        return body
+          ? { ok: true, json: async () => ({ message: '已删除' }) }
+          : { status: 409, ok: false, json: async () => ({ action: 'confirm-delete-dependencies', message: '删除当前项目依赖？' }) };
+      },
+    });
+    vm.runInContext("selected='demo'; snapshot={workspace:'/work'}; render=()=>{}; load=async()=>{};", context);
+    await context.projectAction('delete-dependencies', '检查中');
+    assert.equal(requests.length, accepted ? 2 : 1);
+    if (accepted) {
+      assert.equal(requests[1].path, './api/delete-dependencies/demo');
+      assert.equal(requests[1].body.get('confirmed'), 'yes');
+      assert.equal(requests[1].options.workspace, '/work');
+    }
+  }
+});
+
 test('接管失败后的重试保留原确认弹窗，取消不会请求后台', async () => {
   let confirmations = 0;
   let requests = 0;
@@ -301,6 +324,13 @@ test('主动关闭代理时不把旧同步状态显示为同步故障', () => {
   const nodes = render({ proxyEnabled: false, stale: true, syncError: '旧错误' });
   assert.equal(nodes.get('#project-issue').hidden, true);
   assert.equal(nodes.get('#readiness-steps').children[1].dataset.complete, 'false');
+});
+
+test('清理生成文件后尚未完成首次同步时不短暂显示同步过期警告', () => {
+  const initial = render({ proxyEnabled: true, stale: true, updatedAt: null, syncError: null });
+  assert.equal(initial.get('#project-issue').hidden, true);
+  const expired = render({ proxyEnabled: true, stale: true, updatedAt: Date.now() - 60000, syncError: null });
+  assert.equal(expired.get('#project-issue').hidden, false);
 });
 
 test('Windows 窗口按钮在平台标记提前或延迟到达时均显示，只绑定一次操作', async () => {
@@ -581,3 +611,109 @@ for (const message of ['Load failed', 'Failed to fetch']) {
     assert.equal(nodes.get('#project-issue').hidden, true);
   });
 }
+
+test('Windows 与 macOS 一样按 Advanced 显示代理模式', async () => {
+  const { context, nodes } = harness('../features/system-proxy/client.mjs', {
+    window: { cafeDesktop: true, cafeDesktopPlatform: 'windows', addEventListener() {} },
+    fetch: async () => ({ ok: true, json: async () => ({ mode: 'system', supported: true, browserEnabled: false, status: null }) }),
+  });
+  await context.bindProxyMode();
+  assert.equal(nodes.get('#proxy-mode-picker').hidden, true);
+  assert.equal(nodes.get('#system-proxy-mode').disabled, false);
+});
+
+for (const platform of ['MacIntel', 'Win32']) {
+  test(`${platform}: 移除测试入口后仍正常绑定项目页面、重启及同步操作`, () => {
+    const { context, nodes, document } = harness('../features/whistle/client.mjs', { navigator: { platform } });
+    const query = document.querySelector.bind(document);
+    document.querySelector = selector => selector === '#entry' ? null : query(selector);
+    assert.doesNotThrow(() => context.bindWhistleControls({ load() {}, setStatus() {}, shouldOpenDirectly: () => false }));
+    assert.equal(typeof nodes.get('#open').listeners.click, 'function');
+    assert.equal(typeof nodes.get('#restart').listeners.click, 'function');
+    assert.equal(typeof nodes.get('#sync-now').listeners.click, 'function');
+  });
+}
+
+test('缺依赖时禁用启动服务与删除依赖，有依赖时放开禁用', async () => {
+  let depStatus = 'missing';
+  const { context, nodes } = harness('../features/projects/client.mjs', {
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({
+        workspace: '/work',
+        proxyEnabled: false,
+        projects: [{
+          name: 'store',
+          url: 'http://localhost:8080/cybercafe-store/',
+          active: false,
+          unmatched: null,
+          installing: false,
+          launching: false,
+          canStop: false,
+          deps: { status: depStatus },
+        }],
+      }),
+    }),
+  });
+  await context.load();
+  assert.equal(nodes.get('#start').disabled, true);
+  assert.equal(nodes.get('#delete-dependencies').disabled, true);
+
+  for (const status of ['stale', 'ready']) {
+    depStatus = status;
+    await context.load();
+    assert.equal(nodes.get('#start').disabled, false);
+    assert.equal(nodes.get('#delete-dependencies').disabled, false);
+  }
+});
+
+
+test('首次打开不依赖工作区或项目列表，自动体检可在预览模式禁用', () => {
+  const source = readFileSync(require.resolve('../panel/app.mjs'), 'utf8');
+  const start = source.slice(source.indexOf('  const params = new URLSearchParams(location.search);'), source.indexOf('  await load();'));
+  for (const [seen, search, expected] of [[false, '', 1], [true, '', 0], [false, '?doctor=0', 0]]) {
+    let opened = 0;
+    vm.runInNewContext(start, {
+      URLSearchParams, location: { search },
+      localStorage: { getItem: () => seen ? '1' : null },
+      showDoctor(options) { assert.equal(options.auto, true); opened++; },
+    });
+    assert.equal(opened, expected);
+  }
+});
+
+test('首次桌面体检自动请求 CA 授权，成功后复检；浏览器和手动体检只检查', async () => {
+  for (const [desktop, auto] of [[true, true], [false, true], [true, false]]) {
+    let trusted = false, writes = 0, confirmations = 0;
+    const { context, nodes } = harness('../features/doctor/client.mjs', {
+      window: { cafeDesktop: desktop, addEventListener() {} },
+      fetch: async () => ({ ok: true, json: async () => ({ ok: trusted, proxyMode: 'system',
+        checks: [{ id: 'ca', label: 'Whistle CA', status: trusted ? 'ok' : 'warn', fix: trusted ? '' : 'install-ca' }] }) }),
+      confirmAction: async () => { confirmations++; return true; },
+      post: async path => { assert.equal(path, './api/fix/install-ca'); writes++; trusted = true; return { ok: true, json: async () => ({}) }; },
+    });
+    vm.runInContext('globalThis.doctor = bindDoctor({ load: async () => {} });', context);
+    await context.doctor.showDoctor({ auto });
+    assert.equal(writes, desktop && auto ? 1 : 0);
+    assert.equal(confirmations, 0);
+    assert.equal(nodes.get('#doctor-modal').hidden, desktop && auto);
+  }
+});
+
+test('首次 CA 授权取消后保留失败原因，不自动重复授权', async () => {
+  let writes = 0;
+  const errors = [];
+  const { context, nodes } = harness('../features/doctor/client.mjs', {
+    window: { cafeDesktop: true, addEventListener() {} },
+    fetch: async () => ({ ok: true, json: async () => ({ ok: false, proxyMode: 'system',
+      checks: [{ id: 'ca', label: 'Whistle CA', status: 'warn', fix: 'install-ca' }] }) }),
+    post: async () => { writes++; return { ok: false, json: async () => ({ message: '用户取消授权' }) }; },
+    showError: message => errors.push(message),
+  });
+  vm.runInContext('globalThis.doctor = bindDoctor({ load: async () => {} });', context);
+  await context.doctor.showDoctor({ auto: true });
+  assert.equal(nodes.get('#doctor-modal').hidden, false);
+  assert.deepEqual(errors, ['用户取消授权']);
+  await context.doctor.showDoctor({ auto: true });
+  assert.equal(writes, 1);
+});

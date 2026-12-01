@@ -105,8 +105,8 @@ test('同名 clone 切换需确认，停止原目录全部托管进程并保留�
   assert.equal(projects.snapshot().workspace, a);
   startup.failStartup(attempt, 'old failure');
   const switched = await switchTo(b);
-  assert.equal(switched.status, 200);
   const result = await switched.json();
+  assert.equal(switched.status, 200, JSON.stringify(result));
   assert.deepEqual(result.previousRunning, ['cybercafe-demo']);
   assert.match(result.message, /服务和终端已停止/);
   assert.deepEqual([...result.stoppedServices].sort(), ['managed-one', 'managed-two']);

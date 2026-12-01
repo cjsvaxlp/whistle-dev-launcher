@@ -18,9 +18,10 @@
   const host = document.createElement('div');
   host.setAttribute('data-cafe-badge', project);
   const shadow = host.attachShadow({ mode: 'open' });
-  const style = document.createElement('link');
-  style.rel = 'stylesheet';
-  style.href = '/__cafe/badge.css';
+  const inlineStyles = window.__cafeBadgeStyles;
+  const style = document.createElement(typeof inlineStyles === 'string' ? 'style' : 'link');
+  if (typeof inlineStyles === 'string') style.textContent = inlineStyles;
+  else { style.rel = 'stylesheet'; style.href = '/__cafe/badge.css'; }
 
   const wrap = document.createElement('div');
   wrap.className = 'wrap';

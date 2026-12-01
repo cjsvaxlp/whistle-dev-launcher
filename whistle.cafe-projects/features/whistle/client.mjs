@@ -7,6 +7,7 @@ export function bindWhistleControls({ load, setStatus, shouldOpenDirectly }) {
   if (/^(Mac|Win)/.test(navigator.platform)) {
     for (const id of ['entry', 'open']) {
       const link = document.querySelector('#' + id);
+      if (!link) continue;
       link.title = '在默认浏览器中打开';
       link.addEventListener('click', async event => {
         if (event.defaultPrevented) return;

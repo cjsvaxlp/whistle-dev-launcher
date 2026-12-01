@@ -43,6 +43,69 @@ pub fn proxy_paused() -> bool {
     state_directory().map(|dir| dir.join("proxy-disabled").is_file()).unwrap_or(false)
 }
 
+// Keep the plugin's start guard held through proxy restoration and file cleanup.
+pub fn stop_for_exit() -> Result<(), String> {
+    if status() != Status::Offline {
+        platform::request(&format!("api/stop-all?desktop_pid={}", std::process::id()), true)?;
+    }
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while live_log_writers()? {
+        if std::time::Instant::now() >= deadline {
+            return Err("项目日志进程尚未结束，已保留应用，请稍后重试退出。".into());
+        }
+        thread::sleep(Duration::from_millis(200));
+    }
+    Ok(())
+}
+
+pub fn cancel_exit() -> Result<(), String> {
+    if status() != Status::Offline {
+        platform::request(&format!("api/shutdown/cancel?desktop_pid={}", std::process::id()), true)?;
+    }
+    Ok(())
+}
+
+fn live_log_writers() -> Result<bool, String> {
+    use std::{collections::HashSet, fs, path::Path, process::Command};
+    fn collect(directory: &Path, pids: &mut HashSet<u32>) -> std::io::Result<()> {
+        if fs::symlink_metadata(directory).is_ok_and(|info| info.file_type().is_symlink()) { return Ok(()); }
+        let entries = match fs::read_dir(directory) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error),
+        };
+        for entry in entries {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            if kind.is_symlink() { continue; }
+            if kind.is_dir() { collect(&entry.path(), pids)?; }
+            else if entry.file_name().to_string_lossy().ends_with(".log.pid") {
+                match fs::read_to_string(entry.path()) {
+                    Ok(text) => if let Ok(pid) = text.trim().parse::<u32>() { if pid > 1 { pids.insert(pid); } },
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+        Ok(())
+    }
+    let mut pids = HashSet::new();
+    collect(&state_directory()?.join("logs"), &mut pids).map_err(|error| error.to_string())?;
+    for pid in pids {
+        #[cfg(not(target_os = "windows"))]
+        let output = Command::new("/bin/kill").args(["-0", &pid.to_string()]).output();
+        #[cfg(target_os = "windows")]
+        let output = {
+            use std::os::windows::process::CommandExt;
+            Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command",
+                &format!("if(Get-Process -Id {pid} -ErrorAction SilentlyContinue){{exit 0}}; exit 1")])
+                .creation_flags(0x08000000).output()
+        };
+        if output.map_err(|error| error.to_string())?.status.success() { return Ok(true); }
+    }
+    Ok(false)
+}
+
 pub fn resume_proxy() -> Result<Status, String> {
     let status = platform::start()?;
     if status != Status::Ready || !proxy_paused() { return Ok(status); }

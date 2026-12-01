@@ -22,6 +22,7 @@ const cmsEntryNotes = {
 };
 const start = document.querySelector('#start');
 const install = document.querySelector('#install');
+const deleteDependencies = document.querySelector('#delete-dependencies');
 const open = document.querySelector('#open');
 const gameChannel = document.querySelector('#game-channel');
 const gameChannelField = document.querySelector('#game-channel-field');
@@ -99,7 +100,7 @@ function renderList() {
     button.setAttribute('aria-current', String(project.name === selected));
     const star = document.createElement('span');
     star.className = project.favorite ? 'star on' : 'star';
-    star.textContent = project.favorite ? '★' : '☆';
+    star.setAttribute('aria-hidden', 'true');
     star.title = project.favorite ? '取消收藏' : '收藏';
     star.addEventListener('click', event => {
       event.stopPropagation();
@@ -181,9 +182,9 @@ function render() {
     sync.dataset.state = 'warn';
     syncNow.hidden = false;
   } else if (!snapshot.updatedAt) {
-    sync.textContent = '尚未同步 · Whistle 刚启动或插件未加载';
-    sync.dataset.state = 'warn';
-    syncNow.hidden = false;
+    sync.textContent = '正在自动同步…';
+    sync.dataset.state = '';
+    syncNow.hidden = true;
   } else if (snapshot.stale) {
     sync.textContent = `同步未运行 · 状态更新于 ${ago(snapshot.updatedAt)}`;
     sync.dataset.state = 'warn';
@@ -204,7 +205,7 @@ function render() {
   } else if (info && info.unmatched) {
     meta.textContent = `检测到 127.0.0.1:${info.unmatched.port} 上的服务，但它没有以 /cybercafe-${info.name}/ 为 base 启动；可以点「接管并重启」结束它并按可接管方式重启。`;
   } else if (info && info.deps.status === 'missing') {
-    meta.textContent = '缺少开发依赖，可以在启动时安装。';
+    meta.textContent = '缺少开发依赖，请先安装依赖。';
   } else if (info) {
     meta.textContent = '';
   } else if (snapshot.workspaceUnavailable) {
@@ -219,7 +220,8 @@ function render() {
   const unmatched = Boolean(info && !info.active && info.unmatched);
   const installing = Boolean(info && info.installing);
   const launching = Boolean(info && info.launching);
-  start.disabled = !info || busy || active || unmatched || launching || installing;
+  const missingDeps = info?.deps?.status === 'missing';
+  start.disabled = !info || busy || active || unmatched || launching || installing || missingDeps;
   start.textContent = active
     ? info.compat ? '已在本地运行（兼容）' : '已在本地运行'
     : installing
@@ -229,6 +231,8 @@ function render() {
         : '启动服务';
 
   install.hidden = !info || info.deps.status === 'ready' || installing || active || unmatched;
+  deleteDependencies.hidden = !info;
+  deleteDependencies.disabled = !info || busy || installing || launching || unmatched || missingDeps;
   install.textContent = info && info.deps.status === 'stale' ? '重新安装依赖' : '安装依赖';
   const cmsEntryNoteText = Object.hasOwn(cmsEntryNotes, info?.name) ? cmsEntryNotes[info.name] : '';
   const portalEntryNoteText = Object.hasOwn(portalEntryNotes, info?.name) ? portalEntryNotes[info.name] : '';
@@ -378,6 +382,12 @@ async function projectAction(action, pending) {
   try {
     let response = await post('./api/' + action + '/' + project, undefined, { workspace });
     let data = await response.json();
+    if (action === 'delete-dependencies' && response.status === 409 && data.action === 'confirm-delete-dependencies') {
+      if (!await confirmAction(data.message, { title: '删除项目依赖', label: '删除依赖' })) return;
+      if (snapshot?.workspace !== workspace) return;
+      response = await post('./api/delete-dependencies/' + project, new URLSearchParams({ confirmed: 'yes' }), { workspace });
+      data = await response.json();
+    }
     if (action === 'start' && response.status === 409 && data.action === 'install') {
       if (!(await confirmInstall())) {
         if (selected === project && snapshot?.workspace === workspace) setStatus('');
@@ -389,6 +399,7 @@ async function projectAction(action, pending) {
       data = await response.json();
     }
     if (!response.ok) throw new Error(data.message || '操作失败。');
+    if (action === 'delete-dependencies') showInfo(data.message);
     if (selected === project && snapshot?.workspace === workspace) {
       setStatus(action === 'stop' ? data.message : '');
       const terminalActions = ['start', 'install', 'install-and-start', 'restart-service', 'takeover'];
@@ -404,8 +415,14 @@ async function projectAction(action, pending) {
   }
 }
 
+document.addEventListener('cafe-node-dependencies-installing', event => {
+  if (event.detail.workspace !== snapshot?.workspace) return;
+  if (selected === event.detail.project && !document.querySelector('#project-page')?.hidden) focusTerminal(selected);
+  load();
+});
 start.addEventListener('click', () => projectAction('start', '正在检查依赖并启动…'));
 install.addEventListener('click', () => projectAction('install', '正在安装依赖…'));
+deleteDependencies.addEventListener('click', () => projectAction('delete-dependencies', '正在检查项目依赖…'));
 stop.addEventListener('click', () => projectAction('stop', '正在停止本地服务…'));
 restartService.addEventListener('click', () => projectAction('restart-service', '正在重启本地服务…'));
 takeover.addEventListener('click', async () => {
@@ -463,17 +480,21 @@ function renderReadiness(info) {
   for (const [label, done] of [['服务已启动', service && !loadError], ['代理已经开启', rules], ['测试链接已代理到本地资源', confirmed]]) {
     const item = document.createElement('li');
     item.dataset.complete = String(done);
-    item.textContent = (done ? '✓ ' : '○ ') + label;
+    item.textContent = label;
     steps.append(item);
   }
   const error = actionErrors.get(selected);
   const failed = info?.startup?.stage === 'failed';
-  const syncFailure = snapshot.proxyEnabled !== false && (snapshot.syncError || (snapshot.workspace && snapshot.stale && !info?.launching && !info?.installing));
+  const syncFailure = snapshot.proxyEnabled !== false && (snapshot.syncError || (snapshot.workspace && snapshot.stale && Boolean(snapshot.updatedAt) && !info?.launching && !info?.installing));
   const detail = loadError || error?.message || (failed && info.startup.message) || (info?.installStatus === 'failed' && '依赖安装失败，请查看终端中的具体原因，处理后重新安装。') || syncFailure;
   const issue = document.querySelector('#project-issue');
   issue.hidden = !detail;
   document.querySelector('#issue-title').textContent = snapshot.workspaceUnavailable ? '项目目录已失效' : snapshot.connectionUnavailable ? '本机面板连接中断' : loadError ? '项目列表读取失败' : error || failed ? '项目操作未完成' : info?.installStatus === 'failed' ? '依赖安装失败' : '代理规则未就绪';
-  document.querySelector('#issue-detail').textContent = typeof detail === 'string' ? detail : '同步状态已过期，请在环境体检中检查并同步规则。';
+  const issueDetail = document.querySelector('#issue-detail');
+  issueDetail.title = typeof detail === 'string' ? detail : '';
+  issueDetail.textContent = typeof detail === 'string' && /Command failed:|spawn .*ENOENT|Error:.*[A-Z]:\\/i.test(detail)
+    ? '后台检查执行失败，请点击重试或检查环境；完整错误可在此提示的悬浮说明中查看。'
+    : typeof detail === 'string' ? detail : '同步状态已过期，请在环境体检中检查并同步规则。';
   retryAction = loadError || (!error && !failed && info?.installStatus !== 'failed') ? 'load' : error?.action || (info?.installStatus === 'failed' ? 'install' : 'start');
   if (snapshot.workspaceUnavailable) retryAction = 'workspace';
   const retry = document.querySelector('#issue-retry');

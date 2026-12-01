@@ -1,10 +1,15 @@
+const { signalGroup } = require('../../shared/process/group.cjs');
 // One detached logging session for all services started by this plugin instance.
-// Service process groups stay independent; disconnecting the panel does not stop them.
-const { spawn } = require('node:child_process');
+// Closing a browser panel keeps services alive; losing the owning plugin stops them.
+const { spawn, execFile } = require('node:child_process');
+const { promisify } = require('node:util');
+const { setTimeout: delay } = require('node:timers/promises');
+const run = promisify(execFile);
 const { writeFileSync, unlinkSync, watchFile, unwatchFile } = require('node:fs');
 const { openLog } = require('./run-log.cjs');
 const writers = new Map();
 let connected = true;
+let shutdown = Promise.resolve();
 const send = message => { if (connected && process.connected) process.send(message, () => {}); };
 function remove(file) { try { unlinkSync(file); } catch {} }
 function start({ id, file, command, args, options }) {
@@ -19,8 +24,8 @@ function start({ id, file, command, args, options }) {
     unwatchFile(request);
     remove(ready);
     remove(request);
-    remove(file + '.pid');
     log?.close();
+    remove(file + '.pid');
     writers.delete(id);
     if (!connected && !writers.size) process.exit();
   };
@@ -46,7 +51,10 @@ function start({ id, file, command, args, options }) {
     child.stderr.on('data', append);
     child.once('spawn', () => send({ type: 'started', id, pid: child.pid }));
     child.once('error', error => { append(error.message + '\n'); send({ type: 'error', id, message: error.message }); });
-    child.once('close', (code, signal) => {
+    child.once('close', async (code, signal) => {
+      // Keep the writer marker until descendants are gone, even if the parent
+      // exits before a worker that no longer inherits its stdout/stderr.
+      await shutdown;
       const launchId = options.env.CAFE_LAUNCH_ID;
       if (launchId) append('\n[cafe-launch ' + launchId + ' exit ' + (code ?? signal ?? 'unknown') + ']\n');
       close();
@@ -58,4 +66,30 @@ function start({ id, file, command, args, options }) {
   }
 }
 process.on('message', message => { if (message.type === 'start') start(message); });
-process.on('disconnect', () => { connected = false; if (!writers.size) process.exit(); });
+process.on('disconnect', () => {
+  connected = false;
+  if (!writers.size) return process.exit();
+  shutdown = Promise.all([...writers.values()].map(async child => {
+    if (!child.pid) return;
+    if (process.platform === 'win32') {
+      await run('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true });
+      return;
+    }
+    const started = Date.now();
+    let forced = false;
+    try {
+      if (!await signalGroup(child.pid, 'SIGTERM')) return;
+      while (await signalGroup(child.pid, 0)) {
+        if (!forced && Date.now() - started >= 2000) {
+          await signalGroup(child.pid, 'SIGKILL');
+          forced = true;
+        }
+        await delay(50);
+      }
+    } catch (error) { if (error.code !== 'ESRCH') throw error; }
+  })).catch(error => {
+    console.error('项目服务收尾失败：', error.message);
+    // Retain writer markers on failure. The desktop must not delete active logs.
+    return new Promise(() => { setInterval(() => {}, 1000); });
+  });
+});
