@@ -47,13 +47,13 @@ export function bindNodeVersions() {
         document.querySelector('#node-version-input').value = '';
         select.replaceChildren(new Option('自动匹配', ''));
         status.textContent = '请刷新版本列表以查看当前选择。';
-        if (panel.open && !busy && project) request(null);
+        if (!busy && project) request(null);
       }
       const stage = event.detail.projects?.find(item => item.name === project)?.startup?.stage || '';
       const finished = installationStage === 'installing' && stage !== 'installing';
       installationStage = stage;
       if (stage === 'installing') dependencyRuntime.textContent = '项目依赖安装环境：正在安装，成功后更新记录';
-      else if (finished) { loadedRevision = -1; if (panel.open && !busy && project) request(null); }
+      else if (finished) { loadedRevision = -1; if (!busy && project) request(null); }
       controls();
     });
   });
@@ -127,11 +127,14 @@ export function bindNodeVersions() {
         if (data.dependencyStatus) status.textContent += ' ' + data.dependencyStatus.message;
       }
     } catch (error) { if (current === revision) { status.textContent = '操作未完成，请重试。'; showError(error.message); } }
-    finally { busy = false; controls(); if (current === revision && loadedRevision !== revision && action) request(null); }
+    finally { busy = false; controls(); if (project && (current !== revision || (loadedRevision !== revision && action))) request(null); }
   }
   for (const [id, action] of [['refresh', null], ['save', 'save'], ['install', 'install'], ['manager', 'install-manager'], ['match', 'install-matched']]) {
     const selector = id === 'manager' ? '#node-manager-install' : '#node-version-' + id;
-    document.querySelector(selector).addEventListener('click', () => request(action));
+    document.querySelector(selector).addEventListener('click', event => {
+      if (id === 'refresh') { event.preventDefault(); event.stopPropagation(); }
+      return request(action);
+    });
   }
   panel.addEventListener('toggle', () => { if (panel.open && loadedRevision !== revision) request(null); });
   controls();

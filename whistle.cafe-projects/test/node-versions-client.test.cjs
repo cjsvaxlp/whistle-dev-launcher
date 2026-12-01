@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { readFileSync } = require('node:fs');
 
-test('Node 管理按需扫描，保留已保存选择，轮询不重复扫描，取消安装不执行', async () => {
+test('Node 管理选择项目读取一次，保留已保存选择，轮询不重复扫描，取消安装不执行', async () => {
   const elements = new Map(), events = {}, reads = [], writes = [];
   let dependencyVersion = 'v18.20.0';
   function element() { return { textContent: '', value: '', disabled: false, open: false, listeners: {},
@@ -28,8 +28,8 @@ test('Node 管理按需扫描，保留已保存选择，轮询不重复扫描，
   const title = document.querySelector('#title'); title.textContent = 'cybercafe-demo';
   const update = () => events['cafe-projects-updated']({ detail: { workspace: '/clone', projects: [{ name: 'demo' }] } });
   update(); await tick();
-  assert.equal(reads.length, 0);
-  assert.equal(document.querySelector('#node-version-save').disabled, true);
+  assert.equal(reads.length, 1);
+  assert.equal(document.querySelector('#node-version-save').disabled, false);
   const panel = document.querySelector('#node-versions'); panel.open = true;
   panel.listeners.toggle(); await tick();
   assert.equal(reads.length, 1);
@@ -86,6 +86,13 @@ test('Node 管理按需扫描，保留已保存选择，轮询不重复扫描，
   update(); await tick();
   assert.match(document.querySelector('#node-dependency-runtime').textContent, /Node v22\.14\.0/);
   assert.equal(reads.length, 2, '依赖安装结束后自动刷新安装版本');
+  const refresh = document.querySelector('#node-version-refresh');
+  let prevented = false, stopped = false;
+  panel.open = false;
+  await refresh.listeners.click({ preventDefault() { prevented = true; }, stopPropagation() { stopped = true; } });
+  assert.equal(prevented && stopped, true, '图标刷新阻止 summary 的展开和折叠');
+  assert.equal(panel.open, false);
+  assert.equal(reads.length, 3);
   title.textContent = 'cybercafe-other';
   update(); await tick();
   assert.equal(document.querySelector('#node-dependency-runtime').textContent, '项目依赖安装环境：待读取');

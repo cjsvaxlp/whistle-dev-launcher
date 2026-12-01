@@ -35,7 +35,12 @@
 #node-versions p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--secondary); overflow-wrap: anywhere; }
 #node-versions #node-version-status { margin: 12px 0 16px; padding: 10px 12px; background: var(--subtle); border-radius: 8px; color: var(--muted); }
 #node-versions .node-group label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
-#node-versions .node-dependency-runtime { margin: 0 0 16px; color: var(--text); font-weight: 500; }
+#node-versions > summary { flex-wrap: wrap; }
+#node-versions > summary .node-heading { flex-shrink: 0; }
+#node-versions .node-dependency-runtime { flex: 1 1 200px; min-width: 0; font-size: 12px; line-height: 1.6; color: var(--secondary); overflow-wrap: anywhere; }
+#node-versions #node-version-refresh { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 30px; width: 30px; height: 30px; min-height: 30px; padding: 0; margin-left: auto; border: 0; background: transparent; color: var(--secondary); }
+#node-versions #node-version-refresh:hover:not(:disabled) { color: var(--accent); background: var(--subtle); }
+#node-versions #node-version-refresh:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #node-versions .node-group label span { font-size: 12px; font-weight: 400; color: var(--secondary); }
 #node-versions .node-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #node-versions select, #node-versions input {

@@ -67,16 +67,20 @@
       <h1 id="title">选择项目</h1>
       <p class="meta" id="meta">在左侧选择项目后，可以启动本地开发服务。</p>
       <details id="node-versions">
-        <summary><span class="node-heading">Node 版本管理<span class="node-heading-note">项目运行环境</span></span></summary>
+        <summary>
+          <span class="node-heading">Node 版本管理</span>
+          <span id="node-dependency-runtime" class="node-dependency-runtime" role="status">项目依赖安装环境：待读取</span>
+          <button class="secondary" id="node-version-refresh" type="button" aria-label="刷新 Node 版本与依赖安装记录" title="刷新 Node 版本与依赖安装记录">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.5-1L20 9M4 15l2.4 3A7 7 0 0 0 17.9 17"/></svg>
+          </button>
+        </summary>
         <div class="node-content">
           <p class="node-description">切换 Node 版本时重新安装依赖；项目运行中会先确认停止，安装完成后可手动启动。</p>
           <p id="node-version-status" role="status">选择项目后点击刷新。</p>
-          <p id="node-dependency-runtime" class="node-dependency-runtime" role="status">项目依赖安装环境：待读取</p>
           <div class="node-group">
             <label for="node-version-select">使用版本</label>
             <div class="node-controls">
               <select id="node-version-select" aria-label="项目 Node 版本"><option value="">自动匹配</option></select>
-              <button class="secondary" id="node-version-refresh" type="button">刷新版本</button>
               <button class="secondary primary" id="node-version-save" type="button" hidden>切换版本并重新安装依赖</button>
             </div>
           </div>
