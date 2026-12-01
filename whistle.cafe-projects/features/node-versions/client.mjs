@@ -133,7 +133,7 @@ export function bindNodeVersions() {
         }
         if (data.selected && !data.versions.some(item => item.version === data.selected)) select.append(new Option(data.selected + '（已不存在）', data.selected));
         select.value = data.selected;
-        status.textContent = data.installed ? '项目要求：' + (data.requirements.join(' 且 ') || '未声明') + '；切换版本会重新安装依赖，运行中需确认停止。' : '未检测到 nvm，仍可使用兼容的本机 Node；不会自动安装 nvm。';
+        status.textContent = data.installed ? '项目要求：' + (data.requirements.join(' 且 ') || '未声明') : '未检测到 nvm，仍可使用兼容的本机 Node；不会自动安装 nvm。';
       }
     } catch (error) { if (current === revision) { status.textContent = '操作未完成，请重试。'; if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请进入版本管理刷新。'; showError(error.message); } }
     finally {
