@@ -622,6 +622,18 @@ test('Windows 与 macOS 一样按 Advanced 显示代理模式', async () => {
   assert.equal(nodes.get('#system-proxy-mode').disabled, false);
 });
 
+for (const platform of ['MacIntel', 'Win32']) {
+  test(`${platform}: 移除测试入口后仍正常绑定项目页面、重启及同步操作`, () => {
+    const { context, nodes, document } = harness('../features/whistle/client.mjs', { navigator: { platform } });
+    const query = document.querySelector.bind(document);
+    document.querySelector = selector => selector === '#entry' ? null : query(selector);
+    assert.doesNotThrow(() => context.bindWhistleControls({ load() {}, setStatus() {}, shouldOpenDirectly: () => false }));
+    assert.equal(typeof nodes.get('#open').listeners.click, 'function');
+    assert.equal(typeof nodes.get('#restart').listeners.click, 'function');
+    assert.equal(typeof nodes.get('#sync-now').listeners.click, 'function');
+  });
+}
+
 test('缺依赖时禁用启动服务与删除依赖，有依赖时放开禁用', async () => {
   let depStatus = 'missing';
   const { context, nodes } = harness('../features/projects/client.mjs', {

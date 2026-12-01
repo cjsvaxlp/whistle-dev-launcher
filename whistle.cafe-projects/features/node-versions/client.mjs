@@ -154,11 +154,15 @@ export function bindNodeVersions() {
         entry.textContent = data.installed ? '安装与管理…' : '+ 安装 NVM…';
         projectRuntime.title = '运行中的服务保持原版本；实际安装、启动时会重新检查所选 Node 是否可用。';
         document.querySelector('#node-manager-install').hidden = data.installed;
-        select.replaceChildren(new Option('自动匹配', ''));
-        for (const item of data.versions) { const option = new Option(item.version + (item.source === 'local' ? '（本机）' : '（nvm）'), item.version); option.title = item.node; if (!item.compatible) { option.textContent += '（不兼容）'; option.disabled = true; } select.append(option); }
+        const autoVersion = data.autoVersion || (!data.selected ? data.effectiveVersion : '');
+        select.replaceChildren(new Option(autoVersion ? `自动匹配（${autoVersion}）` : '自动匹配', ''));
+        for (const item of data.versions) {
+          if (autoVersion && item.version === autoVersion && data.selected !== item.version) continue;
+          const option = new Option(item.version + (item.source === 'local' ? '（本机）' : '（nvm）'), item.version); option.title = item.node; if (!item.compatible) { option.textContent += '（不兼容）'; option.disabled = true; } select.append(option);
+        }
         if (data.selected && !data.versions.some(item => item.version === data.selected)) select.append(new Option(data.selected + '（已不存在）', data.selected));
         select.value = data.selected;
-        status.textContent = data.installed ? '项目要求：' + (data.requirements.join(' 且 ') || '未声明') + '；切换版本会重新安装依赖，运行中需确认停止。' : '未检测到 nvm，仍可使用兼容的本机 Node；不会自动安装 nvm。';
+        status.textContent = data.installed ? '项目要求：' + (data.requirements.join(' 且 ') || '未声明') : '未检测到 nvm，仍可使用兼容的本机 Node；不会自动安装 nvm。';
       }
     } catch (error) { if (current === revision) { status.textContent = '操作未完成，请重试。'; if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试。'; showError(error.message); } }
     finally {

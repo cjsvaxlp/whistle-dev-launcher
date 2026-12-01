@@ -1,8 +1,4 @@
-import { bindNodeVersions } from '../features/node-versions/client.mjs';
-import { bindWindowControls } from '../features/window-controls/client.mjs';
-
 async function startPanel() {
-  bindWindowControls();
   let loaded;
   try {
     loaded = await Promise.all([
@@ -14,6 +10,8 @@ async function startPanel() {
       import('../features/whistle/client.mjs'),
       import('../features/workspace/selector.mjs'),
       import('../features/workspace/actions.mjs'),
+      import('../features/node-versions/client.mjs'),
+      import('../features/window-controls/client.mjs'),
     ]);
   } catch (error) {
     showBootFailure(error);
@@ -28,8 +26,11 @@ async function startPanel() {
     { bindWhistleControls },
     { bindWorkspaceSelector },
     { bindWorkspaceActions },
+    { bindNodeVersions },
+    { bindWindowControls },
   ] = loaded;
 
+  bindWindowControls();
   const { showDoctor } = bindDoctor({ load });
   bindRules();
   bindNodeVersions();
@@ -125,4 +126,4 @@ function showBootFailure(error) {
     setTimeout(restart, 250);
   }
 }
-startPanel();
+startPanel().catch(showBootFailure);

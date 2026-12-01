@@ -158,7 +158,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求，插件断连时停止托管服务；`run-log.cjs` 保留日志写入能力及旧包装入口。 |
 | `features/cleanup/` | 手动清理生成文件、临时状态和日志；`generated.json` 是桌面退出与手动清理共用的白名单。 |
 | `features/browser/` | 默认浏览器打开入口。 |
-| `features/navigation/` | 仅测试域名的工具入口加载登录脚本，保留同标签页回跳；门户监听收敛到门户节点，profile 补查仅在 power 登录入口执行，最多 40 次，成功、离开或页面关闭即停止。 |
+| `features/navigation/` | 仅测试域名的工具入口加载登录脚本，保留同标签页回跳；CMS 未登录进入 `/testLogin`，New CMS 复用 CMS 登录后先经过自身 `/noPower` 初始化登录态与权限，再进入目标页面；门户监听收敛到门户节点，profile 补查仅在 power 登录入口执行，最多 40 次，成功、离开或页面关闭即停止。 |
 | `shared/icons/` | 系统与公共图标，一图一 SVG；`icons.css` 共用弹窗关闭按钮样式与动画；窗口状态切换引用对应素材，不在客户端拼写路径；功能专属素材放在对应功能的 `assets/`，Node 官方图标位于 `features/node-versions/assets/`。 |
 | `shared/toast/` | 公共胶囊提示，错误显示 2 秒，持续错误去重。 |
 | `shared/process/` | 托管 POSIX 进程组的信号与存活检查；识别 macOS 僵尸进程组的 EPERM，保留真实权限错误。 |

@@ -250,13 +250,15 @@ test('cms 打开指定商品列表并携带登录回跳目标', () => {
     '/cybercafe-cms/#/businessManagement/product/productList');
 });
 
-test('CMS 登录完成后从 cms 交接到 newcms 商品列表', () => {
+test('CMS 登录完成后从 cms 交接到 newcms 登录态初始化页', () => {
   const origin = 'https://cloudgametest2.migufun.com:18443';
   const target = '/cybercafe-newcms/#/bercafe/product/productlist';
   const page = returnPage(origin + '/cybercafe-cms/?__cafe_return=' + encodeURIComponent(target) + '#/testLogin');
+  page.sessionStorage.setItem('Token_berCafe', 'cms-session');
   page.location.href = origin + '/cybercafe-cms/#/home';
   page.events.get('hashchange')();
-  assert.deepEqual(page.redirects, [origin + target]);
+  assert.deepEqual(page.redirects, [origin + '/cybercafe-newcms/#/noPower']);
+  assert.equal(page.window.__cafeReturn.read().url, origin + target);
 });
 
 test('CMS 登录后被统一门户重定向到 power/amsportal 时回到 CMS 商品列表', () => {
@@ -268,15 +270,41 @@ test('CMS 登录后被统一门户重定向到 power/amsportal 时回到 CMS 商
   assert.deepEqual(page.redirects, [origin + target]);
 });
 
-test('CMS 登录后被统一门户重定向到 power/amsportal 时进入 newcms 商品列表', () => {
+test('CMS 登录后被统一门户重定向到 power/amsportal 时先初始化 newcms 登录态', () => {
   const origin = 'https://cloudgametest2.migufun.com:18443';
   const target = '/cybercafe-newcms/#/bercafe/product/productlist';
   const page = returnPage(origin + '/cybercafe-cms/?__cafe_return=' + encodeURIComponent(target) + '#/testLogin');
+  page.sessionStorage.setItem('Token_berCafe', 'cms-session');
   page.location.href = origin + '/cybercafe-power/#/amsportal';
   page.events.get('hashchange')();
-  assert.deepEqual(page.redirects, [origin + target]);
+  assert.deepEqual(page.redirects, [origin + '/cybercafe-newcms/#/noPower']);
 });
 
+
+test('newcms 只有 CMS 登录态时复用业务初始化，不重登或直接进入商品列表', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const values = new Map([['Token_berCafe', 'cms-session']]);
+  const page = returnPage(projectPageUrl('newcms'), values);
+  assert.deepEqual(page.redirects, [origin + '/cybercafe-newcms/#/noPower']);
+  assert.equal(values.has('cybercafe_newcms_user'), false, '工具不写业务登录态');
+  const initialized = returnPage(origin + '/cybercafe-newcms/#/noPower', values, page.window.name);
+  assert.equal(initialized.redirects.length, 0, '等待业务页面初始化及权限检查');
+  initialized.sessionStorage.setItem('cybercafe_newcms_user', JSON.stringify({ userinfo_newCms: { token: 'cms-session' } }));
+  initialized.location.href = origin + '/cybercafe-newcms/#/authorized-home';
+  initialized.events.get('hashchange')();
+  assert.deepEqual(initialized.redirects, [origin + '/cybercafe-newcms/#/bercafe/product/productlist']);
+});
+
+test('CMS 未真正登录时不交接 newcms，损坏的 newcms 登录态进入 CMS 测试登录', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = '/cybercafe-newcms/#/bercafe/product/productlist';
+  const page = returnPage(origin + '/cybercafe-cms/?__cafe_return=' + encodeURIComponent(target) + '#/testLogin');
+  page.location.href = origin + '/cybercafe-cms/#/home';
+  page.events.get('hashchange')();
+  assert.equal(page.redirects.length, 0);
+  const invalid = returnPage(projectPageUrl('newcms'), new Map([['cybercafe_newcms_user', '{invalid']]));
+  assert.deepEqual(invalid.redirects, [origin + '/cybercafe-cms/#/testLogin']);
+});
 
 test('普通 store referrer 不激活工具回跳', () => {
   const origin = 'https://cloudgametest2.migufun.com:18443';

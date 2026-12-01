@@ -811,8 +811,8 @@ input, select, textarea { color: inherit; }
 }
 .workspace-heading select {
   width: auto;
-  min-width: 100px;
-  max-width: min(240px, 30vw);
+  min-width: 0;
+  max-width: min(170px, 24vw);
   height: 26px;
   padding: 0 4px;
   border: 0;
