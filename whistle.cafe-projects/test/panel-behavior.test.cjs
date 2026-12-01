@@ -753,3 +753,20 @@ test('停止进度和成功只通过 Toast 提示，不占据终端上方状态�
   assert.deepEqual(notices, ['正在停止本地服务…', '已停止本地服务。']);
   assert.equal(nodes.get('#status').textContent, '');
 });
+
+
+test('启动进度仅用 Toast，同一持续状态轮询去重，下一次启动可再次提示', () => {
+  const notices = [];
+  const { context, nodes } = harness('../features/projects/client.mjs', { showInfo: text => notices.push(text) });
+  vm.runInContext("selected='demo'; snapshot={workspace:'/work'};", context);
+  const waiting = { stage: 'waiting', message: 'Node v22.23.2 · 启动命令已提交，正在等待本地服务和 Whistle 接管…' };
+  context.notifyStartup(waiting);
+  context.notifyStartup(waiting);
+  assert.deepEqual(notices, [waiting.message]);
+  context.notifyStartup({ stage: 'ready' });
+  context.notifyStartup(waiting);
+  assert.equal(notices.length, 2);
+  context.setStatus('正在启动服务…', 'busy');
+  assert.equal(nodes.get('#status').textContent, '');
+  assert.equal(notices.at(-1), '正在启动服务…');
+});

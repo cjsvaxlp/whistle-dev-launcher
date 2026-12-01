@@ -31,8 +31,6 @@ const stop = document.querySelector('#stop');
 const restartService = document.querySelector('#restart-service');
 const installPrompt = document.querySelector('#install-prompt');
 const status = document.querySelector('#status');
-const startupResult = document.querySelector('#startup-result');
-const startupStatus = document.querySelector('#startup-status');
 const sync = document.querySelector('#sync');
 const syncNow = document.querySelector('#sync-now');
 const search = document.querySelector('#search');
@@ -58,12 +56,20 @@ function ago(iso) {
 }
 
 export function setStatus(text, state) {
-  if (state === 'error') {
-    showError(text);
+  if (state === 'error' || state === 'busy') {
+    if (text) (state === 'error' ? showError : showInfo)(text);
     text = '';
   }
   status.textContent = text;
   status.dataset.state = state || '';
+}
+
+let lastStartupNotice = '';
+function notifyStartup(startup) {
+  const message = ['installing', 'starting', 'waiting'].includes(startup?.stage) ? startup.message || '' : '';
+  const key = message ? JSON.stringify([snapshot?.workspace, selected, message]) : '';
+  if (key && key !== lastStartupNotice) showInfo(message);
+  lastStartupNotice = key;
 }
 
 function depLabel(project) {
@@ -242,7 +248,6 @@ function render() {
   const openLabel = '打开项目页面';
   open.textContent = openLabel;
   const startup = info?.startup;
-  const startupPending = startup && startup.stage !== 'ready';
   gameChannelField.hidden = info?.name !== 'game';
   gameChannel.required = !gameChannelField.hidden;
   open.hidden = !info;
@@ -261,10 +266,7 @@ function render() {
     : installing || launching || ['starting', 'installing', 'waiting'].includes(startup?.stage) ? 'starting'
     : startup?.stage === 'failed' || info?.installStatus === 'failed' ? 'failed' : 'stopped';
   showTerminal(info?.name, Boolean(info), terminalState);
-  startupResult.hidden = !startupPending;
-  startupResult.dataset.stage = startup?.stage || '';
-  const message = startupResult.hidden ? '' : startup.message || '';
-  if (startupStatus.textContent !== message) startupStatus.textContent = message;
+  notifyStartup(startup);
 }
 
 const IDLE_REFRESH_INTERVAL = 15000;
