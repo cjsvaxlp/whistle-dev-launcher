@@ -417,7 +417,7 @@ async function projectAction(action, pending) {
 
 document.addEventListener('cafe-node-dependencies-installing', event => {
   if (event.detail.workspace !== snapshot?.workspace) return;
-  if (selected === event.detail.project) focusTerminal(selected);
+  if (selected === event.detail.project && !document.querySelector('#project-page')?.hidden) focusTerminal(selected);
   load();
 });
 start.addEventListener('click', () => projectAction('start', '正在检查依赖并启动…'));
