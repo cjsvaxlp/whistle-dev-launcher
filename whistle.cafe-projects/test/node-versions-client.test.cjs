@@ -7,10 +7,15 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   const elements = new Map(), events = {}, reads = [], writes = [];
   let effectiveVersion = 'v20.0.0', selectedVersion = 'v20.0.0';
   function element() { return { textContent: '', value: '', disabled: false, open: false, listeners: {}, dataset: {},
+    setAttribute(name, value) { this[name] = value; },
+    querySelector() { return document.querySelector('#summary'); },
+    showModal() { this.open = true; }, close() { this.open = false; },
+    get options() { return this.children || []; },
     addEventListener(name, fn) { this.listeners[name] = fn; },
     replaceChildren(...children) { this.children = children; }, append(child) { this.children.push(child); },
     querySelectorAll() { return []; } }; }
   const document = { querySelector(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
+    createElement() { return element(); },
     addEventListener(name, fn) { events[name] = fn; }, dispatchEvent() {} };
   const context = vm.createContext({ document, queueMicrotask, URLSearchParams, AbortSignal, setTimeout,
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
@@ -28,19 +33,20 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   const update = () => events['cafe-projects-updated']({ detail: { workspace: '/clone', projects: [{ name: 'demo' }] } });
   update(); await tick();
   assert.equal(reads.length, 1);
-  assert.equal(document.querySelector('#node-version-save').disabled, false);
   const panel = document.querySelector('#node-versions'); panel.open = true;
   panel.listeners.toggle(); await tick();
   assert.equal(reads.length, 1);
   assert.equal(document.querySelector('#node-version-select').value, 'v20.0.0');
-  assert.match(document.querySelector('#project-node-runtime').textContent, /Node v20\.0\.0/);
-  const save = document.querySelector('#node-version-save');
+  assert.equal(document.querySelector('#project-node-runtime').textContent, 'v20.0.0');
   const select = document.querySelector('#node-version-select');
-  assert.equal(save.hidden, true);
-  select.value = ''; select.listeners.change();
-  assert.equal(save.hidden, false);
-  select.value = 'v20.0.0'; select.listeners.change();
-  assert.equal(save.hidden, true);
+  const options = document.querySelector('#node-version-options');
+  assert.equal(options.children[1]['aria-pressed'], 'true');
+  await options.children[1].listeners.click();
+  assert.equal(writes.length, 0, '选择当前版本不重复提交');
+  await document.querySelector('#open-node-versions').listeners.click();
+  assert.equal(document.querySelector('#node-version-dialog').open, true);
+  await document.querySelector('#close-node-versions').listeners.click();
+  assert.equal(document.querySelector('#node-version-dialog').open, false);
   const method = document.querySelector('#node-install-method');
   assert.equal(document.querySelector('#node-version-input').hidden, true);
   method.value = 'exact'; method.listeners.change();
@@ -56,9 +62,9 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
 
   update(); update(); await tick();
   assert.equal(reads.length, 1);
-  await document.querySelector('#node-version-save').listeners.click();
+  select.value = ''; await select.listeners.change();
   assert.equal(writes.length, 1);
-  assert.equal(writes[0].body.get('version'), 'v20.0.0');
+  assert.equal(writes[0].body.get('version'), '');
   assert.equal(writes[0].path, './api/switch-node/demo');
   assert.equal(writes[0].options.workspace, '/clone');
   await tick();
@@ -73,14 +79,13 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
       ? { ok: true, json: async () => ({ message: '安装已提交' }) }
       : { status: 409, ok: false, json: async () => ({ action: 'confirm-stop', message: '将停止终端' }) };
   };
-  select.value = ''; select.listeners.change();
-  await save.listeners.click();
+  select.value = ''; await select.listeners.change();
   assert.deepEqual(switches, ['no']);
-  assert.equal(save.hidden, false);
+  assert.equal(select.value, 'v20.0.0');
   context.confirmAction = async message => { assert.match(message, /停止终端/); return true; };
-  await save.listeners.click();
+  select.value = ''; await select.listeners.change();
   assert.deepEqual(switches, ['no', 'no', 'yes']);
-  assert.equal(save.hidden, true);
+  assert.equal(document.querySelector('#node-version-menu').open, false);
   await tick();
   const beforeFinish = reads.length;
   update(); await tick();
@@ -105,8 +110,8 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   await refresh.listeners.click({ preventDefault() {}, stopPropagation() {} });
   assert.doesNotMatch(document.querySelector('#node-version-status').textContent, /未确认|安装版本未知/);
   effectiveVersion = 'v22.19.0'; selectedVersion = '';
-  events['cafe-node-page-return'](); await tick();
-  assert.match(document.querySelector('#project-node-runtime').textContent, /Node v22\.19\.0（自动匹配）/);
+  document.querySelector('#node-version-dialog').listeners.close(); await tick();
+  assert.match(document.querySelector('#project-node-runtime').textContent, /v22\.19\.0/);
   title.textContent = 'cybercafe-other';
   update(); await tick();
 });

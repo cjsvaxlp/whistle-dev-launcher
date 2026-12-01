@@ -147,7 +147,7 @@ pub fn setup(app: &App) -> tauri::Result<()> {
 
     TrayIconBuilder::new()
         .icon(icon::tray_icon())
-        .icon_as_template(false)
+        .icon_as_template(cfg!(target_os = "macos"))
         .tooltip("Cybercafe 本地调试")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {

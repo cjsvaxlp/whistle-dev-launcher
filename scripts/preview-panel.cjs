@@ -17,6 +17,7 @@ const readonlyScript = `(() => {
         control.style.cursor = 'not-allowed';
       }
     }
+    for (const button of document.querySelectorAll('#node-version-options button, #node-manager-install, #node-version-install, #node-version-match')) if (!button.disabled) button.disabled = true;
     for (const star of document.querySelectorAll('.star')) star.style.pointerEvents = 'none';
     for (const link of document.querySelectorAll('#entry, #open')) {
       link.setAttribute('aria-disabled', 'true');
@@ -45,7 +46,7 @@ http.createServer((request, response) => {
     return response.end(readonlyScript);
   }
   if (url.pathname.startsWith('/api/')) {
-    const allowed = ['/api/projects', '/api/workspaces', '/api/proxy-mode', '/api/rule', '/api/doctor'];
+    const allowed = ['/api/projects', '/api/workspaces', '/api/proxy-mode', '/api/rule', '/api/doctor', '/api/node-versions'];
     const logs = /^\/api\/logs\/[a-z0-9-]+(?:\/runs)?$/.test(url.pathname);
     if (!allowed.includes(url.pathname) && !logs) return json(response, 403, { message: readonlyMessage });
     const upstream = http.get({ hostname: '127.0.0.1', port: 8899, path: '/plugin.cafe-projects' + url.pathname + url.search }, incoming => {

@@ -137,6 +137,12 @@ fn is_start_proxy_action(url: &Url) -> bool {
         && url.fragment().is_none()
 }
 
+fn is_connection_page(url: &Url) -> bool {
+    // Tauri simplifies App("index.html") to tauri://localhost on macOS,
+    // whose custom-scheme URL has an empty path rather than "/".
+    is_tauri_asset(url) && matches!(url.path(), "" | "/" | "/index.html")
+}
+
 fn open_connection_window(app: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("connection") {
         window.unminimize()?;
@@ -155,7 +161,7 @@ fn open_connection_window(app: &AppHandle) -> tauri::Result<()> {
                 let _ = handle.run_on_main_thread(move || crate::menu::run_action(&app, "start"));
                 return false;
             }
-            is_tauri_asset(url) && matches!(url.path(), "/" | "/index.html" | "/start-proxy")
+            is_connection_page(url)
         })
         .build()?
         .set_focus()
@@ -177,6 +183,25 @@ pub fn show_window(app: &AppHandle, status: &Status) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn connection_page_accepts_platform_home_urls_and_rejects_other_pages() {
+        for (url, allowed) in [
+            ("tauri://localhost", true),
+            ("tauri://localhost/", true),
+            ("tauri://localhost/index.html", true),
+            ("http://tauri.localhost/", true),
+            ("https://tauri.localhost/index.html", true),
+            ("tauri://localhost/other.html", false),
+            ("tauri://localhost/start-proxy?extra=1", false),
+            ("tauri://other/index.html", false),
+            ("http://localhost/index.html", false),
+            ("https://example.com/", false),
+            ("about:blank", false),
+        ] {
+            assert_eq!(is_connection_page(&url.parse().unwrap()), allowed, "{url}");
+        }
+    }
 
     #[test]
     fn start_proxy_action_only_accepts_the_local_connection_route() {

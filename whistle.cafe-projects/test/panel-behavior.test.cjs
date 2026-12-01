@@ -38,39 +38,6 @@ function harness(file, extra = {}) {
   return { context, nodes, document, values };
 }
 
-test('Node 独立页面保留项目和窗口参数，返回及工作区切换恢复主面板', async () => {
-  const location = { href: 'http://localhost/?desktop_pid=42&doctor=0', hash: '' };
-  const listeners = {};
-  const stack = [];
-  const history = {
-    state: null,
-    replaceState(state, _, url) { this.state = state; location.href = String(url); location.hash = new URL(url).hash; },
-    pushState(state, _, url) { stack.push([location.href, this.state]); this.replaceState(state, _, url); },
-    back() { const [url, state] = stack.pop(); this.replaceState(state, '', url); listeners.popstate(); },
-  };
-  const { context, nodes, document } = harness('../features/node-versions/page.mjs', {
-    URL, location, history, queueMicrotask,
-    window: { addEventListener(name, handler) { listeners[name] = handler; } },
-  });
-  context.bindNodeVersionsPage();
-  document.querySelector('#node-version-page').hidden = true;
-  document.querySelector('#title').textContent = 'cybercafe-demo';
-  const update = workspace => document.listeners['cafe-projects-updated']({ detail: { workspace, projects: [{ name: 'demo' }] } });
-  update('/work'); await new Promise(resolve => setImmediate(resolve));
-  await nodes.get('#open-node-versions').click();
-  assert.equal(nodes.get('#project-page').hidden, true);
-  assert.equal(nodes.get('#node-version-page').hidden, false);
-  assert.equal(new URL(location.href).searchParams.get('desktop_pid'), '42');
-  assert.equal(new URL(location.href).searchParams.get('project'), 'demo');
-  assert.equal(nodes.get('#node-page-project').textContent, 'cybercafe-demo');
-  await nodes.get('#node-page-back').click();
-  assert.equal(nodes.get('#project-page').hidden, false);
-  await nodes.get('#open-node-versions').click();
-  update('/other'); await new Promise(resolve => setImmediate(resolve));
-  assert.equal(nodes.get('#node-version-page').hidden, true);
-  assert.equal(nodes.get('#project-page').hidden, false);
-});
-
 test('删除依赖取消不提交删除，确认后仅操作原项目工作区', async () => {
   for (const accepted of [false, true]) {
     const requests = [];

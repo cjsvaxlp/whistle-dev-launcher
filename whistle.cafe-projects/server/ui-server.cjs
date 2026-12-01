@@ -16,7 +16,6 @@ const { listLogRuns } = require('../features/logs/store.cjs');
 const { getRule, restartWhistle } = require('../features/whistle/server.cjs');
 
 const panelAssets = new Map([
-  ["/features/node-versions/page.mjs", ["features/node-versions/page.mjs", "text/javascript; charset=utf-8"]],
   ["/features/node-versions/style.css", ["features/node-versions/style.css", "text/css; charset=utf-8"]],
   ["/features/node-versions/client.mjs", ["features/node-versions/client.mjs", "text/javascript; charset=utf-8"]],
   ["/features/window-controls/client.mjs", ["features/window-controls/client.mjs", "text/javascript; charset=utf-8"]],

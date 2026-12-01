@@ -66,8 +66,6 @@
     <section class="project-card">
       <div class="project-heading-row">
         <h1 id="title">选择项目</h1>
-        <p id="project-node-runtime" class="project-node-runtime" role="status" hidden></p>
-        <a id="open-node-versions" class="node-navigation-link" href="#node-environment" hidden>Node 版本管理 <span aria-hidden="true">›</span></a>
       </div>
       <p class="meta" id="meta">在左侧选择项目后，可以启动本地开发服务。</p>
       <div class="readiness" id="readiness" hidden aria-live="polite">
@@ -86,6 +84,14 @@
         <button class="secondary primary" id="restart-service" type="button" hidden>重启服务</button>
         <button class="secondary primary" id="takeover" type="button" hidden>接管并重启</button>
         <button class="secondary" id="rules" type="button">查看规则</button>
+        <details id="node-version-menu" class="node-version-menu" hidden>
+          <summary class="secondary" aria-label="选择项目 Node 版本"><span class="node-symbol" aria-hidden="true">⬡</span> <span id="project-node-runtime">Node</span> <span aria-hidden="true">⌄</span></summary>
+          <div class="node-version-dropdown">
+            <p id="node-menu-label">Node 版本</p>
+            <div id="node-version-options" role="group" aria-label="项目 Node 版本"></div>
+            <button id="open-node-versions" type="button">安装与管理…</button>
+          </div>
+        </details>
       </div>
       <div class="startup-result" id="startup-result" hidden>
         <span id="startup-status" role="status"></span>
@@ -101,11 +107,9 @@
       </div>
     </section>
   </div>
-  <section id="node-version-page" class="project-card" aria-labelledby="node-page-title" hidden>
-    <header class="node-page-header">
-      <a class="node-navigation-link" id="node-page-back" href="#">‹ 返回项目</a>
-      <div class="node-page-heading-row"><h1 id="node-page-title">Node 版本管理</h1><span id="node-page-project"></span></div>
-    </header>
+</main>
+<dialog id="node-version-dialog" aria-labelledby="node-page-title">
+  <header class="modal-head"><h2 id="node-page-title">Node 环境</h2><button class="dialog-close" id="close-node-versions" type="button" aria-label="关闭">×</button></header>
       <details id="node-versions" open>
         <summary>
           <span class="node-heading">项目运行环境</span>
@@ -116,13 +120,7 @@
         <div class="node-content">
           <p class="node-description">切换 Node 版本时重新安装依赖；项目运行中会先确认停止，安装完成后可手动启动。</p>
           <p id="node-version-status" role="status">选择项目后点击刷新。</p>
-          <div class="node-group">
-            <label for="node-version-select">使用版本</label>
-            <div class="node-controls">
-              <select id="node-version-select" aria-label="项目 Node 版本"><option value="">自动匹配</option></select>
-              <button class="secondary primary" id="node-version-save" type="button" hidden>切换版本并重新安装依赖</button>
-            </div>
-          </div>
+          <select id="node-version-select" hidden aria-hidden="true" tabindex="-1"><option value="">自动匹配</option></select>
           <details class="node-group node-install-group" id="node-install-panel">
             <summary>需要其他版本？</summary>
             <div id="node-manager-required" hidden>
@@ -142,9 +140,7 @@
           </details>
         </div>
       </details>
-    <p class="node-page-footnote">依赖安装在后台执行，返回项目面板可查看安装日志，不会中断任务。</p>
-  </section>
-</main>
+</dialog>
 <dialog id="rule-dialog" aria-labelledby="rule-title">
   <header class="modal-head">
     <h2 id="rule-title">Cafe 自动代理</h2>

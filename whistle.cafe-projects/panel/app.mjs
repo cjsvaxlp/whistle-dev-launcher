@@ -1,4 +1,3 @@
-import { bindNodeVersionsPage } from '../features/node-versions/page.mjs';
 import { bindNodeVersions } from '../features/node-versions/client.mjs';
 import { bindWindowControls } from '../features/window-controls/client.mjs';
 
@@ -34,7 +33,6 @@ async function startPanel() {
   const { showDoctor } = bindDoctor({ load });
   bindRules();
   bindNodeVersions();
-  bindNodeVersionsPage();
   const proxyModeReady = bindProxyMode();
   bindCleanup({ load });
   bindWhistleControls({ load, setStatus, shouldOpenDirectly });
