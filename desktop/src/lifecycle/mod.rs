@@ -31,7 +31,7 @@ fn clean_up(
 
 pub fn request_exit(app: &AppHandle) {
     if EXITING.swap(true, Ordering::AcqRel) { return; }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     crate::system_proxy::pause();
     let app = app.clone();
     std::thread::spawn(move || {
@@ -40,7 +40,7 @@ pub fn request_exit(app: &AppHandle) {
             clean_up(
                 crate::services::stop_for_exit,
                 || {
-                    #[cfg(target_os = "macos")]
+                    #[cfg(any(target_os = "macos", target_os = "windows"))]
                     crate::system_proxy::restore()?;
                     Ok(())
                 },
@@ -50,7 +50,7 @@ pub fn request_exit(app: &AppHandle) {
         };
         match result {
             Ok(()) => {
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", target_os = "windows"))]
                 crate::system_proxy::finish_shutdown();
                 EXIT_READY.store(true, Ordering::Release);
                 app.exit(0);

@@ -31,6 +31,26 @@ test('Node 管理按需扫描，保留已保存选择，轮询不重复扫描，
   panel.listeners.toggle(); await tick();
   assert.equal(reads.length, 1);
   assert.equal(document.querySelector('#node-version-select').value, 'v20.0.0');
+  const save = document.querySelector('#node-version-save');
+  const select = document.querySelector('#node-version-select');
+  assert.equal(save.hidden, true);
+  select.value = ''; select.listeners.change();
+  assert.equal(save.hidden, false);
+  select.value = 'v20.0.0'; select.listeners.change();
+  assert.equal(save.hidden, true);
+  const method = document.querySelector('#node-install-method');
+  assert.equal(document.querySelector('#node-version-input').hidden, true);
+  method.value = 'exact'; method.listeners.change();
+  assert.equal(document.querySelector('#node-version-input').hidden, false);
+  assert.equal(document.querySelector('#node-version-match').hidden, true);
+  assert.equal(document.querySelector('#node-version-install').disabled, true);
+  document.querySelector('#node-version-input').value = '22.14.0';
+  document.querySelector('#node-version-input').listeners.input();
+  assert.equal(document.querySelector('#node-version-install').disabled, false);
+  method.value = 'matched'; method.listeners.change();
+  assert.equal(document.querySelector('#node-version-input').hidden, true);
+  assert.equal(document.querySelector('#node-version-install').hidden, true);
+
   update(); update(); await tick();
   assert.equal(reads.length, 1);
   await document.querySelector('#node-version-save').listeners.click();

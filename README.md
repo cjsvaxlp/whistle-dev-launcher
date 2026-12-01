@@ -69,7 +69,7 @@ w2 start -H 127.0.0.1 -p 8899
 ### 平台构建与系统能力
 
 - macOS：DMG、ad-hoc 签名；修改系统 PAC 需系统授权，浏览器标签页复用需自动化权限。
-- Windows：NSIS EXE、当前用户安装；目前使用浏览器代理，系统 PAC 自动配置及精确标签页复用尚未实现。
+- Windows：NSIS EXE、当前用户安装；支持系统 PAC 与浏览器代理，精确标签页复用尚未实现。
 
 ### 本机开发
 
@@ -200,3 +200,5 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 安装方式参考：[nvm 官方安装说明](https://github.com/nvm-sh/nvm#installing-and-updating)、[nvm-windows 1.2.2 官方包清单](https://github.com/microsoft/winget-pkgs/blob/master/manifests/c/CoreyButler/NVMforWindows/1.2.2/CoreyButler.NVMforWindows.installer.yaml)。
 
 Node 管理先识别已有用户/全局 nvm；无 nvm 时可直接使用本机兼容 Node。点击「匹配项目版本」先复用本机兼容版本，缺少时查询 Node 官方发布列表，按项目约束优先匹配 LTS 后下载；没有 nvm 且本机版本不兼容时提示处理，不自动安装管理器。手动输入前后端均校验格式、项目兼容性与官方发布版本。Windows 安装使用隐藏进程和 winget 静默参数，不启动 shell 终端。
+
+Windows 系统代理通过 `desktop/src/system_proxy/windows.rs` 和 `windows.ps1` 管理当前用户的 WinINet PAC（仅测试域名进入 Whistle）。原始配置持久备份，退出/切换浏览器模式恢复；其他软件后续修改代理时停止自动覆盖，面板提供重新接管。手动安装或外部启动的 Whistle 继续复用，不因退出工具而自动终止。

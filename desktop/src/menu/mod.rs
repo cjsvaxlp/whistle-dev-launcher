@@ -63,15 +63,15 @@ pub fn run_action(app: &AppHandle, action: &str) {
             } else {
                 match task.as_str() {
                     "start" => {
-                        #[cfg(target_os = "macos")]
+                        #[cfg(any(target_os = "macos", target_os = "windows"))]
                         crate::system_proxy::resume();
                         services::resume_proxy()
                     }
                     "stop" => {
-                        #[cfg(target_os = "macos")]
+                        #[cfg(any(target_os = "macos", target_os = "windows"))]
                         crate::system_proxy::pause();
                         services::stop_project_services().and_then(|_| {
-                            #[cfg(target_os = "macos")]
+                            #[cfg(any(target_os = "macos", target_os = "windows"))]
                             crate::system_proxy::restore()?;
                             services::stop()
                         })

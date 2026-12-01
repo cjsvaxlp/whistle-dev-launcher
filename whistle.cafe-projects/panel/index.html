@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="./panel/panel.css">
 <link rel="stylesheet" href="./features/terminal/embedded.css">
 <link rel="stylesheet" href="./features/rules/dialog.css">
+<link rel="stylesheet" href="./features/node-versions/style.css">
 <header class="toolbar">
   <span class="brand">Cybercafe 开发助手</span>
   <div class="proxy-control">
@@ -65,13 +66,37 @@
     <section class="project-card">
       <h1 id="title">选择项目</h1>
       <p class="meta" id="meta">在左侧选择项目后，可以启动本地开发服务。</p>
-      <details id="node-versions"><summary>Node 版本管理</summary>
-        <p>仅影响当前项目下次安装依赖和启动，不改变 Whistle 或运行中的服务。</p>
-        <p id="node-version-status">选择项目后点击刷新。</p>
-        <div class="actions"><select id="node-version-select" aria-label="项目 Node 版本"><option value="">自动匹配</option></select>
-        <button id="node-version-refresh" type="button">刷新版本</button><button id="node-version-save" type="button">保存选择</button>
-        <button id="node-manager-install" type="button">安装 nvm</button></div>
-        <div class="actions"><input id="node-version-input" maxlength="25" placeholder="完整版本号，如 22.14.0" aria-label="安装 Node 版本"><button id="node-version-match" type="button">匹配项目版本（缺少时下载）</button><button id="node-version-install" type="button">安装 Node 版本</button></div>
+      <details id="node-versions">
+        <summary><span class="node-heading">Node 版本管理<span class="node-heading-note">项目运行环境</span></span></summary>
+        <div class="node-content">
+          <p class="node-description">选择下次安装依赖和启动时使用的版本，运行中的服务保持不变。</p>
+          <p id="node-version-status" role="status">选择项目后点击刷新。</p>
+          <div class="node-group">
+            <label for="node-version-select">使用版本</label>
+            <div class="node-controls">
+              <select id="node-version-select" aria-label="项目 Node 版本"><option value="">自动匹配</option></select>
+              <button class="secondary" id="node-version-refresh" type="button">刷新版本</button>
+              <button class="secondary primary" id="node-version-save" type="button" hidden>保存选择</button>
+            </div>
+          </div>
+          <details class="node-group node-install-group" id="node-install-panel">
+            <summary>需要其他版本？</summary>
+            <div id="node-manager-required" hidden>
+              <p>安装其他版本需要 nvm；当前本机版本仍可继续使用。</p>
+              <button class="secondary" id="node-manager-install" type="button">安装 nvm</button>
+            </div>
+            <div id="node-install-options" hidden>
+              <label for="node-install-method">安装方式</label>
+              <select id="node-install-method"><option value="matched">按项目要求匹配</option><option value="exact">指定版本号</option></select>
+              <div class="node-controls">
+                <input id="node-version-input" maxlength="25" placeholder="版本号，如 22.14.0" aria-label="安装 Node 版本" inputmode="decimal" autocomplete="off" spellcheck="false" hidden>
+                <button class="secondary" id="node-version-install" type="button" hidden>安装指定版本</button>
+                <button class="secondary" id="node-version-match" type="button">匹配并安装</button>
+              </div>
+              <p class="node-hint">先使用本机兼容版本，缺少时才下载。</p>
+            </div>
+          </details>
+        </div>
       </details>
       <div class="readiness" id="readiness" hidden aria-live="polite">
         <ol id="readiness-steps" aria-label="本地调试准备状态"></ol>
