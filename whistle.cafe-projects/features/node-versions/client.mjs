@@ -5,6 +5,7 @@ export function bindNodeVersions() {
   const status = document.querySelector('#node-version-status');
   const select = document.querySelector('#node-version-select');
   const refresh = document.querySelector('#node-version-refresh');
+  const projectRuntime = document.querySelector('#project-node-runtime');
   let refreshing = false;
   let installationStage = '';
   let savedChoice = '', managerInstalled = false;
@@ -45,6 +46,8 @@ export function bindNodeVersions() {
       if (valid !== project || event.detail.workspace !== workspace) {
         project = valid; workspace = event.detail.workspace; revision++;
         savedChoice = ''; managerInstalled = false; method.value = 'matched';
+        projectRuntime.hidden = !project;
+        projectRuntime.textContent = project ? '正在读取项目 Node 版本…' : '';
         installationStage = '';
         document.querySelector('#node-install-panel').open = false;
         document.querySelector('#node-version-input').value = '';
@@ -95,6 +98,7 @@ export function bindNodeVersions() {
         if (!response.ok) throw new Error(data.message || '切换 Node 版本失败。');
         if (current === revision) {
           savedChoice = choice;
+          loadedRevision = -1;
           installationStage = 'installing';
           status.textContent = data.message; showInfo(data.message);
           document.dispatchEvent(new CustomEvent('cafe-node-dependencies-installing', { detail: { project: target, workspace: targetWorkspace } }));
@@ -115,6 +119,11 @@ export function bindNodeVersions() {
       else {
         loadedRevision = current;
         managerInstalled = data.installed; savedChoice = data.selected || '';
+        projectRuntime.hidden = false;
+        projectRuntime.textContent = data.effectiveVersion
+          ? '下次安装与启动使用：Node ' + data.effectiveVersion + (data.selected ? '' : '（自动匹配）')
+          : '项目 Node 版本不可用：' + (data.runtimeError || '请选择兼容版本');
+        projectRuntime.title = '运行中的服务保持原版本；实际安装、启动时会重新检查所选 Node 是否可用。';
         document.querySelector('#node-manager-install').hidden = data.installed;
         select.replaceChildren(new Option('自动匹配', ''));
         for (const item of data.versions) { const option = new Option(item.version + (item.source === 'local' ? '（本机）' : '（nvm）'), item.version); option.title = item.node; if (!item.compatible) { option.textContent += '（不兼容）'; option.disabled = true; } select.append(option); }
@@ -122,7 +131,7 @@ export function bindNodeVersions() {
         select.value = data.selected;
         status.textContent = data.installed ? '项目要求：' + (data.requirements.join(' 且 ') || '未声明') + '；切换版本会重新安装依赖，运行中需确认停止。' : '未检测到 nvm，仍可使用兼容的本机 Node；不会自动安装 nvm。';
       }
-    } catch (error) { if (current === revision) { status.textContent = '操作未完成，请重试。'; showError(error.message); } }
+    } catch (error) { if (current === revision) { status.textContent = '操作未完成，请重试。'; if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请进入版本管理刷新。'; showError(error.message); } }
     finally {
       // Keep a fast local refresh visible for one rotation.
       if (animate) await new Promise(resolve => setTimeout(resolve, Math.max(0, 800 - (Date.now() - startedAt))));
@@ -139,5 +148,6 @@ export function bindNodeVersions() {
   }
   panel.addEventListener('toggle', () => { if (panel.open && loadedRevision !== revision) request(null); });
   document.addEventListener('cafe-node-page-open', () => { if (loadedRevision !== revision) request(null); });
+  document.addEventListener('cafe-node-page-return', () => request(null));
   controls();
 }

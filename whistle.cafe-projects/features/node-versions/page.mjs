@@ -4,12 +4,16 @@ export function bindNodeVersionsPage() {
   const projects = document.querySelector('#project-page');
   const back = document.querySelector('#node-page-back');
   let project = '', workspace = '';
+  let wasOpened = false;
   const route = '#node-environment';
 
   function render() {
     const opened = location.hash === route && Boolean(project);
+    const returned = wasOpened && !opened;
+    wasOpened = opened;
     page.hidden = !opened;
     projects.hidden = opened;
+    if (returned) document.dispatchEvent(new CustomEvent('cafe-node-page-return', {}));
     if (opened) {
       document.querySelector('#node-page-project').textContent = 'cybercafe-' + project;
       document.querySelector('#node-versions').open = true;

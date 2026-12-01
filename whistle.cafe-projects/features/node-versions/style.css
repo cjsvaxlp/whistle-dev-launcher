@@ -10,7 +10,7 @@
 #project-page .project-heading-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 16px; }
 #project-page .project-heading-row h1 { flex: 1 1 auto; min-width: 0; margin: 0; }
 .node-navigation-link { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); text-decoration: none; font-size: 14px; line-height: 1.5; border-radius: 4px; }
-.node-navigation-link:hover { text-decoration: underline; }
+.node-navigation-link:hover { text-decoration: none; }
 #open-node-versions { margin-left: auto; white-space: nowrap; }
 #open-node-versions[hidden] { display: none; }
 #node-version-page .node-page-heading-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; min-width: 0; }
@@ -98,3 +98,6 @@
 #node-versions #node-manager-install { margin-top: 10px; }
 
 #node-versions .node-install-group[open] > summary::before { transform: rotate(45deg); }
+
+#project-node-runtime { margin: 0 0 16px; font-size: 13px; line-height: 1.6; color: var(--secondary); overflow-wrap: anywhere; }
+#project-node-runtime[hidden] { display: none; }

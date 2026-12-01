@@ -113,6 +113,7 @@ test('panel lifecycle, install guard, and project log cleanup', {
   assert.equal(nodeResponse.status, 200);
   const nodeInfo = await nodeResponse.json();
   assert.equal(nodeInfo.installed, true);
+  assert.equal(nodeInfo.effectiveVersion, process.version);
   assert.ok(nodeInfo.versions.some(item => item.version === process.version));
   assert.equal((await post(nodePath, 'wrong-token')).status, 403);
   const selectNode = await fetch(base + nodePath, { method: 'POST', headers: { 'X-Cafe-Token': token },

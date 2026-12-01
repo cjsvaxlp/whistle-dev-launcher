@@ -5,6 +5,7 @@ const { readFileSync } = require('node:fs');
 
 test('Node 管理选择项目读取一次，保留已保存选择，轮询不重复扫描，取消安装不执行', async () => {
   const elements = new Map(), events = {}, reads = [], writes = [];
+  let effectiveVersion = 'v20.0.0', selectedVersion = 'v20.0.0';
   function element() { return { textContent: '', value: '', disabled: false, open: false, listeners: {}, dataset: {},
     addEventListener(name, fn) { this.listeners[name] = fn; },
     replaceChildren(...children) { this.children = children; }, append(child) { this.children.push(child); },
@@ -15,8 +16,8 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     Option: function(text, value) { this.textContent = text; this.value = value; },
     showInfo() {}, showError(message) { assert.fail(message); }, confirmAction: async () => false,
-    fetch: async path => { reads.push(path); return { ok: true, json: async () => ({ installed: true, requirements: [],
-      selected: 'v20.0.0', versions: [{ version: 'v20.0.0', node: '/nvm/node', compatible: true }] }) }; },
+    fetch: async path => { reads.push(path); return { ok: true, json: async () => ({ installed: true, requirements: [], effectiveVersion,
+      selected: selectedVersion, versions: [{ version: 'v20.0.0', node: '/nvm/node', compatible: true }] }) }; },
     post: async (path, body, options) => { writes.push({ path, body, options }); return { ok: true, json: async () => ({ message: 'saved' }) }; },
   });
   const source = readFileSync(require.resolve('../features/node-versions/client.mjs'), 'utf8')
@@ -32,6 +33,7 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   panel.listeners.toggle(); await tick();
   assert.equal(reads.length, 1);
   assert.equal(document.querySelector('#node-version-select').value, 'v20.0.0');
+  assert.match(document.querySelector('#project-node-runtime').textContent, /Node v20\.0\.0/);
   const save = document.querySelector('#node-version-save');
   const select = document.querySelector('#node-version-select');
   assert.equal(save.hidden, true);
@@ -59,6 +61,7 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   assert.equal(writes[0].body.get('version'), 'v20.0.0');
   assert.equal(writes[0].path, './api/switch-node/demo');
   assert.equal(writes[0].options.workspace, '/clone');
+  await tick();
   await document.querySelector('#node-manager-install').listeners.click();
   assert.equal(writes.length, 1);
 
@@ -78,15 +81,17 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   await save.listeners.click();
   assert.deepEqual(switches, ['no', 'no', 'yes']);
   assert.equal(save.hidden, true);
+  await tick();
+  const beforeFinish = reads.length;
   update(); await tick();
-  assert.equal(reads.length, 2, '依赖安装结束后刷新版本列表');
+  assert.equal(reads.length, beforeFinish + 1, '依赖安装结束后刷新版本列表');
   const refresh = document.querySelector('#node-version-refresh');
   let prevented = false, stopped = false;
   panel.open = false;
   await refresh.listeners.click({ preventDefault() { prevented = true; }, stopPropagation() { stopped = true; } });
   assert.equal(prevented && stopped, true, '图标刷新阻止 summary 的展开和折叠');
   assert.equal(panel.open, false);
-  assert.equal(reads.length, 3);
+  assert.equal(reads.length, beforeFinish + 2);
   const originalFetch = context.fetch;
   let finishRefresh;
   context.fetch = path => new Promise(resolve => { finishRefresh = async () => resolve(await originalFetch(path)); });
@@ -99,6 +104,9 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   context.fetch = originalFetch;
   await refresh.listeners.click({ preventDefault() {}, stopPropagation() {} });
   assert.doesNotMatch(document.querySelector('#node-version-status').textContent, /未确认|安装版本未知/);
+  effectiveVersion = 'v22.19.0'; selectedVersion = '';
+  events['cafe-node-page-return'](); await tick();
+  assert.match(document.querySelector('#project-node-runtime').textContent, /Node v22\.19\.0（自动匹配）/);
   title.textContent = 'cybercafe-other';
   update(); await tick();
 });

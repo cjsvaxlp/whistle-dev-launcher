@@ -17,7 +17,12 @@ async function handle(request, response, url) {
   const directory = join(workspace, 'cybercafe-' + project);
   try {
     const { ranges, semver } = require('../runtime/runtime.cjs').nodeRequirements(directory);
-    if (request.method === 'GET') return json(response, 200, { requirements: ranges, installed: store.installed(), versions: store.versions().map(item => ({ ...item, compatible: ranges.every(range => semver.satisfies(item.version, range)) })), selected: store.selected(directory), installing });
+    if (request.method === 'GET') {
+      let effectiveVersion = '', runtimeError = '';
+      try { effectiveVersion = require('../runtime/runtime.cjs').nodeRuntime(directory).version; }
+      catch (error) { runtimeError = error.message; }
+      return json(response, 200, { requirements: ranges, installed: store.installed(), versions: store.versions().map(item => ({ ...item, compatible: ranges.every(range => semver.satisfies(item.version, range)) })), selected: store.selected(directory), effectiveVersion, runtimeError, installing });
+    }
     let raw = ''; for await (const chunk of request) { raw += chunk; if (raw.length > 4096) throw new Error('请求过大。'); }
     const body = new URLSearchParams(raw);
     if (body.get('action') === 'install-manager') {
