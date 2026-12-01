@@ -346,6 +346,24 @@ test('power 入口登录后返回 power 资源页', () => {
   assert.equal(url.searchParams.get('__cafe_return'), '/cybercafe-power/#/resource/system/server');
 });
 
+for (const hash of ['#/freeLogin', '#/amsportal']) {
+  for (const buttonLabel of ['云网吧接入服务', '云网吧服务模块']) {
+    test(`hub 门户 ${hash} 识别 ${buttonLabel}，触发原入口完成交换`, () => {
+      const result = portalAdapterFixture({ project: 'hub', targetUrl: 'https://cloudgametest2.migufun.com:18443/cybercafe-hub/#/enterprise/manage', hash, buttonLabel });
+      assert.equal(result.clicked, 1);
+      assert.equal(result.attempted, true);
+      assert.deepEqual(result.redirects, []);
+    });
+  }
+}
+
+test('hub 新名称入口未登录、无权限或强制改密时不自动点击', () => {
+  for (const restriction of [{ profile: false }, { enabled: false }, { forceChangePassword: 1 }, { dialog: true }]) {
+    const result = portalAdapterFixture({ project: 'hub', buttonLabel: '云网吧接入服务', ...restriction });
+    assert.equal(result.clicked, 0);
+  }
+});
+
 test('hub 未登录进入 hub/freeLogin 时转到 power/amsportal', () => {
   const origin = 'https://cloudgametest2.migufun.com:18443';
   const target = '/cybercafe-hub/#/enterprise/manage';
