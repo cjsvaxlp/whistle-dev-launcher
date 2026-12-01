@@ -145,7 +145,7 @@ test('门户校验失败、强制改密、弹窗及禁用入口不触发自动�
   }
 });
 
-function returnPage(href, values = new Map(), name = '', referrer = '', targets = {}, cookie = '') {
+function returnPage(href, values = new Map(), name = '', referrer = '', targets = {}, cookie = '', localValues = new Map()) {
   const events = new Map();
   const redirects = [];
   class Storage {
@@ -162,7 +162,7 @@ function returnPage(href, values = new Map(), name = '', referrer = '', targets 
     pushState(state, title, url) { location.href = new URL(url, location).href; },
     replaceState(state, title, url) { location.href = new URL(url, location).href; },
   };
-  const window = { name, Storage, sessionStorage, __cafeLoginTargets: targets, setTimeout: () => 1, clearTimeout() {},
+  const window = { name, Storage, sessionStorage, localStorage: { getItem: key => localValues.get(key) ?? null }, __cafeLoginTargets: targets, setTimeout: () => 1, clearTimeout() {},
     addEventListener(type, callback) { events.set(type, callback); }, removeEventListener(type) { events.delete(type); } };
   window.top = window.self = window;
   const documentEvents = new Map();
@@ -346,11 +346,53 @@ test('power 入口登录后返回 power 资源页', () => {
   assert.equal(url.searchParams.get('__cafe_return'), '/cybercafe-power/#/resource/system/server');
 });
 
+for (const hash of ['#/freeLogin', '#/amsportal']) {
+  for (const buttonLabel of ['云网吧接入服务', '云网吧服务模块']) {
+    test(`hub 门户 ${hash} 识别 ${buttonLabel}，触发原入口完成交换`, () => {
+      const result = portalAdapterFixture({ project: 'hub', targetUrl: 'https://cloudgametest2.migufun.com:18443/cybercafe-hub/#/enterprise/manage', hash, buttonLabel });
+      assert.equal(result.clicked, 1);
+      assert.equal(result.attempted, true);
+      assert.deepEqual(result.redirects, []);
+    });
+  }
+}
+
+test('hub 新名称入口未登录、无权限或强制改密时不自动点击', () => {
+  for (const restriction of [{ profile: false }, { enabled: false }, { forceChangePassword: 1 }, { dialog: true }]) {
+    const result = portalAdapterFixture({ project: 'hub', buttonLabel: '云网吧接入服务', ...restriction });
+    assert.equal(result.clicked, 0);
+  }
+});
+
 test('hub 未登录进入 hub/freeLogin 时转到 power/amsportal', () => {
   const origin = 'https://cloudgametest2.migufun.com:18443';
   const target = '/cybercafe-hub/#/enterprise/manage';
   const page = returnPage(origin + '/cybercafe-hub/?__cafe_return=' + encodeURIComponent(target) + '#/freeLogin');
   assert.deepEqual(page.redirects, [origin + '/cybercafe-power/#/amsportal']);
+});
+
+test('门户已经交换登录态后允许 hub/freeLogin 初始化，不再次退回门户', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = '/cybercafe-hub/#/enterprise/manage';
+  const values = new Map();
+  const portal = returnPage(origin + '/cybercafe-power/?__cafe_return=' + encodeURIComponent(target) + '#/amsportal', values);
+  assert.equal(portal.window.__cafeReturn.beginExchange('hub'), true);
+  const hub = returnPage(origin + '/cybercafe-hub/#/freeLogin', values, portal.window.name);
+  assert.deepEqual(hub.redirects, []);
+  hub.location.href = origin + '/cybercafe-hub/#/authorized-home';
+  hub.events.get('hashchange')();
+  assert.deepEqual(hub.redirects, [origin + target]);
+});
+
+test('hub 已有业务登录态时不被工具送回 power 登录入口', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = '/cybercafe-hub/#/enterprise/manage';
+  const local = new Map([['userinfo_hub', JSON.stringify({ token: 'hub-session' })]]);
+  const page = returnPage(origin + '/cybercafe-hub/?__cafe_return=' + encodeURIComponent(target) + '#/freeLogin', new Map(), '', '', {}, '', local);
+  assert.deepEqual(page.redirects, []);
+  page.location.href = origin + '/cybercafe-hub/#/authorized-home';
+  page.events.get('hashchange')();
+  assert.deepEqual(page.redirects, [origin + target]);
 });
 
 

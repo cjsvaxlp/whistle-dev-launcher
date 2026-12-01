@@ -20,7 +20,7 @@
   const PROFILE = '/cybercafe-ruiyun-api/cmsapi/v2/street/account/profile';
   const LOGIN = /\/(?:login|logon|signin|sign-in|sso|auth|passport|token)(?:[\/?]|$)/i;
   const labels = {
-    power: '算力管理模块v2.0', hub: '云网吧服务模块', open: '算力开放模块',
+    power: '算力管理模块v2.0', hub: ['云网吧接入服务', '云网吧服务模块'], open: '算力开放模块',
     service: '运营分析模块', store: '门店运营模块', inter: '娱乐版权益模块', monitor: '运维监控模块',
   };
   const originalOpen = XMLHttpRequest.prototype.open;
@@ -42,6 +42,10 @@
 
   function loggedIn() {
     return profileReady || loginReady;
+  }
+  function matchesEntry(button, project) {
+    const names = labels[project];
+    return (Array.isArray(names) ? names : [names]).includes(button.textContent.trim());
   }
   function isProfile(value) {
     try {
@@ -91,7 +95,7 @@
     const label = labels[target.project];
     if (!label) return;
     const buttons = [...document.querySelectorAll('.business-portal button.service-entry')];
-    const matches = buttons.filter(button => button.textContent.trim() === label && visible(button)
+    const matches = buttons.filter(button => matchesEntry(button, target.project) && visible(button)
       && !button.disabled && button.getAttribute('aria-disabled') !== 'true');
     if (matches.length !== 1 || !navigation.beginExchange(target.project)) return;
     automaticClick = true;
@@ -199,7 +203,7 @@
     const button = event.target.closest?.('.business-portal button.service-entry');
     if (!button) return;
     const target = navigation.read();
-    if (target && button.textContent.trim() === labels[target.project]) navigation.beginExchange(target.project);
+    if (target && matchesEntry(button, target.project)) navigation.beginExchange(target.project);
     else navigation.cancel();
     cleanup();
   }
