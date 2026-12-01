@@ -181,7 +181,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `desktop/src/system_proxy/` | macOS PAC 接管与恢复；`session.rs` 连接应用子进程并处理断连、30 秒授权超时及原生重试弹框，`session.swift` 复用原生授权会话，保留其他代理设置，不安装特权服务。 |
 | `desktop/capabilities/` | 仅向本机面板授予必要的窗口操作权限。 |
 | `desktop/ui/` | 连接异常页面。 |
-| `desktop/icons/` | 同款应用与 Dock 图标；修改时同步 PNG 和 ICNS。 |
+| `desktop/icons/` | 应用与 Dock 图标同步 PNG 和 ICNS；菜单栏使用独立的 `tray-template.svg` 源图与 `tray-template.png` 单色模板，修改时同步。 |
 | `desktop/packaging/` | 共用资源收集、应用组装和签名。 |
 | `desktop/package-macos.sh` | 生成 DMG。 |
 | `desktop/windows/` | NSIS 安装钩子和旧版内置运行时清理。 |

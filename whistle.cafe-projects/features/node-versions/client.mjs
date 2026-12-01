@@ -155,7 +155,7 @@ export function bindNodeVersions() {
         projectRuntime.title = '运行中的服务保持原版本；实际安装、启动时会重新检查所选 Node 是否可用。';
         document.querySelector('#node-manager-install').hidden = data.installed;
         const autoVersion = data.autoVersion || (!data.selected ? data.effectiveVersion : '');
-        select.replaceChildren(new Option(autoVersion ? `自动匹配（${autoVersion}）` : '自动匹配', ''));
+        select.replaceChildren(new Option(autoVersion ? `${autoVersion}（自动匹配）` : '自动匹配', ''));
         for (const item of data.versions) {
           if (autoVersion && item.version === autoVersion && data.selected !== item.version) continue;
           const option = new Option(item.version + (item.source === 'local' ? '（本机）' : '（nvm）'), item.version); option.title = item.node; if (!item.compatible) { option.textContent += '（不兼容）'; option.disabled = true; } select.append(option);
