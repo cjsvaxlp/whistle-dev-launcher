@@ -148,9 +148,12 @@ async function pidMatches(entry, project) {
 }
 
 async function stopProject(project) {
+  const stopped = await stopLaunchedServices(readWorkspace(), project);
+  if (stopped.includes(project)) return;
   const entry = stateEntry(project);
-  if (!entry || !entry.pid) throw new Error('没有找到这个项目正在运行的进程。');
+  if (!entry || !entry.pid || !isRunning(Number(entry.pid))) return;
   if (!(await pidMatches(entry, project))) {
+    if (!isRunning(Number(entry.pid))) return;
     throw new Error('进程归属校验失败（可能已经退出），已取消停止。');
   }
   try {
