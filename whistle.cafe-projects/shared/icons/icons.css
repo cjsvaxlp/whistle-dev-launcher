@@ -1,3 +1,6 @@
+/* Native modal focus stays on the container until the user presses Tab. */
+dialog:focus { outline: none; }
+
 .dialog-close {
   flex: none;
   display: grid;
