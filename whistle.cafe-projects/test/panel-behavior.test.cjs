@@ -387,6 +387,18 @@ test('Windows 窗口按钮在平台标记提前或延迟到达时均显示，只
 });
 
 test('退出确认取消不退出，确认去重，失败回调可以重试退出', async () => {
+  const capability = JSON.parse(readFileSync(join(__dirname, '../../desktop/capabilities/panel-drag.json'), 'utf8'));
+  const build = readFileSync(join(__dirname, '../../desktop/build.rs'), 'utf8');
+  const main = readFileSync(join(__dirname, '../../desktop/src/main.rs'), 'utf8');
+  const commands = main.match(/generate_handler!\[([^\]]+)\]/)[1].split(',').map(value => value.trim()).filter(Boolean);
+  assert.ok(commands.includes('exit_application'));
+  for (const command of commands) {
+    assert.ok(build.includes(`"${command}"`), `${command} 需要生成权限`);
+    assert.ok(capability.permissions.includes('allow-' + command.replaceAll('_', '-')), `${command} 需要授予面板权限`);
+    assert.ok(main.includes(command));
+  }
+  assert.deepEqual(capability.windows, ['panel']);
+  assert.deepEqual(capability.remote.urls, ['http://127.0.0.1:8899']);
   const source = readFileSync(require.resolve('../features/window-controls/client.mjs'), 'utf8')
     .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
   const prompts = [], calls = [];

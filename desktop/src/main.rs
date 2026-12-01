@@ -13,9 +13,13 @@ mod window;
 use tauri::RunEvent;
 
 #[tauri::command]
-fn exit_application(app: tauri::AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+fn exit_application(app: tauri::AppHandle, window: tauri::WebviewWindow, native_confirmation: Option<bool>) -> Result<(), String> {
     if window.label() != "panel" { return Err("请从主面板退出。".into()); }
-    lifecycle::request_exit(&app);
+    if native_confirmation == Some(true) {
+        window::confirm_native_exit(&app);
+    } else {
+        lifecycle::request_exit(&app);
+    }
     Ok(())
 }
 

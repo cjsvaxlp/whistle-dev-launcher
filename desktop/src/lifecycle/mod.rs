@@ -78,7 +78,11 @@ pub fn request_exit(app: &AppHandle) {
                         let _ = window.show();
                         let _ = window.set_focus();
                         let message = serde_json::to_string(&error).unwrap_or_default();
-                        let _ = window.eval(format!("import('./features/window-controls/client.mjs').then(m => m.confirmExit({message}))"));
+                        let script = format!(
+                            "(() => {{ const fallback = () => window.__TAURI__.core.invoke('exit_application', {{ nativeConfirmation: true }}); if (document.querySelector('#confirm-action')) import('{}features/window-controls/client.mjs').then(m => m.confirmExit({message})).catch(fallback); else fallback(); }})()",
+                            crate::services::PANEL_URL,
+                        );
+                        if window.eval(script).is_err() { crate::window::confirm_native_exit(&handle); }
                     } else if let Some(window) = handle.get_webview_window("connection") {
                         let message = serde_json::to_string(&error).unwrap_or_default();
                         let _ = window.eval(format!("document.getElementById('connection-status').textContent = {message};"));
