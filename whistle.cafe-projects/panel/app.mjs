@@ -22,7 +22,7 @@ async function startPanel() {
     { bindCleanup },
     { bindDoctor },
     { bindRules },
-    { hasWorkspace, load, setStatus, shouldOpenDirectly },
+    { load, setStatus, shouldOpenDirectly },
     { bindWhistleControls },
     { bindWorkspaceSelector },
     { bindWorkspaceActions },
@@ -40,11 +40,10 @@ async function startPanel() {
 
   const { updateWorkspace } = bindWorkspaceActions({ load, showDoctor });
   bindWorkspaceSelector({ updateWorkspace });
+  const params = new URLSearchParams(location.search);
+  if (!localStorage.getItem('cafe-doctor-seen') && params.get('doctor') !== '0') showDoctor({ auto: true });
   await load();
   await proxyModeReady;
-  const params = new URLSearchParams(location.search);
-  if (hasWorkspace()
-    && !localStorage.getItem('cafe-doctor-seen') && params.get('doctor') !== '0') showDoctor({ auto: true });
   sessionStorage.removeItem('cafe-boot-restart');
 }
 

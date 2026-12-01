@@ -64,6 +64,14 @@ export function bindDoctor({ load }) {
   };
 
   let repairing = false;
+  let automaticAuthorizationAttempted = false;
+
+  async function requestFix(action) {
+    const response = await post(`./api/fix/${action}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || '操作失败。');
+    return data;
+  }
 
   async function applyFix(action) {
     if (repairing) return;
@@ -73,9 +81,7 @@ export function bindDoctor({ load }) {
     doctorList.querySelectorAll('button').forEach(button => { button.disabled = true; });
     doctorState.textContent = '正在处理…';
     try {
-      const response = await post(`./api/fix/${action}`);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || '操作失败。');
+      const data = await requestFix(action);
       if (!doctorModal.hidden && action !== 'open-ca') await showDoctor();
       doctorState.textContent = data.message;
       await load();
@@ -143,8 +149,23 @@ export function bindDoctor({ load }) {
     doctorState.textContent = '检查中…';
     doctorList.replaceChildren();
     try {
-      const data = await readDoctor();
+      let data = await readDoctor();
       renderChecks(data);
+      if (auto && window.cafeDesktop && !automaticAuthorizationAttempted
+        && data.checks.some(check => check.id === 'ca' && check.fix === 'install-ca')) {
+        automaticAuthorizationAttempted = true;
+        repairing = true;
+        doctorState.textContent = '等待证书信任授权…';
+        doctorList.querySelectorAll('button').forEach(button => { button.disabled = true; });
+        try {
+          await requestFix('install-ca');
+          data = await readDoctor();
+          renderChecks(data);
+        } finally {
+          repairing = false;
+          doctorList.querySelectorAll('button').forEach(button => { button.disabled = false; });
+        }
+      }
       if (auto && autoCloseAllowed && data.ok && !data.checks.some(check => check.id === 'proxy' && check.status === 'unknown')) {
         doctorModal.hidden = true;
         localStorage.setItem('cafe-doctor-seen', '1');
