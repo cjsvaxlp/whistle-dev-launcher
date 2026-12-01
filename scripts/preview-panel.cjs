@@ -41,6 +41,13 @@ function json(response, code, data) {
 http.createServer((request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1');
   if (request.method !== 'GET') return json(response, 405, { message: readonlyMessage });
+  if (url.pathname === '/__preview/icon.png') {
+    try {
+      const icon = readFileSync(resolve(__dirname, '../desktop/icons/icon.png'));
+      response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+      return response.end(icon);
+    } catch { return json(response, 404, { message: '预览图标不存在。' }); }
+  }
   if (url.pathname === '/__preview/readonly.js') {
     response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
     return response.end(readonlyScript);
@@ -68,6 +75,7 @@ http.createServer((request, response) => {
     const type = /\.(?:mjs|js)$/.test(file) ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
     let text = readFileSync(file, 'utf8');
     if (type === 'text/html') {
+      text = text.replace('</title>', '</title><link rel="icon" type="image/png" href="/__preview/icon.png">');
       text = text.replace(/<header\b/, '<script src="/__preview/readonly.js" defer></script><header');
       if (relative === 'panel/index.html') text = text.replace('<header class="toolbar">', '<aside style="flex:none;padding:8px 20px;background:var(--warning-bg);color:var(--warning);font:12px/1.5 -apple-system,sans-serif">只读预览 · 目录和服务操作请使用 Cybercafe 应用。 <a href="http://127.0.0.1:8899/plugin.cafe-projects/">打开正式主面板</a></aside><header class="toolbar">');
     }
