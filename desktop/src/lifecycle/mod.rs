@@ -29,6 +29,15 @@ fn clean_up(
     clear_generated().map_err(|error| format!("清理生成文件失败：{error}"))
 }
 
+fn stop_projects_for_exit() -> Result<(), String> {
+    crate::services::stop_for_exit().or_else(|_| {
+        // A child or log writer can finish just after the first stop deadline.
+        // Repeat the idempotent cleanup before asking the user to retry.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        crate::services::stop_for_exit()
+    })
+}
+
 pub fn request_exit(app: &AppHandle) {
     if EXITING.swap(true, Ordering::AcqRel) { return; }
     #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -38,7 +47,7 @@ pub fn request_exit(app: &AppHandle) {
         let result = {
             let _operation = operation_lock();
             clean_up(
-                crate::services::stop_for_exit,
+                stop_projects_for_exit,
                 || {
                     #[cfg(any(target_os = "macos", target_os = "windows"))]
                     crate::system_proxy::restore()?;
@@ -69,7 +78,7 @@ pub fn request_exit(app: &AppHandle) {
                         let _ = window.show();
                         let _ = window.set_focus();
                         let message = serde_json::to_string(&error).unwrap_or_default();
-                        let _ = window.eval(format!("import('./shared/toast/toast.mjs').then(m => m.showError({message}))"));
+                        let _ = window.eval(format!("import('./features/window-controls/client.mjs').then(m => m.confirmExit({message}))"));
                     } else if let Some(window) = handle.get_webview_window("connection") {
                         let message = serde_json::to_string(&error).unwrap_or_default();
                         let _ = window.eval(format!("document.getElementById('connection-status').textContent = {message};"));

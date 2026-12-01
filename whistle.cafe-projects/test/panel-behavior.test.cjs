@@ -371,6 +371,29 @@ test('Windows 窗口按钮在平台标记提前或延迟到达时均显示，只
   }
 });
 
+test('退出确认取消不退出，确认去重，失败回调可以重试退出', async () => {
+  const source = readFileSync(require.resolve('../features/window-controls/client.mjs'), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
+  const prompts = [], calls = [];
+  let choice = false;
+  const context = vm.createContext({
+    window: { __TAURI__: { core: { invoke: async command => calls.push(command) } } },
+    confirmAction: async (message, options) => { prompts.push({ message, options }); return choice; },
+    showInfo: () => {}, showError: error => assert.fail(error),
+  });
+  vm.runInContext(source, context);
+  await vm.runInContext('confirmExit()', context);
+  assert.equal(calls.length, 0);
+  choice = true;
+  await vm.runInContext('confirmExit()', context);
+  await vm.runInContext('confirmExit()', context);
+  assert.deepEqual(calls, ['exit_application']);
+  await vm.runInContext('confirmExit("日志进程尚未结束")', context);
+  assert.equal(calls.length, 2);
+  assert.equal(prompts.at(-1).options.label, '重试退出');
+  assert.match(prompts.at(-1).message, /日志进程尚未结束/);
+});
+
 test('桌面平台标记不依赖尚未触发的 DOMContentLoaded，已加载页面也会通知控件', () => {
   const rust = readFileSync(join(__dirname, '../../desktop/src/window/mod.rs'), 'utf8');
   const template = rust.match(/"(if \(location\.origin[^\n]+)"/)[1];

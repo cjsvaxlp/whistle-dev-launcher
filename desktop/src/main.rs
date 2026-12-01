@@ -13,6 +13,13 @@ mod window;
 use tauri::RunEvent;
 
 #[tauri::command]
+fn exit_application(app: tauri::AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() != "panel" { return Err("请从主面板退出。".into()); }
+    lifecycle::request_exit(&app);
+    Ok(())
+}
+
+#[tauri::command]
 #[cfg(target_os = "windows")]
 async fn select_project_folder() -> Option<String> {
     rfd::AsyncFileDialog::new()
@@ -33,7 +40,7 @@ fn select_project_folder() -> Option<String> {
 
 fn main() {
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![select_project_folder])
+        .invoke_handler(tauri::generate_handler![select_project_folder, exit_application])
         .setup(|app| {
             menu::setup(app)?;
             menu::run_action(

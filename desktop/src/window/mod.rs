@@ -4,12 +4,11 @@ use tauri::{
 };
 
 use crate::services::{Status, PANEL_URL};
-use std::sync::atomic::{AtomicBool, Ordering};
-
-static CLOSE_CONFIRMING: AtomicBool = AtomicBool::new(false);
-
 fn confirm_close(app: &AppHandle) {
-    if crate::lifecycle::is_exiting() || CLOSE_CONFIRMING.swap(true, Ordering::AcqRel) { return; }
+    if crate::lifecycle::is_exiting() { return; }
+    if let Some(window) = app.get_webview_window("panel") {
+        if window.eval("import('./features/window-controls/client.mjs').then(m => m.confirmExit())").is_ok() { return; }
+    }
     let result = rfd::MessageDialog::new()
         .set_title("退出 Cybercafe？")
         .set_description("将停止所有托管项目服务和本工具启动的 Whistle，恢复代理配置后退出。")
@@ -19,7 +18,6 @@ fn confirm_close(app: &AppHandle) {
     if matches!(result, rfd::MessageDialogResult::Custom(label) if label == "退出") {
         crate::lifecycle::request_exit(app);
     }
-    CLOSE_CONFIRMING.store(false, Ordering::Release);
 }
 
 fn is_local(url: &Url) -> bool {
