@@ -5,7 +5,7 @@ const { readFileSync } = require('node:fs');
 
 test('Node 管理选择项目读取一次，保留已保存选择，轮询不重复扫描，取消安装不执行', async () => {
   const elements = new Map(), events = {}, reads = [], writes = [];
-  let effectiveVersion = 'v20.0.0', selectedVersion = 'v20.0.0';
+  let effectiveVersion = 'v20.0.0', selectedVersion = 'v20.0.0', taskRunning = false;
   function element() { return { textContent: '', value: '', disabled: false, open: false, listeners: {}, dataset: {},
     addEventListener(name, fn) { this.listeners[name] = fn; },
     replaceChildren(...children) { this.children = children; }, append(child) { this.children.push(child); },
@@ -16,7 +16,7 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     Option: function(text, value) { this.textContent = text; this.value = value; },
     showInfo() {}, showError(message) { assert.fail(message); }, confirmAction: async () => false,
-    fetch: async path => { reads.push(path); return { ok: true, json: async () => ({ installed: true, requirements: [], effectiveVersion,
+    fetch: async path => { reads.push(path); return { ok: true, json: async () => ({ installed: true, requirements: [], effectiveVersion, projectBusy: taskRunning,
       selected: selectedVersion, versions: [{ version: 'v20.0.0', node: '/nvm/node', compatible: true }] }) }; },
     post: async (path, body, options) => { writes.push({ path, body, options }); return { ok: true, json: async () => ({ message: 'saved' }) }; },
   });
@@ -25,7 +25,7 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   vm.runInContext(source + '\nbindNodeVersions();', context);
   const tick = () => new Promise(resolve => setImmediate(resolve));
   const title = document.querySelector('#title'); title.textContent = 'cybercafe-demo';
-  const update = () => events['cafe-projects-updated']({ detail: { workspace: '/clone', projects: [{ name: 'demo' }] } });
+  const update = () => events['cafe-projects-updated']({ detail: { workspace: '/clone', projects: [{ name: 'demo', installing: taskRunning }] } });
   update(); await tick();
   assert.equal(reads.length, 1);
   assert.equal(document.querySelector('#node-version-save').disabled, false);
@@ -107,6 +107,27 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   effectiveVersion = 'v22.19.0'; selectedVersion = '';
   events['cafe-node-page-return'](); await tick();
   assert.match(document.querySelector('#project-node-runtime').textContent, /Node v22\.19\.0（自动匹配）/);
+  taskRunning = true;
+  update(); await tick();
+  assert.equal(select.disabled, true);
+  assert.equal(save.disabled, true);
+  assert.equal(method.disabled, true);
+  assert.equal(document.querySelector('#node-version-input').disabled, true);
+  assert.equal(document.querySelector('#node-version-install').disabled, true);
+  assert.equal(document.querySelector('#node-version-match').disabled, true);
+  assert.equal(document.querySelector('#node-project-task').hidden, false);
+  const beforeBlockedSave = switches.length;
+  panel.open = false;
+  events['cafe-node-page-return'](); await tick();
+  panel.open = true;
+  events['cafe-node-page-open'](); await tick();
+  assert.equal(select.disabled, true, '返回再进入仍然禁止修改版本');
+  await save.listeners.click();
+  assert.equal(switches.length, beforeBlockedSave, '即使绕过禁用控件也不重复请求安装');
+  taskRunning = false;
+  update(); await tick();
+  assert.equal(select.disabled, false);
+  assert.equal(document.querySelector('#node-project-task').hidden, true);
   title.textContent = 'cybercafe-other';
   update(); await tick();
 });

@@ -63,11 +63,13 @@ for (const platform of ['darwin', 'win32']) {
 
 test('Windows nvm installer uses a hidden direct winget process and silent flags', async () => {
   const calls = [];
+  let projectBusy = false;
   const context = vm.createContext({ module: { exports: {} }, process: { platform: 'win32' }, console, URLSearchParams,
     require: name => {
       if (name === 'node:child_process') return { execFile(command, args, options, callback) { calls.push({ command, args, options }); callback(null, ''); } };
       if (name.endsWith('/http.cjs')) return { authorized: () => true, json: (res, status, data) => Object.assign(res, { status, data }) };
       if (name === '../projects/store.cjs') return { listProjects: () => ['demo'] };
+      if (name === '../projects/server.cjs') return { isProjectBusy: () => projectBusy };
       if (name === '../workspace/store.cjs') return { readWorkspace: () => '/workspace' };
       if (name === './catalog.cjs') return {};
       if (name === './store.cjs') return { installed: () => false };
@@ -85,4 +87,9 @@ test('Windows nvm installer uses a hidden direct winget process and silent flags
   assert.equal(calls[0].options.windowsHide, true);
   assert.ok(calls[0].args.includes('--silent'));
   assert.ok(calls[0].args.includes('--disable-interactivity'));
+  projectBusy = true;
+  const blocked = {};
+  await context.module.exports.handle(request, blocked, new URL('http://localhost/api/node-versions?project=demo'));
+  assert.equal(blocked.status, 409);
+  assert.equal(calls.length, 1, '项目安装中不得再启动安装命令');
 });

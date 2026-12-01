@@ -21,10 +21,11 @@ async function handle(request, response, url) {
       let effectiveVersion = '', runtimeError = '';
       try { effectiveVersion = require('../runtime/runtime.cjs').nodeRuntime(directory).version; }
       catch (error) { runtimeError = error.message; }
-      return json(response, 200, { requirements: ranges, installed: store.installed(), versions: store.versions().map(item => ({ ...item, compatible: ranges.every(range => semver.satisfies(item.version, range)) })), selected: store.selected(directory), effectiveVersion, runtimeError, installing });
+      return json(response, 200, { requirements: ranges, installed: store.installed(), versions: store.versions().map(item => ({ ...item, compatible: ranges.every(range => semver.satisfies(item.version, range)) })), selected: store.selected(directory), effectiveVersion, runtimeError, installing, projectBusy: require('../projects/server.cjs').isProjectBusy(project) });
     }
     let raw = ''; for await (const chunk of request) { raw += chunk; if (raw.length > 4096) throw new Error('请求过大。'); }
     const body = new URLSearchParams(raw);
+    if (require('../projects/server.cjs').isProjectBusy(project)) return json(response, 409, { message: '当前项目正在安装依赖或启动，请等待任务结束后再修改 Node 版本。' });
     if (body.get('action') === 'install-manager') {
       if (store.installed()) return json(response, 200, { message: 'nvm 已安装。' });
       if (installing) throw new Error('已有安装任务正在执行。');
@@ -62,7 +63,10 @@ async function handle(request, response, url) {
         const version = await catalog.match(ranges, semver, requested);
         if (process.platform === 'win32') await run(store.manager(), ['install', version], { timeout: 300000, windowsHide: true });
         else await run('/bin/bash', ['-c', '. "$1" --no-use; nvm install --no-use "$2"', 'cafe-nvm', store.manager(), version], { timeout: 300000, env: { ...process.env, NVM_DIR: store.root() } });
-        if (workspace === readWorkspace()) store.save(directory, 'v' + version);
+        if (workspace === readWorkspace()) {
+          if (require('../projects/server.cjs').isProjectBusy(project)) throw new Error('Node 已安装，但当前项目正在执行任务；未修改项目选择，请稍后重试。');
+          store.save(directory, 'v' + version);
+        }
       } finally { installing = false; }
       return json(response, 200, { message: '匹配版本已安装，下次启动生效，请刷新版本列表。' });
     }
