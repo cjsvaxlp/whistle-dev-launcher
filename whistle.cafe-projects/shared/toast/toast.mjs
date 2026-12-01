@@ -1,3 +1,4 @@
+import { isExpectedConnectionError } from '../http/connection-state.mjs';
 let toast;
 let toastMessage;
 let toastTimer;
@@ -37,11 +38,12 @@ function showToast(message, kind) {
   }, 2000);
 }
 
-export function showError(message) { showToast(message, 'error'); }
+export function showError(message) { if (!isExpectedConnectionError(message)) showToast(message, 'error'); }
 export function showInfo(message) { showToast(message, 'info'); }
 
 // Polling callers pass an empty message after recovery to allow future alerts.
 export function reportError(source, message) {
+  if (message && isExpectedConnectionError(message)) return;
   if (!message) {
     reportedErrors.delete(source);
     return;

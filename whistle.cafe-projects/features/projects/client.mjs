@@ -1,6 +1,7 @@
 import { showTerminal, focusTerminal } from '../terminal/embedded.mjs';
 import { showError, showInfo, reportError } from '../../shared/toast/toast.mjs';
 import { confirmAction, post } from '../../shared/http/client.mjs';
+import { isExpectedDisconnect, isExpectedConnectionError } from '../../shared/http/connection-state.mjs';
 
 const proxySwitch = document.querySelector('#local-proxy');
 let changingProxy = false;
@@ -315,12 +316,13 @@ proxySwitch.addEventListener('change', async () => {
 });
 
 export function load({ fresh = false } = {}) {
-  if (proxyShutdown) return Promise.resolve();
+  if (proxyShutdown || isExpectedDisconnect()) return Promise.resolve();
   if (refreshInFlight) return fresh ? refreshInFlight.then(() => load()) : refreshInFlight;
   clearTimeout(refreshTimer);
   refreshInFlight = fetch('./api/projects', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
     .then(response => response.json().then(data => ({ response, data })))
     .then(({ response, data }) => {
+      if (isExpectedDisconnect()) return;
       if (!response.ok) {
         snapshot = { workspace: data.workspace, workspaceUnavailable: data.workspaceUnavailable === true, projects: [] };
         throw Object.assign(new Error(data.message || '读取状态失败。'), { workspaceUnavailable: data.workspaceUnavailable === true });
@@ -338,6 +340,7 @@ export function load({ fresh = false } = {}) {
       render();
     })
     .catch(error => {
+      if (isExpectedConnectionError(error)) return;
       refreshFailures++;
       snapshot ??= { projects: [] };
       snapshot.workspaceUnavailable = error.workspaceUnavailable === true;

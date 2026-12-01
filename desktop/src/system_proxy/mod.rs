@@ -58,7 +58,7 @@ pub fn enable() -> Result<(), String> {
         if !output.status.success() { return Err("无法检查当前系统代理配置。".into()); }
         if system_proxy_matches(&String::from_utf8_lossy(&output.stdout)) { return Ok(()); }
         ACTIVE.store(false, Ordering::Release);
-        return Err("系统代理已被其他软件或网络切换更改，Whistle 接管已失效。请点击「重新接管系统代理」；使用 TUN 时还需检查其路由与 DNS。".into());
+        return Err("系统代理已被其他软件或网络切换更改，Whistle 接管已失效。请点击「恢复 Whistle 代理」；使用 TUN 时还需检查其路由与 DNS。".into());
     }
     // Carry the original settings forward when an interrupted session still
     // owns the PAC. Restoring and re-enabling separately would prompt twice.

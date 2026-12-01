@@ -30,6 +30,7 @@ function harness(file, extra = {}) {
     localStorage: { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     showTerminal() {}, focusTerminal() {}, showError() {}, showInfo() {}, reportError() {},
+    isExpectedDisconnect: () => false, isExpectedConnectionError: () => false, setExpectedDisconnect() {},
     setTimeout() {}, clearTimeout() {}, AbortSignal,
     ...extra,
   });
@@ -51,6 +52,75 @@ test('只看收藏的勾选和取消在重新打开面板后恢复', () => {
     assert.equal(panel.nodes.get('#only-fav').checked, checked);
     assert.equal(vm.runInContext('favoritesOnly', panel.context), checked);
   }
+});
+
+test('预期断连窗口供同源终端共享，有时间上限且不隐藏权限错误', () => {
+  let now = 1000;
+  const parent = {};
+  const { context } = harness('../shared/http/connection-state.mjs', { window: parent, Date: { now: () => now } });
+  context.setExpectedDisconnect(true);
+  assert.equal(context.isExpectedConnectionError(new Error('Load failed')), true);
+  assert.equal(context.isExpectedConnectionError(new Error('权限不足')), false);
+  const { context: terminal } = harness('../shared/http/connection-state.mjs', { window: { top: parent }, Date: { now: () => now } });
+  assert.equal(terminal.isExpectedConnectionError('Failed to fetch'), true);
+  now += 180001;
+  assert.equal(terminal.isExpectedConnectionError('Failed to fetch'), false);
+  context.setExpectedDisconnect(true);
+  context.setExpectedDisconnect(false);
+  assert.equal(context.isExpectedDisconnect(), false);
+});
+
+for (const outcome of ['reconnected', 'rejected', 'timeout']) {
+  test(`Whistle 重启 ${outcome}：预期断连不误报，真实失败恢复操作`, async () => {
+    const timers = [], statuses = [];
+    let restarting = false, reloaded = 0, loads = 0;
+    const { context, nodes, document } = harness('../features/whistle/client.mjs', {
+      navigator: { platform: 'Linux' }, confirmAction: async () => true,
+      setExpectedDisconnect: value => { restarting = value; },
+      isExpectedConnectionError: error => restarting && error.message === 'Load failed',
+      post: async () => {
+        if (outcome === 'rejected') return { ok: false, json: async () => ({ message: '找不到 Whistle CLI' }) };
+        throw new Error('Load failed');
+      },
+      currentServerToken: async () => outcome === 'reconnected' ? 'new-token' : 'old-token',
+      setTimeout: callback => timers.push(callback), location: { reload() { reloaded++; } },
+    });
+    document.querySelector('meta[name="cafe-token"]').content = 'old-token';
+    context.bindWhistleControls({ load() { loads++; }, setStatus: (...args) => statuses.push(args), shouldOpenDirectly: () => false });
+    await nodes.get('#restart').click();
+    if (outcome !== 'rejected') {
+      assert.equal(restarting, true);
+      assert.equal(statuses.some(([text]) => text === 'Load failed'), false);
+    }
+    for (let i = 0; timers.length && i < 50; i++) await timers.shift()();
+    assert.equal(restarting, false);
+    assert.equal(reloaded, outcome === 'reconnected' ? 1 : 0);
+    if (outcome !== 'reconnected') {
+      assert.equal(nodes.get('#restart').disabled, false);
+      assert.equal(statuses.at(-1)[1], 'error');
+      assert.match(statuses.at(-1)[0], outcome === 'rejected' ? /CLI/ : /未检测到 Whistle 重启/);
+    }
+    assert.equal(loads, outcome === 'reconnected' ? 0 : 1);
+  });
+}
+
+test('重启期间暂停项目轮询，在途断连不覆盖现有列表', async () => {
+  let restarting = false, requests = 0, finish;
+  const notifications = [];
+  const { context, nodes } = harness('../features/projects/client.mjs', {
+    isExpectedDisconnect: () => restarting,
+    isExpectedConnectionError: error => restarting && error.message === 'Load failed',
+    reportError: (_key, message) => { if (message) notifications.push(message); },
+    fetch: () => { requests++; return new Promise((_resolve, reject) => { finish = reject; }); },
+  });
+  const inFlight = context.load();
+  restarting = true;
+  finish(new Error('Load failed'));
+  await inFlight;
+  await context.load();
+  assert.equal(requests, 1);
+  assert.deepEqual(notifications, []);
+  assert.notEqual(nodes.get('#sync').textContent, '暂时无法读取状态');
 });
 
 test('删除依赖取消不提交删除，确认后仅操作原项目工作区', async () => {
@@ -159,6 +229,10 @@ test('工作区选择器缩短路径并保留完整提示，切换沿用明确�
   document.dispatchEvent({ type: 'cafe-projects-updated', detail: { workspace: b, projects: [{ installing: true }] } });
   assert.equal(nodes.get('#workspace-select').disabled, true);
   assert.equal(nodes.get('#save-workspace').disabled, true);
+  document.dispatchEvent({ type: 'cafe-projects-updated', detail: { workspace: b, workspaceUnavailable: true, projects: [] } });
+  assert.equal(nodes.get('#workspace-select').children.find(option => option.value === b).textContent, 'cybercafe-front');
+  assert.equal(nodes.get('#current-workspace-branch').textContent, '目录已失效');
+  assert.equal(nodes.get('#workspace-select').title, b);
 });
 
 test('切换目录后的刷新等待旧请求完成，再读取新目录，普通轮询仍合并', async () => {

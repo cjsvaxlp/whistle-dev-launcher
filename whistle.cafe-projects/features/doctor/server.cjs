@@ -111,13 +111,19 @@ async function doctor() {
   const checks = [];
   const major = Number(process.versions.node.split('.')[0]);
   checks.push({
-    id: 'node', label: 'Node 版本', status: major >= 20 ? 'ok' : 'fail',
-    detail: process.versions.node, action: major >= 20 ? '' : '升级到 Node 20+',
+    id: 'node', label: 'Whistle 运行环境', status: major >= 20 ? 'ok' : 'fail',
+    detail: major >= 20 ? '运行正常' : 'Whistle 使用的 Node 版本过低，需要 Node 20 或以上版本。',
+    action: major >= 20 ? '' : '请使用 Node 20 或以上版本重新启动 Whistle；项目 Node 版本在项目面板单独选择。',
   });
   const workspace = readWorkspace();
+  let workspaceAvailable = Boolean(workspace);
+  let projects = [];
+  try { projects = listProjects(); }
+  catch (error) { if (error.workspaceUnavailable) workspaceAvailable = false; else throw error; }
   checks.push({
-    id: 'workspace', label: '项目工作区', status: existsSync(workspace) ? 'ok' : 'fail',
-    detail: workspace || '尚未选择目录', action: existsSync(workspace) ? '' : '在面板选择目录',
+    id: 'workspace', label: '项目工作区', status: workspaceAvailable ? 'ok' : 'fail',
+    detail: workspaceAvailable ? workspace : workspace ? '之前选择的项目目录已不存在或已移动，请重新选择。' : '尚未选择目录',
+    action: workspaceAvailable ? '' : '在面板重新选择项目目录',
   });
   const link = await pluginLinkCheck();
   checks.push({ id: 'plugin', label: '插件链接', ...link });
@@ -209,11 +215,11 @@ async function doctor() {
     });
   }
 
-  const notReady = listProjects().filter(name => depInfo(name).status !== 'ready');
+  const notReady = projects.filter(name => depInfo(name).status !== 'ready');
   checks.push({
-    id: 'deps', label: '项目依赖', status: notReady.length ? 'warn' : 'ok',
-    detail: notReady.length ? `${notReady.length} 个项目未就绪：${notReady.join('、')}` : '全部就绪',
-    action: notReady.length ? '用面板里的「安装依赖」处理' : '',
+    id: 'deps', label: '项目依赖', status: !workspaceAvailable ? 'unknown' : notReady.length ? 'warn' : 'ok',
+    detail: !workspaceAvailable ? '等待选择有效的项目目录后检查依赖。' : notReady.length ? `${notReady.length} 个项目未就绪：${notReady.join('、')}` : '全部就绪',
+    action: !workspaceAvailable ? '' : notReady.length ? '用面板里的「安装依赖」处理' : '',
   });
 
   return { proxyMode: mode, proxyPending: modeConfig.status?.pending === true, checks, ok: checks.every(check => check.status === 'ok' || check.status === 'unknown') };
