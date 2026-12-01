@@ -33,6 +33,7 @@ export function bindNodeVersions() {
     }
   }
   let refreshing = false;
+  let projectBusy = false;
   let installationStage = '';
   let savedChoice = '', managerInstalled = false;
   const method = document.querySelector('#node-install-method');
@@ -41,12 +42,14 @@ export function bindNodeVersions() {
   const buttons = [...panel.querySelectorAll('button')];
   const path = () => './api/node-versions?' + new URLSearchParams({ project, workspace });
   function controls() {
-    for (const button of buttons) button.disabled = busy || confirming || !project;
+    const locked = busy || confirming || projectBusy;
+    for (const button of buttons) button.disabled = locked || !project;
+    document.querySelector('#node-project-task').hidden = !projectBusy;
     refresh.disabled = busy || confirming || !project;
     refresh.dataset.refreshing = String(refreshing);
     refresh.ariaBusy = String(refreshing);
     const ready = loadedRevision === revision;
-    select.disabled = busy || !project || !ready;
+    select.disabled = locked || !project || !ready;
     menu.hidden = !project;
     menu.querySelector('summary').setAttribute('aria-disabled', String(select.disabled));
     entry.disabled = busy || confirming || !project;
@@ -54,10 +57,12 @@ export function bindNodeVersions() {
     const exact = method.value === 'exact';
     const input = document.querySelector('#node-version-input');
     input.hidden = !exact;
-    input.disabled = busy || !managerInstalled;
-    method.disabled = busy || !managerInstalled;
+    input.disabled = locked || !managerInstalled;
+    method.disabled = locked || !managerInstalled;
     document.querySelector('#node-version-install').hidden = !exact;
-    document.querySelector('#node-version-install').disabled = busy || !managerInstalled || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(input.value.trim());
+    document.querySelector('#node-version-install').disabled = locked || !managerInstalled || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(input.value.trim());
+    document.querySelector('#node-version-match').disabled = locked || !managerInstalled;
+    document.querySelector('#node-manager-install').disabled = locked || !project;
     document.querySelector('#node-version-match').hidden = exact;
     document.querySelector('#node-manager-required').hidden = !ready || managerInstalled;
     document.querySelector('#node-install-options').hidden = !ready || !managerInstalled;
@@ -70,6 +75,8 @@ export function bindNodeVersions() {
     queueMicrotask(() => {
       const name = document.querySelector('#title').textContent.replace(/^cybercafe-/, '');
       const valid = event.detail.projects?.some(item => item.name === name) ? name : '';
+      const info = event.detail.projects?.find(item => item.name === valid);
+      projectBusy = Boolean(info?.installing || info?.launching || ['installing', 'starting', 'waiting'].includes(info?.startup?.stage));
       if (valid !== project || event.detail.workspace !== workspace) {
         project = valid; workspace = event.detail.workspace; revision++;
         savedChoice = ''; managerInstalled = false; method.value = 'matched';
@@ -93,6 +100,7 @@ export function bindNodeVersions() {
   });
   async function request(action, animate = false) {
     if (busy || confirming || !project) return;
+    if (action && projectBusy) { showInfo('当前项目正在安装依赖或启动，请等待任务结束后再切换版本。'); return; }
     if (action === 'install') {
       const value = document.querySelector('#node-version-input').value.trim();
       if (value.length > 25 || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) { showError('请输入完整版本号，如 22.14.0，不能包含命令或版本范围。'); return; }
@@ -105,6 +113,7 @@ export function bindNodeVersions() {
       : '下载并安装指定 Node 版本到 nvm？不会停止现有项目或删除依赖。'); }
     finally { confirming = false; }
     if (!confirmed || current !== revision) return;
+    if (action && projectBusy) { showInfo('当前项目已有任务正在执行，请等待任务结束。'); return; }
     const startedAt = Date.now();
     busy = true; refreshing = !action; controls();
     try {
@@ -127,6 +136,7 @@ export function bindNodeVersions() {
         if (!response.ok) throw new Error(data.message || '切换 Node 版本失败。');
         if (current === revision) {
           savedChoice = choice;
+          projectBusy = true;
           loadedRevision = -1;
           installationStage = 'installing';
           status.textContent = data.message; showInfo(data.message);
@@ -148,6 +158,7 @@ export function bindNodeVersions() {
       else {
         loadedRevision = current;
         managerInstalled = data.installed; savedChoice = data.selected || '';
+        projectBusy = data.projectBusy === true;
         projectRuntime.hidden = false;
         projectRuntime.textContent = data.effectiveVersion || 'Node 不可用';
         document.querySelector('#node-menu-label').textContent = data.installed ? 'Node 版本 · NVM' : '系统 Node';
