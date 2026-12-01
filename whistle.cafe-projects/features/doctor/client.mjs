@@ -63,7 +63,7 @@ export function bindDoctor({ load }) {
 
 
   const FIX_LABELS = {
-    'system-proxy': '重新接管系统代理',
+    'system-proxy': '恢复 Whistle 代理',
     'install-ca': '安装 CA',
     'open-ca': '打开证书设置',
     'write-pac': '生成 PAC',

@@ -1,4 +1,5 @@
 import { reportError, showInfo, showError } from '../../shared/toast/toast.mjs';
+import { isExpectedDisconnect, isExpectedConnectionError } from '../../shared/http/connection-state.mjs';
 
 export function bindWorkspaceSelector({ updateWorkspace }) {
   const select = document.querySelector('#workspace-select');
@@ -54,6 +55,7 @@ export function bindWorkspaceSelector({ updateWorkspace }) {
     select.value = snapshot?.workspace || '';
   }
   function refresh() {
+    if (isExpectedDisconnect()) return Promise.resolve();
     if (inFlight) return inFlight;
     inFlight = (async () => {
       try {
@@ -67,6 +69,7 @@ export function bindWorkspaceSelector({ updateWorkspace }) {
           loadedAt = Date.now();
         }
       } catch (error) {
+        if (isExpectedConnectionError(error)) return;
         overviewError = /^(Load failed|Failed to fetch|NetworkError(?: when attempting to fetch resource\.)?)$/i.test(error.message || '')
           ? '无法连接本机 Whistle，分支与最近记录暂未更新。' : error.message;
         reportError('workspace-overview', overviewError);

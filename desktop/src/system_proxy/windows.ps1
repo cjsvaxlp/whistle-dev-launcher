@@ -62,7 +62,7 @@ function Restore {
 if ($Action -eq 'restore') { Restore; exit 0 }
 $current = Get-ItemProperty -LiteralPath $key
 if ($Action -eq 'check') {
- if ($current.AutoConfigURL -ne $pac -or [CafeWinInet]::Flags() -ne 5) { throw '系统代理已被其他软件更改，请点击重新接管系统代理。' }
+ if ($current.AutoConfigURL -ne $pac -or [CafeWinInet]::Flags() -ne 5) { throw '系统代理已被其他软件更改，请点击恢复 Whistle 代理。' }
  exit 0
 }
 if (!(Test-Path -LiteralPath $backup) -or $current.AutoConfigURL -ne $pac -or [CafeWinInet]::Flags() -ne 5) {

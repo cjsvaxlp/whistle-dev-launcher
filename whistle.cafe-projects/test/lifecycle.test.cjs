@@ -108,6 +108,7 @@ test('panel lifecycle, install guard, and project log cleanup', {
   const project = async name => (await (await get('/api/projects')).json()).projects.find(item => item.name === name);
 
   for (const asset of ['client.mjs', 'style.css']) assert.equal((await get('/features/node-versions/' + asset)).status, 200);
+  assert.equal((await get('/shared/http/connection-state.mjs')).status, 200);
   for (const asset of ['/shared/icons/close.svg', '/features/node-versions/assets/nodejs.svg']) {
     const response = await get(asset);
     assert.equal(response.status, 200);

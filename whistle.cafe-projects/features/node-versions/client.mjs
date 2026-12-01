@@ -1,4 +1,5 @@
 import { post, confirmAction } from '../../shared/http/client.mjs';
+import { isExpectedDisconnect, isExpectedConnectionError } from '../../shared/http/connection-state.mjs';
 import { showError, showInfo } from '../../shared/toast/toast.mjs';
 export function bindNodeVersions() {
   const panel = document.querySelector('#node-versions');
@@ -99,6 +100,7 @@ export function bindNodeVersions() {
     });
   });
   async function request(action, animate = false) {
+    if (isExpectedDisconnect()) return;
     if (busy || confirming || !project) return;
     if (action && projectBusy) { showInfo('当前项目正在安装依赖或启动，请等待任务结束后再切换版本。'); return; }
     if (action === 'install') {
@@ -175,7 +177,7 @@ export function bindNodeVersions() {
         select.value = data.selected;
         status.textContent = data.installed ? '项目要求：' + (data.requirements.join(' 且 ') || '未声明') : '未检测到 nvm，仍可使用兼容的本机 Node；不会自动安装 nvm。';
       }
-    } catch (error) { if (current === revision) { status.textContent = '操作未完成，请重试。'; if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试。'; showError(error.message); } }
+    } catch (error) { if (isExpectedConnectionError(error)) return; if (current === revision) { status.textContent = '操作未完成，请重试。'; if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试。'; showError(error.message); } }
     finally {
       // Keep a fast local refresh visible for one rotation.
       if (animate) await new Promise(resolve => setTimeout(resolve, Math.max(0, 800 - (Date.now() - startedAt))));

@@ -18,6 +18,7 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
     createElement() { return element(); },
     addEventListener(name, fn) { events[name] = fn; }, dispatchEvent() {} };
   const context = vm.createContext({ document, queueMicrotask, URLSearchParams, AbortSignal, setTimeout,
+    isExpectedDisconnect: () => false, isExpectedConnectionError: () => false,
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     Option: function(text, value) { this.textContent = text; this.value = value; },
     showInfo() {}, showError(message) { assert.fail(message); }, confirmAction: async () => false,
