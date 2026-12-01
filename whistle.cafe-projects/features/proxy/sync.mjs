@@ -62,7 +62,7 @@ export function parseListeners(stdout) {
       const match = /^(.*):(\d+)$/.exec(line.slice(1));
       if (!match || !/^(?:127\.0\.0\.1|\[::1\]|\*)$/.test(match[1])) continue;
       const port = Number(match[2]);
-      if (port > 0 && port <= 65535) listeners.push({ pid, port });
+      if (port > 0 && port <= 65535) listeners.push({ pid, port, ...(match[1] === '[::1]' ? { host: '[::1]' } : {}) });
     }
   }
   return listeners;
@@ -189,9 +189,9 @@ async function cwdOf(pid) {
   return null;
 }
 
-async function rootServesVite(port) {
+async function rootServesVite(port, host = '127.0.0.1') {
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1500) });
+    const response = await fetch(`http://${host}:${port}/`, { signal: AbortSignal.timeout(1500) });
     if (!response.ok) return false;
     const html = await response.text();
     return html.includes('@vite/client');
@@ -200,10 +200,10 @@ async function rootServesVite(port) {
   }
 }
 
-async function servesProject(port, project, engine) {
+async function servesProject(port, project, engine, host = '127.0.0.1') {
   const prefix = prefixOf(project);
   try {
-    const response = await fetch(`http://127.0.0.1:${port}${prefix}`, {
+    const response = await fetch(`http://${host}:${port}${prefix}`, {
       signal: AbortSignal.timeout(2000),
     });
     if (!response.ok) return false;
@@ -236,15 +236,15 @@ export async function detectLocals(projects, workspace = readWorkspace()) {
     for (const listener of listeners) {
       if (!cwds.has(listener.pid)) cwds.set(listener.pid, await cwdOf(listener.pid));
       if (cwds.get(listener.pid) !== directory) continue;
-      const served = await servesProject(listener.port, project, engine);
+      const served = await servesProject(listener.port, project, engine, listener.host);
       if (served === null) continue;
       if (served) {
-        local = { port: listener.port, engine, pid: listener.pid };
+        local = { port: listener.port, engine, pid: listener.pid, ...(listener.host ? { host: listener.host } : {}) };
         break;
       }
-      if (!mismatch) mismatch = { port: listener.port, engine, pid: listener.pid };
-      if (engine === 'vite' && !compatCandidate && await rootServesVite(listener.port)) {
-        compatCandidate = { port: listener.port, engine, pid: listener.pid };
+      if (!mismatch) mismatch = { port: listener.port, engine, pid: listener.pid, ...(listener.host ? { host: listener.host } : {}) };
+      if (engine === 'vite' && !compatCandidate && await rootServesVite(listener.port, listener.host)) {
+        compatCandidate = { port: listener.port, engine, pid: listener.pid, ...(listener.host ? { host: listener.host } : {}) };
       }
     }
     if (local) locals[project] = local;
@@ -306,27 +306,27 @@ export function buildRule(projects, locals, compat = {}) {
   }
   // Whistle can match the generic HTTP rule on WebSocket upgrades too. Put HMR first.
   for (const project of Object.keys(locals)) {
-    const { port, engine, pid } = locals[project];
-    lines.push(`# local: cybercafe-${project} → 127.0.0.1:${port} (${engine})`);
+    const { port, engine, pid, host = '127.0.0.1' } = locals[project];
+    lines.push(`# local: cybercafe-${project} → ${host}:${port} (${engine})`);
     if (engine === 'webpack') {
-      lines.push(`wss://${HOST}${prefixOf(project)}__hmr ws://127.0.0.1:${port}/ws`);
+      lines.push(`wss://${HOST}${prefixOf(project)}__hmr ws://${host}:${port}/ws`);
     } else if (engine === 'vite') {
-      lines.push(`wss://${HOST}${prefixOf(project)} ws://127.0.0.1:${port}${prefixOf(project)}`);
+      lines.push(`wss://${HOST}${prefixOf(project)} ws://${host}:${port}${prefixOf(project)}`);
     }
-    lines.push(`${HOST}${prefixOf(project)} http://127.0.0.1:${port}${prefixOf(project)} reqHeaders://host=127.0.0.1:${port} cache://no-store resHeaders://x-cafe-local=${project}-${port}-${pid || 0}`);
+    lines.push(`${HOST}${prefixOf(project)} http://${host}:${port}${prefixOf(project)} reqHeaders://host=${host}:${port} cache://no-store resHeaders://x-cafe-local=${project}-${port}-${pid || 0}`);
   }
   // CMS 的 /cmsapi 由本地 devServer 代理到 console API。只代理页面本身而
   // 不代理 /cmsapi 时，请求会落到远端 nginx，验证码等接口返回 405。
   if (locals.cms) {
-    const { port, pid } = locals.cms;
-    lines.push(`# cms api: /cmsapi → 127.0.0.1:${port} (local devServer proxy)`);
-    lines.push(`${HOST}/cmsapi/ http://127.0.0.1:${port}/cmsapi/ reqHeaders://host=127.0.0.1:${port} cache://no-store resHeaders://x-cafe-local=cms-api-${port}-${pid || 0}`);
+    const { port, pid, host = '127.0.0.1' } = locals.cms;
+    lines.push(`# cms api: /cmsapi → ${host}:${port} (local devServer proxy)`);
+    lines.push(`${HOST}/cmsapi/ http://${host}:${port}/cmsapi/ reqHeaders://host=${host}:${port} cache://no-store resHeaders://x-cafe-local=cms-api-${port}-${pid || 0}`);
   }
   for (const project of Object.keys(compat)) {
-    const { port, pid } = compat[project];
-    lines.push(`# compat: cybercafe-${project} → 127.0.0.1:${port} (base /)`);
-    lines.push(`wss://${HOST}${prefixOf(project)} ws://127.0.0.1:${port}/`);
-    lines.push(`${HOST}${prefixOf(project)} http://127.0.0.1:${port}/ reqHeaders://host=127.0.0.1:${port} cache://no-store resHeaders://x-cafe-local=${project}-${port}-${pid || 0}`);
+    const { port, pid, host = '127.0.0.1' } = compat[project];
+    lines.push(`# compat: cybercafe-${project} → ${host}:${port} (base /)`);
+    lines.push(`wss://${HOST}${prefixOf(project)} ws://${host}:${port}/`);
+    lines.push(`${HOST}${prefixOf(project)} http://${host}:${port}/ reqHeaders://host=${host}:${port} cache://no-store resHeaders://x-cafe-local=${project}-${port}-${pid || 0}`);
     lines.push(`${HOST}${prefixOf(project)} ${ruleUrl('resReplace', compatFile(project))}`);
   }
   lines.push('``` cafe-badge-html', readFileSync(BADGE_HTML, 'utf8'), '```');
@@ -395,7 +395,7 @@ async function writeState(workspace, locals, compat, unmatched, proxyEnabled) {
   for (const project of Object.keys(merged).sort()) {
     const { port, engine } = merged[project];
     const previous = prior && prior.projects && prior.projects[project];
-    const keepSince = previous && previous.port === port && previous.engine === engine && previous.since;
+    const keepSince = previous && previous.port === port && previous.engine === engine && (previous.host || '127.0.0.1') === (merged[project].host || '127.0.0.1') && previous.since;
     projects[project] = {
       port,
       engine,
@@ -403,6 +403,7 @@ async function writeState(workspace, locals, compat, unmatched, proxyEnabled) {
       since: keepSince ? previous.since : now,
     };
     if (merged[project].pid) projects[project].pid = merged[project].pid;
+    if (merged[project].host) projects[project].host = merged[project].host;
     if (compat[project]) projects[project].compat = true;
   }
   const state = { workspaceId: workspaceId(workspace), updatedAt: now, rule: RULE_NAME, ruleSelected: proxyEnabled, proxyEnabled, projects };
