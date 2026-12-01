@@ -65,6 +65,14 @@
     <section class="project-card">
       <h1 id="title">选择项目</h1>
       <p class="meta" id="meta">在左侧选择项目后，可以启动本地开发服务。</p>
+      <details id="node-versions"><summary>Node 版本管理</summary>
+        <p>仅影响当前项目下次安装依赖和启动，不改变 Whistle 或运行中的服务。</p>
+        <p id="node-version-status">选择项目后点击刷新。</p>
+        <div class="actions"><select id="node-version-select" aria-label="项目 Node 版本"><option value="">自动匹配</option></select>
+        <button id="node-version-refresh" type="button">刷新版本</button><button id="node-version-save" type="button">保存选择</button>
+        <button id="node-manager-install" type="button">安装 nvm</button></div>
+        <div class="actions"><input id="node-version-input" maxlength="25" placeholder="完整版本号，如 22.14.0" aria-label="安装 Node 版本"><button id="node-version-match" type="button">匹配项目版本（缺少时下载）</button><button id="node-version-install" type="button">安装 Node 版本</button></div>
+      </details>
       <div class="readiness" id="readiness" hidden aria-live="polite">
         <ol id="readiness-steps" aria-label="本地调试准备状态"></ol>
       </div>

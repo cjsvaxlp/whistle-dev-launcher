@@ -18,14 +18,14 @@ test('panel lifecycle, install guard, and project log cleanup', {
   const workspace = join(fixture, 'workspace');
   const serviceDir = join(workspace, 'cybercafe-demo');
   const alternateProject = join(workspace, 'cybercafe-alternate');
-  const alternateBin = join(fixture, 'alternate-bin');
+  const alternateBin = join(fixture, 'nvm/versions/node/v99.20.2/bin');
   const children = [];
   const originalEnv = { ...process.env };
   const server = createServer();
   t.after(() => {
     for (const child of children) child.kill();
     server.close();
-    for (const key of ['CAFE_WORKSPACE', 'CAFE_STATE_DIR', 'CAFE_TOOLS_DIR', 'CAFE_WHISTLE_ORIGIN', 'PATH']) {
+    for (const key of ['CAFE_WORKSPACE', 'CAFE_STATE_DIR', 'CAFE_TOOLS_DIR', 'CAFE_WHISTLE_ORIGIN', 'PATH', 'NVM_DIR']) {
       if (originalEnv[key] === undefined) delete process.env[key];
       else process.env[key] = originalEnv[key];
     }
@@ -38,11 +38,17 @@ test('panel lifecycle, install guard, and project log cleanup', {
   }
 
   Object.assign(process.env, {
+    NVM_DIR: join(fixture, 'nvm'),
     CAFE_WORKSPACE: workspace,
     CAFE_STATE_DIR: stateDir,
     CAFE_TOOLS_DIR: fixture,
     CAFE_WHISTLE_ORIGIN: 'http://127.0.0.1:1',
   });
+  write(join(fixture, 'nvm/nvm.sh'), '');
+  const currentBin = join(fixture, 'nvm/versions/node', process.version, 'bin');
+  mkdirSync(currentBin, { recursive: true });
+  require('node:fs').symlinkSync(process.execPath, join(currentBin, 'node'));
+  require('node:fs').symlinkSync(require('node:path').join(require('node:path').dirname(process.execPath), 'npm'), join(currentBin, 'npm'));
   for (const project of ['demo', 'missing']) {
     const directory = join(workspace, 'cybercafe-' + project);
     write(join(directory, 'package.json'), '{}');
@@ -100,6 +106,20 @@ test('panel lifecycle, install guard, and project log cleanup', {
   const { token } = await (await get('/api/token')).json();
   const post = (path, key = token) => fetch(base + path, { method: 'POST', headers: { 'X-Cafe-Token': key } });
   const project = async name => (await (await get('/api/projects')).json()).projects.find(item => item.name === name);
+
+  for (const asset of ['client.mjs', 'style.css']) assert.equal((await get('/features/node-versions/' + asset)).status, 200);
+  const nodePath = '/api/node-versions?' + new URLSearchParams({ project: 'demo', workspace });
+  const nodeResponse = await get(nodePath);
+  assert.equal(nodeResponse.status, 200);
+  const nodeInfo = await nodeResponse.json();
+  assert.equal(nodeInfo.installed, true);
+  assert.ok(nodeInfo.versions.some(item => item.version === process.version));
+  assert.equal((await post(nodePath, 'wrong-token')).status, 403);
+  const selectNode = await fetch(base + nodePath, { method: 'POST', headers: { 'X-Cafe-Token': token },
+    body: new URLSearchParams({ action: 'save', version: process.version }) });
+  assert.equal(selectNode.status, 200);
+  assert.equal((await (await get(nodePath)).json()).selected, process.version);
+  assert.equal((await get('/api/node-versions?' + new URLSearchParams({ project: 'demo', workspace: '/stale' }))).status, 409);
 
   const launch = await post('/api/start/demo');
   assert.equal(launch.status, 200, await launch.text());

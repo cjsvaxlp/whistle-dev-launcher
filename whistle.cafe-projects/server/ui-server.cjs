@@ -16,6 +16,8 @@ const { listLogRuns } = require('../features/logs/store.cjs');
 const { getRule, restartWhistle } = require('../features/whistle/server.cjs');
 
 const panelAssets = new Map([
+  ["/features/node-versions/style.css", ["features/node-versions/style.css", "text/css; charset=utf-8"]],
+  ["/features/node-versions/client.mjs", ["features/node-versions/client.mjs", "text/javascript; charset=utf-8"]],
   ["/features/window-controls/client.mjs", ["features/window-controls/client.mjs", "text/javascript; charset=utf-8"]],
   ["/features/system-proxy/client.mjs", ["features/system-proxy/client.mjs", "text/javascript; charset=utf-8"]],
   ["/features/cleanup/client.mjs", ["features/cleanup/client.mjs", "text/javascript; charset=utf-8"]],
@@ -74,6 +76,7 @@ async function handle(request, response) {
   const url = new URL(request.url, origin);
   const path = url.pathname;
   if (path === pacRoute && ['GET', 'HEAD'].includes(request.method)) return servePac(response, request.method);
+  if (path === '/api/node-versions' && ['GET', 'POST'].includes(request.method)) return require('../features/node-versions/server.cjs').handle(request, response, url);
   if (request.method === 'GET') {
     if (panelAssets.has(path)) return servePanel(response, path);
     if (path === '/api/proxy-mode') return json(response, 200, modeSnapshot());

@@ -1,3 +1,4 @@
+import { bindNodeVersions } from '../features/node-versions/client.mjs';
 import { bindWindowControls } from '../features/window-controls/client.mjs';
 
 async function startPanel() {
@@ -31,6 +32,7 @@ async function startPanel() {
 
   const { showDoctor } = bindDoctor({ load });
   bindRules();
+  bindNodeVersions();
   const proxyModeReady = bindProxyMode();
   bindCleanup({ load });
   bindWhistleControls({ load, setStatus, shouldOpenDirectly });

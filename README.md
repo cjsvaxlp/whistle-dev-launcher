@@ -153,6 +153,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/proxy/` | 服务检测、规则同步和浏览器访问确认。 |
 | `features/startup/` | 启动进度、失败原因和超时。 |
 | `features/dependencies/` | 依赖安装、任务状态和安装后启动。 |
+| `features/node-versions/` | 独立管理 nvm 检测、用户确认后的安装、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
 | `features/runtime/` | 按项目约束选择 Node 和包管理器。 |
 | `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求，插件断连时停止托管服务；`run-log.cjs` 保留日志写入能力及旧包装入口。 |
 | `features/cleanup/` | 手动清理生成文件、临时状态和日志；`generated.json` 是桌面退出与手动清理共用的白名单。 |
@@ -193,3 +194,9 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `.cafe-tools/`、`dist/` | 本机数据、构建缓存及分发产物，均由 Git 忽略。 |
 
 移动模块时同步检查引用、静态资源映射和打包入口。其他协作约定见 [AGENTS.md](AGENTS.md)。
+
+项目详情中的「Node 版本管理」优先复用已安装 nvm 和本机兼容版本，不再强制安装 nvm。macOS 自动安装使用 nvm 官方安装程序（不写 shell profile）；Windows 使用 winget 安装与当前目录适配兼容的 nvm-windows 1.2.2 软件包，安装后需重新打开工具加载环境变量。缺少 winget 时请从 nvm-windows 官方仓库安装后重试。版本管理操作只在点击时执行；不自动卸载 Node、修改业务仓库声明、删除依赖或重启项目。
+
+安装方式参考：[nvm 官方安装说明](https://github.com/nvm-sh/nvm#installing-and-updating)、[nvm-windows 1.2.2 官方包清单](https://github.com/microsoft/winget-pkgs/blob/master/manifests/c/CoreyButler/NVMforWindows/1.2.2/CoreyButler.NVMforWindows.installer.yaml)。
+
+Node 管理先识别已有用户/全局 nvm；无 nvm 时可直接使用本机兼容 Node。点击「匹配项目版本」先复用本机兼容版本，缺少时查询 Node 官方发布列表，按项目约束优先匹配 LTS 后下载；没有 nvm 且本机版本不兼容时提示处理，不自动安装管理器。手动输入前后端均校验格式、项目兼容性与官方发布版本。Windows 安装使用隐藏进程和 winget 静默参数，不启动 shell 终端。

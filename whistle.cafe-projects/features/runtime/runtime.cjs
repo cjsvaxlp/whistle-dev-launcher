@@ -1,12 +1,9 @@
-const { execFileSync } = require('node:child_process');
-const { existsSync, readFileSync, readdirSync, realpathSync } = require('node:fs');
+const { existsSync, readFileSync, realpathSync } = require('node:fs');
 const { createRequire } = require('node:module');
-const { homedir } = require('node:os');
 const { delimiter, dirname, join } = require('node:path');
 const { isWindows, readWorkspace } = require('../../shared/config/config.cjs');
 
 const LOCKFILES = { npm: 'package-lock.json', pnpm: 'pnpm-lock.yaml', yarn: 'yarn.lock' };
-const nodeName = isWindows ? 'node.exe' : 'node';
 
 function readOptional(file) {
   try {
@@ -39,22 +36,7 @@ function loadSemver() {
   }
 }
 
-function versionDirectories() {
-  const nvm = isWindows
-    ? process.env.NVM_HOME
-    : join(process.env.NVM_DIR || join(homedir(), '.nvm'), 'versions', 'node');
-  if (!nvm) return [];
-  try {
-    return readdirSync(nvm, { withFileTypes: true })
-      .filter(entry => entry.isDirectory() && /^v\d+\.\d+\.\d+$/.test(entry.name))
-      .map(entry => isWindows ? join(nvm, entry.name) : join(nvm, entry.name, 'bin'));
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    return [];
-  }
-}
-
-function nodeRuntime(directory) {
+function nodeRequirements(directory) {
   const manifest = projectManifest(directory);
   const workspace = readWorkspace();
   const pin = pinAt(directory, manifest) || (workspace && pinAt(workspace, projectManifest(workspace)));
@@ -64,25 +46,13 @@ function nodeRuntime(directory) {
   for (const range of ranges) {
     if (!semver.validRange(range)) throw new Error('无法识别项目的 Node 版本声明：' + range);
   }
-  const matches = version => ranges.every(range => semver.satisfies(version, range));
-  const current = { node: process.execPath, version: process.version };
-  if (matches(current.version)) return current;
+  return { ranges, semver: semver || loadSemver() };
+}
 
-  const bins = [...(process.env.PATH || '').split(delimiter).filter(Boolean), ...versionDirectories()];
-  const candidates = new Set(bins.map(bin => join(bin, nodeName)));
-  const compatible = [];
-  for (const node of candidates) {
-    if (node === current.node || !existsSync(node)) continue;
-    try {
-      const version = execFileSync(node, ['--version'], { encoding: 'utf8', timeout: 1500, windowsHide: true }).trim();
-      if (matches(version)) compatible.push({ node, version });
-    } catch {
-      // Another Node installation may still be usable.
-    }
-  }
-  compatible.sort((a, b) => semver.rcompare(a.version, b.version));
-  if (compatible.length) return compatible[0];
-  throw new Error('找不到满足 ' + ranges.join(' 且 ') + ' 的本机 Node，当前为 ' + current.version + '。');
+function nodeRuntime(directory) {
+  const { ranges, semver } = nodeRequirements(directory);
+  const { node, version } = require('../node-versions/store.cjs').choose(directory, ranges, semver);
+  return { node, version };
 }
 
 function runtimePath(runtime) {
@@ -129,4 +99,4 @@ function installInvocation(runtime, policy) {
   return { command, args };
 }
 
-module.exports = { nodeRuntime, runtimePath, installPolicy, installInvocation };
+module.exports = { nodeRequirements, nodeRuntime, runtimePath, installPolicy, installInvocation };

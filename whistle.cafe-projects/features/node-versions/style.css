@@ -1,0 +1,5 @@
+#node-versions { margin: 12px 0 18px; padding: 14px 16px; border: 1px solid var(--border, #d2d2d7); border-radius: 12px; }
+#node-versions summary { cursor: pointer; font-weight: 600; }
+#node-versions p { font-size: 13px; color: var(--secondary, #6e6e73); overflow-wrap: anywhere; }
+#node-versions select, #node-versions input { max-width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--border, #d2d2d7); border-radius: 8px; font: inherit; color: inherit; background: transparent; }
+#node-versions .actions { flex-wrap: wrap; margin: 10px 0 0; }
