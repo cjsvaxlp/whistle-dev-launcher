@@ -60,6 +60,10 @@
     try { return Boolean(JSON.parse(storage?.getItem('cybercafe_newcms_user') || '{}').userinfo_newCms?.token); }
     catch { return false; }
   }
+  function hasHubSession() {
+    try { return Boolean(JSON.parse(window.localStorage?.getItem('userinfo_hub') || '{}').token); }
+    catch { return false; }
+  }
   function newCmsDestination(target) {
     // Let the business /noPower page initialize Pinia and its authorized menus
     // from the CMS session. Do not copy tokens or skip its permission checks.
@@ -151,9 +155,10 @@
     const current = /^\/cybercafe-([a-z0-9-]+)\//.exec(location.pathname)?.[1];
     if (current && current !== target.project && current !== 'power' && !(current === 'cms' && target.project === 'newcms')) { cancel(); return; }
     const route = location.hash.slice(1).split('?')[0] || '/';
-    // Hub has its own freeLogin route; the shared login entry is the power
-    // portal. Redirect only that route so an already logged-in hub stays direct.
-    if (current === 'hub' && route === '/freeLogin' && state && !state.hubPortalRedirect) {
+    // After the portal exchange, /freeLogin must initialize hub's own session.
+    // Re-entering the portal here strands an already authenticated user there.
+    if (current === 'hub' && route === '/freeLogin' && state && !state.hubPortalRedirect
+        && !state.attempted && !hasHubSession()) {
       state.hubPortalRedirect = true;
       save();
       location.replace(new URL('/cybercafe-power/#/amsportal', ORIGIN).href);
