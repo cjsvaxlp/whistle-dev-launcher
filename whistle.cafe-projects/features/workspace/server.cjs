@@ -99,6 +99,18 @@ async function selectWorkspace(request, response) {
   let switching = false;
 
   const temporary = `${workspaceFile}.${process.pid}.tmp`;
+  async function releaseSave() {
+    if (locked) {
+      // Remove the shared temporary path before allowing another save to use it.
+      await rm(temporary, { force: true }).catch(() => {});
+      savingWorkspace = false;
+      locked = false;
+    }
+    if (switching) {
+      endWorkspaceChange();
+      switching = false;
+    }
+  }
   try {
     const entered = await readWorkspacePath(request);
     const selected = entered?.directory ?? await chooseWorkspace();
@@ -160,6 +172,7 @@ async function selectWorkspace(request, response) {
       rememberWorkspace(directory);
     } catch { historyWarning = '最近使用记录未能保存。'; }
     const synced = await refreshWorkspace(changed ? previousProjects : null);
+    await releaseSave();
     json(response, 200, {
       workspace: directory, previousWorkspace: previous, previousRunning: running.filter(project => !stoppedServices.includes(project)).map(project => `cybercafe-${project}`), stoppedServices,
       message: changed
@@ -168,16 +181,13 @@ async function selectWorkspace(request, response) {
       historyWarning,
     });
   } catch (error) {
+    await releaseSave();
     const message = error.code === 'ENOENT' || error.code === 'ENOTDIR'
       ? '目录不存在，或所选路径不是文件夹。'
       : `无法选择或保存工作区：${error.message}`;
     json(response, error.code === 'ENOENT' || error.code === 'ENOTDIR' ? 400 : error.code === 'WORKSPACE_BUSY' ? 409 : 500, { message });
   } finally {
-    if (switching) endWorkspaceChange();
-    if (locked) {
-      await rm(temporary, { force: true }).catch(() => {});
-      savingWorkspace = false;
-    }
+    await releaseSave();
   }
   return;
 }

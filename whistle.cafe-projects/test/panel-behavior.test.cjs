@@ -39,6 +39,21 @@ function harness(file, extra = {}) {
   return { context, nodes, document, values };
 }
 
+test('只看收藏的勾选和取消在重新打开面板后恢复', () => {
+  const values = new Map();
+  const localStorage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
+  let panel = harness('../features/projects/client.mjs', { localStorage });
+  assert.equal(panel.nodes.get('#only-fav').checked, false);
+  for (const checked of [true, false]) {
+    vm.runInContext('render=()=>{};', panel.context);
+    panel.nodes.get('#only-fav').checked = checked;
+    panel.nodes.get('#only-fav').listeners.change();
+    panel = harness('../features/projects/client.mjs', { localStorage });
+    assert.equal(panel.nodes.get('#only-fav').checked, checked);
+    assert.equal(vm.runInContext('favoritesOnly', panel.context), checked);
+  }
+});
+
 test('预期断连窗口供同源终端共享，有时间上限且不隐藏权限错误', () => {
   let now = 1000;
   const parent = {};
@@ -403,8 +418,15 @@ test('主动关闭代理时不把旧同步状态显示为同步故障', () => {
 test('清理生成文件后尚未完成首次同步时不短暂显示同步过期警告', () => {
   const initial = render({ proxyEnabled: true, stale: true, updatedAt: null, syncError: null });
   assert.equal(initial.get('#project-issue').hidden, true);
+  const restarting = render({ proxyEnabled: true, stale: true, updatedAt: Date.now() - 60000, syncPending: true, syncError: null });
+  assert.equal(restarting.get('#project-issue').hidden, true, '启动自动同步时不把上次缓存当作本次失败');
+  assert.equal(restarting.get('#readiness-steps').children[1].textContent, '正在准备代理…');
+  assert.equal(restarting.get('#readiness-steps').children[1].dataset.pending, 'true');
+  const failed = render({ proxyEnabled: true, stale: true, updatedAt: Date.now() - 60000, syncPending: false, syncError: '同步请求失败' });
+  assert.equal(failed.get('#project-issue').hidden, false);
   const expired = render({ proxyEnabled: true, stale: true, updatedAt: Date.now() - 60000, syncError: null });
   assert.equal(expired.get('#project-issue').hidden, false);
+  assert.equal(expired.get('#readiness-steps').children[1].dataset.pending, 'false');
 });
 
 test('Windows 窗口按钮在平台标记提前或延迟到达时均显示，只绑定一次操作', async () => {
@@ -436,6 +458,41 @@ test('Windows 窗口按钮在平台标记提前或延迟到达时均显示，只
     await events.click({ target: { closest: () => ({ dataset: { windowAction: 'close' } }) } });
     assert.deepEqual(calls, ['close']);
   }
+});
+
+test('退出确认取消不退出，确认去重，失败回调可以重试退出', async () => {
+  const capability = JSON.parse(readFileSync(join(__dirname, '../../desktop/capabilities/panel-drag.json'), 'utf8'));
+  const build = readFileSync(join(__dirname, '../../desktop/build.rs'), 'utf8');
+  const main = readFileSync(join(__dirname, '../../desktop/src/main.rs'), 'utf8');
+  const commands = main.match(/generate_handler!\[([^\]]+)\]/)[1].split(',').map(value => value.trim()).filter(Boolean);
+  assert.ok(commands.includes('exit_application'));
+  for (const command of commands) {
+    assert.ok(build.includes(`"${command}"`), `${command} 需要生成权限`);
+    assert.ok(capability.permissions.includes('allow-' + command.replaceAll('_', '-')), `${command} 需要授予面板权限`);
+    assert.ok(main.includes(command));
+  }
+  assert.deepEqual(capability.windows, ['panel']);
+  assert.deepEqual(capability.remote.urls, ['http://127.0.0.1:8899']);
+  const source = readFileSync(require.resolve('../features/window-controls/client.mjs'), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
+  const prompts = [], calls = [];
+  let choice = false;
+  const context = vm.createContext({
+    window: { __TAURI__: { core: { invoke: async command => calls.push(command) } } },
+    confirmAction: async (message, options) => { prompts.push({ message, options }); return choice; },
+    showInfo: () => {}, showError: error => assert.fail(error),
+  });
+  vm.runInContext(source, context);
+  await vm.runInContext('confirmExit()', context);
+  assert.equal(calls.length, 0);
+  choice = true;
+  await vm.runInContext('confirmExit()', context);
+  await vm.runInContext('confirmExit()', context);
+  assert.deepEqual(calls, ['exit_application']);
+  await vm.runInContext('confirmExit("日志进程尚未结束")', context);
+  assert.equal(calls.length, 2);
+  assert.equal(prompts.at(-1).options.label, '重试退出');
+  assert.match(prompts.at(-1).message, /日志进程尚未结束/);
 });
 
 test('桌面平台标记不依赖尚未触发的 DOMContentLoaded，已加载页面也会通知控件', () => {
@@ -790,4 +847,113 @@ test('首次 CA 授权取消后保留失败原因，不自动重复授权', asyn
   assert.deepEqual(errors, ['用户取消授权']);
   await context.doctor.showDoctor({ auto: true });
   assert.equal(writes, 1);
+});
+
+
+test('终端停止后清空显示，未启动保持空框，重新启动和失败时展示对应日志', async () => {
+  let data = { workspace: '/work', source: 'panel', pid: 123, lines: ['运行日志'], diagnostics: [], job: null, startup: null };
+  const { context, nodes } = harness('../features/terminal/client.mjs', {
+    location: { search: '?project=demo&workspace=/work&embedded=1' },
+    fetch: async () => ({ ok: true, json: async () => data }),
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(nodes.get('#output').textContent, '运行日志');
+  data = { ...data, source: 'none', pid: null };
+  await context.refresh();
+  assert.equal(nodes.get('#output').textContent, '');
+  assert.equal(nodes.get('#notice').hidden, true);
+  data = { ...data, lines: [] };
+  await context.refresh();
+  assert.equal(nodes.get('#output').textContent, '');
+  data = { ...data, source: 'panel', pid: 456, lines: ['新运行日志'] };
+  await context.refresh();
+  assert.equal(nodes.get('#output').textContent, '新运行日志');
+  data = { ...data, source: 'none', pid: null, lines: ['启动失败原因'], startup: { stage: 'failed' } };
+  await context.refresh();
+  assert.equal(nodes.get('#output').textContent, '启动失败原因');
+});
+
+test('停止进度和成功只通过 Toast 提示，不占据终端上方状态行', async () => {
+  const notices = [];
+  const { context, nodes } = harness('../features/projects/client.mjs', {
+    showInfo: message => notices.push(message),
+    post: async () => ({ ok: true, json: async () => ({ message: '已停止本地服务。' }) }),
+  });
+  vm.runInContext("selected='demo'; snapshot={workspace:'/work'}; render=()=>{}; load=async()=>{};", context);
+  await context.projectAction('stop', '正在停止本地服务…');
+  assert.deepEqual(notices, ['正在停止本地服务…', '已停止本地服务。']);
+  assert.equal(nodes.get('#status').textContent, '');
+});
+
+
+test('启动进度仅用 Toast，同一持续状态轮询去重，下一次启动可再次提示', () => {
+  const notices = [];
+  const { context, nodes } = harness('../features/projects/client.mjs', { showInfo: text => notices.push(text) });
+  vm.runInContext("selected='demo'; snapshot={workspace:'/work'};", context);
+  const waiting = { stage: 'waiting', message: 'Node v22.23.2 · 启动命令已提交，正在等待本地服务和 Whistle 接管…' };
+  context.notifyStartup(waiting);
+  context.notifyStartup(waiting);
+  assert.deepEqual(notices, [waiting.message]);
+  context.notifyStartup({ stage: 'ready' });
+  context.notifyStartup(waiting);
+  assert.equal(notices.length, 2);
+  context.setStatus('正在启动服务…', 'busy');
+  assert.equal(nodes.get('#status').textContent, '');
+  assert.equal(notices.at(-1), '正在启动服务…');
+});
+
+
+test('启停共用按钮，运行后直接停止，停止成功后恢复启动，不新增确认', async () => {
+  let active = false;
+  const actions = [];
+  const { context, nodes } = harness('../features/projects/client.mjs', {
+    fetch: async () => ({ ok: true, json: async () => ({ workspace: '/work', proxyEnabled: true,
+      projects: [{ name: 'demo', active, canStop: active, deps: { status: 'ready' }, url: 'http://localhost/' }] }) }),
+    post: async path => {
+      actions.push(path);
+      active = path.includes('/start/');
+      return { ok: true, json: async () => ({ message: '已提交' }) };
+    },
+    confirmAction: () => { throw new Error('停止不需要确认'); },
+  });
+  await context.load();
+  const button = nodes.get('#start');
+  assert.equal(button.textContent, '启动服务');
+  await button.click();
+  assert.equal(button.textContent, '停止服务');
+  assert.equal(button.dataset.action, 'stop');
+  assert.equal(button.disabled, false);
+  await button.click();
+  assert.equal(button.textContent, '启动服务');
+  assert.equal(button.dataset.action, 'start');
+  assert.deepEqual(actions, ['./api/start/demo', './api/stop/demo']);
+});
+
+
+test('首次体检等待系统代理完成后自动复检，不需要手动重试', async () => {
+  let reads = 0;
+  const { context, nodes } = harness('../features/doctor/client.mjs', {
+    window: { cafeDesktop: true, addEventListener() {} },
+    setTimeout: callback => callback(),
+    fetch: async () => ({ ok: true, json: async () => ({ ok: true, checks: [], proxyMode: 'system', proxyPending: ++reads < 3 }) }),
+  });
+  vm.runInContext('globalThis.doctor = bindDoctor({ load: async () => {} });', context);
+  await context.doctor.showDoctor({ auto: true });
+  assert.equal(reads, 3);
+  assert.equal(nodes.get('#doctor-modal').hidden, true);
+});
+
+test('关闭首次体检后停止等待，不继续发起证书授权', async () => {
+  let reads = 0, writes = 0;
+  const { context, nodes } = harness('../features/doctor/client.mjs', {
+    window: { cafeDesktop: true, addEventListener() {} },
+    setTimeout: callback => { nodes.get('#doctor-modal').hidden = true; callback(); },
+    fetch: async () => { reads++; return { ok: true, json: async () => ({ ok: false, proxyPending: true, proxyMode: 'system',
+      checks: [{ id: 'ca', label: 'CA', status: 'warn', fix: 'install-ca' }] }) }; },
+    post: () => { writes++; throw new Error('关闭后不应请求授权'); },
+  });
+  vm.runInContext('globalThis.doctor = bindDoctor({ load: async () => {} });', context);
+  await context.doctor.showDoctor({ auto: true });
+  assert.equal(reads, 1);
+  assert.equal(writes, 0);
 });

@@ -6,7 +6,7 @@ const root = resolve(__dirname, '../whistle.cafe-projects');
 const port = Number(process.env.CAFE_PREVIEW_PORT || 18997);
 const readonlyMessage = '这是只读预览，不能切换目录或控制服务。请在 Cybercafe 应用或 8899 主面板中操作。';
 const readonlyScript = `(() => {
-  const ids = ['save-workspace','workspace-select','start','install','stop','restart-service','takeover','restart','sync-now','cleanup','local-proxy','proxy-mode-picker','edit-rule'];
+  const ids = ['save-workspace','workspace-select','start','install','restart-service','takeover','restart','sync-now','cleanup','local-proxy','proxy-mode-picker','edit-rule'];
   function lock() {
     for (const id of ids) {
       const control = document.getElementById(id);
