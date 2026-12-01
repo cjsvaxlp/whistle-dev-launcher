@@ -12,6 +12,11 @@ function fixture(vite, paths, failStop = false) {
   child.pid = 12345;
   child.unref = () => {};
   child.connected = true;
+  child.disconnect = () => {
+    child.connected = false;
+    child.emit('disconnect');
+    process.nextTick(() => child.emit('close', 0));
+  };
   let launchId;
   child.send = (message, callback) => {
     launchId = message.id;
@@ -45,13 +50,13 @@ function fixture(vite, paths, failStop = false) {
   mockRequire.resolve = name => paths.join(workspace, 'node_modules', name);
   const context = { require: mockRequire, module: { exports: {} }, process, Buffer };
   vm.runInNewContext(source, context);
-  return { api: context.module.exports, calls, workspace, setStopFailure(value) { failStop = value; } };
+  return { api: context.module.exports, calls, workspace, child, setStopFailure(value) { failStop = value; } };
 }
 
 for (const paths of [posix, win32]) {
   for (const vite of [true, false]) {
     test(`Windows ${vite ? 'Vite' : 'webpack'} with ${paths === win32 ? 'Windows' : 'POSIX'} paths starts in background and cleans up its process tree`, async () => {
-      const { api, calls, workspace } = fixture(vite, paths);
+      const { api, calls, workspace, child } = fixture(vite, paths);
       const log = paths.join(workspace, 'logs', 'demo.log');
       const node = paths.join(workspace, 'selected node', 'node.exe');
       await api.openTerminal('demo', log, 'launch-1', { node });
@@ -72,7 +77,9 @@ for (const paths of [posix, win32]) {
       assert.equal(calls[2].command, 'taskkill.exe');
       assert.equal(calls[2].args.join(' '), '/PID 12345 /T /F');
       assert.equal(calls[2].options.windowsHide, true);
+      assert.equal(child.connected, true, '切换工作区时日志会话仍可复用');
       await api.stopLaunchedServices();
+      assert.equal(child.connected, false, '全部停止后回收空闲日志会话');
       assert.equal(calls.length, 3);
     });
   }

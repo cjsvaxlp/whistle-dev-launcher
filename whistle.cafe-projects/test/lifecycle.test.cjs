@@ -68,7 +68,7 @@ test('panel lifecycle, install guard, and project log cleanup', {
       assert.equal(command, process.execPath);
       assert.equal(options.detached, true);
       assert.equal(options.stdio[3], 'ipc');
-      const session = originalSpawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], options);
+      const session = originalSpawn(process.execPath, ['-e', "process.on('disconnect',()=>process.exit());setInterval(()=>{},1000)"], options);
       children.push(session);
       session.send = (message, callback) => {
         assert.ok(message.options.env.CAFE_LAUNCH_ID);

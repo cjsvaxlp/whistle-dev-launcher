@@ -232,6 +232,17 @@ async function stopLaunchedServices(workspace) {
   }));
   const errors = results.filter(result => result.status === 'rejected');
   if (errors.length) throw new Error(errors.map(result => result.reason.message).join('；'));
+  // An externally owned Whistle can outlive the desktop. Close our idle log
+  // worker explicitly after stop-all instead of waiting for the plugin to exit.
+  if (workspace === undefined && logSession && !launched.size && !pendingLaunches.size) {
+    const session = logSession;
+    const closed = once(session, 'close');
+    if (session.connected) session.disconnect();
+    await Promise.race([
+      closed,
+      delay(5000, undefined, { ref: false }).then(() => { throw new Error('日志会话尚未退出，请稍后重试。'); }),
+    ]);
+  }
   return [...new Set(targets.map(([, record]) => record.project))];
 }
 

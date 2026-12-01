@@ -12,7 +12,9 @@ Cybercafe 本地调试工具：通过 Whistle 将测试环境的 `cybercafe-*` �
 ![Cybercafe 开发助手主面板](docs/images/main-panel.png)
 
 <details>
-<summary>查看环境体检与浏览器代理配置</summary>
+<summary>查看 Node 环境、体检与浏览器代理配置</summary>
+
+![Node 环境管理](docs/images/node-environment.png)
 
 ![环境体检](docs/images/environment-check.png)
 
@@ -155,7 +157,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/dependencies/` | 依赖安装、任务状态、安装后启动，以及 `remove.cjs` 中仅删除当前项目 node_modules 的能力。 |
 | `features/node-versions/` | 项目 Node 版本菜单、安装弹窗、nvm 检测、用户确认后的安装、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
 | `features/runtime/` | 按项目约束选择 Node 和包管理器。 |
-| `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求，插件断连时停止托管服务；`run-log.cjs` 保留日志写入能力及旧包装入口。 |
+| `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求，全部停止时回收空闲日志会话，插件断连时停止托管服务；`run-log.cjs` 保留日志写入能力及旧包装入口。 |
 | `features/cleanup/` | 手动清理生成文件、临时状态和日志；`generated.json` 是桌面退出与手动清理共用的白名单。 |
 | `features/browser/` | 默认浏览器打开入口。 |
 | `features/navigation/` | 仅测试域名的工具入口加载登录脚本，保留同标签页回跳；CMS 未登录进入 `/testLogin`，New CMS 复用 CMS 登录后先经过自身 `/noPower` 初始化登录态与权限，再进入目标页面；门户监听收敛到门户节点，profile 补查仅在 power 登录入口执行，最多 40 次，成功、离开或页面关闭即停止。 |
@@ -166,6 +168,8 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `shared/config/` | 公共路径、测试入口和登录目标配置。 |
 | `server/` | 页面资源映射和 API 路由；插件入口为 `index.cjs`。 |
 | `test/` | 按功能组织关键回归测试，避免为单个修复新增零散文件。 |
+
+首次打开自动体检，无需先选择工作区或手动点击体检。Node 自动检测；桌面端发现 Whistle CA 未信任时直接请求系统授权，已信任则跳过。授权取消或失败保留原因和重试入口，不反复弹出。
 
 ### 桌面端与工具
 
