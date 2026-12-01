@@ -5,7 +5,6 @@ const { readFileSync } = require('node:fs');
 
 test('Node 管理选择项目读取一次，保留已保存选择，轮询不重复扫描，取消安装不执行', async () => {
   const elements = new Map(), events = {}, reads = [], writes = [];
-  let dependencyVersion = 'v18.20.0';
   function element() { return { textContent: '', value: '', disabled: false, open: false, listeners: {}, dataset: {},
     addEventListener(name, fn) { this.listeners[name] = fn; },
     replaceChildren(...children) { this.children = children; }, append(child) { this.children.push(child); },
@@ -17,7 +16,6 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
     Option: function(text, value) { this.textContent = text; this.value = value; },
     showInfo() {}, showError(message) { assert.fail(message); }, confirmAction: async () => false,
     fetch: async path => { reads.push(path); return { ok: true, json: async () => ({ installed: true, requirements: [],
-      dependencyStatus: { state: 'mismatch', installedVersion: dependencyVersion },
       selected: 'v20.0.0', versions: [{ version: 'v20.0.0', node: '/nvm/node', compatible: true }] }) }; },
     post: async (path, body, options) => { writes.push({ path, body, options }); return { ok: true, json: async () => ({ message: 'saved' }) }; },
   });
@@ -80,7 +78,6 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   await save.listeners.click();
   assert.deepEqual(switches, ['no', 'no', 'yes']);
   assert.equal(save.hidden, true);
-  dependencyVersion = 'v22.14.0';
   update(); await tick();
   assert.equal(reads.length, 2, '依赖安装结束后刷新版本列表');
   const refresh = document.querySelector('#node-version-refresh');
@@ -100,7 +97,6 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   assert.equal(refresh.dataset.refreshing, 'false');
   assert.equal(refresh.disabled, false);
   context.fetch = originalFetch;
-  dependencyVersion = undefined;
   await refresh.listeners.click({ preventDefault() {}, stopPropagation() {} });
   assert.doesNotMatch(document.querySelector('#node-version-status').textContent, /未确认|安装版本未知/);
   title.textContent = 'cybercafe-other';

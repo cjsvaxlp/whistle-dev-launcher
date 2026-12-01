@@ -38,26 +38,6 @@ function harness(file, extra = {}) {
   return { context, nodes, document, values };
 }
 
-test('依赖环境不一致时取消保留服务，确认后依次停止和重新安装启动', async () => {
-  for (const accepted of [false, true]) {
-    const requests = [];
-    const { context } = harness('../features/projects/client.mjs', {
-      confirmAction: async () => accepted,
-      post: async url => {
-        requests.push(url);
-        return requests.length === 1
-          ? { status: 409, ok: false, json: async () => ({ action: 'reinstall', message: '版本不一致' }) }
-          : { status: 200, ok: true, json: async () => ({}) };
-      },
-    });
-    vm.runInContext("selected='demo'; snapshot={workspace:'/work'}; render=()=>{}; load=async()=>{};", context);
-    await context.projectAction('restart-service', '检查中');
-    assert.deepEqual(requests, accepted
-      ? ['./api/restart-service/demo', './api/stop/demo', './api/install-and-start/demo']
-      : ['./api/restart-service/demo']);
-  }
-});
-
 test('接管失败后的重试保留原确认弹窗，取消不会请求后台', async () => {
   let confirmations = 0;
   let requests = 0;

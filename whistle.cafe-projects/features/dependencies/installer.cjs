@@ -11,7 +11,6 @@ const { windowsCommand } = require('../terminal/launcher.cjs');
 const { runtimePath, installPolicy, installInvocation } = require('../runtime/runtime.cjs');
 const { failStartup } = require('../startup/startup.cjs');
 
-const runtimeProof = require('./runtime-proof.cjs');
 const jobs = new Map();
 
 function startInstall(project, launchAfter, attempt, runtime, launchAfterInstall) {
@@ -34,7 +33,6 @@ function startInstall(project, launchAfter, attempt, runtime, launchAfterInstall
     PATH: runtimePath(runtime),
     COREPACK_ENABLE_AUTO_PIN: '0',
   };
-  runtimeProof.invalidate(directory);
   const child = spawn(isWindows ? POWERSHELL : command, isWindows ? windowsCommand(command, args) : args, {
     cwd: directory,
     env,
@@ -58,10 +56,6 @@ function startInstall(project, launchAfter, attempt, runtime, launchAfterInstall
   child.on('close', async code => {
     job.exited = true;
     append('\n[install exit ' + code + ']\n');
-    if (code === 0 && !job.cancelled && !job.message) {
-      try { runtimeProof.record(directory, runtime); }
-      catch (error) { job.message = '依赖安装记录保存失败：' + error.message; append('\n' + job.message + '\n'); }
-    }
     if (code === 0 && launchAfter && !job.cancelled && !job.message) {
       try {
         await launchAfterInstall(project, attempt, runtime);

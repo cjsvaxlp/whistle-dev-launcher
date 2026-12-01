@@ -8,13 +8,6 @@ const store = require('./store.cjs');
 const catalog = require('./catalog.cjs');
 const run = promisify(execFile);
 let installing = false;
-function dependencyStatus(directory) {
-  let runtime;
-  try { runtime = require('../runtime/runtime.cjs').nodeRuntime(directory); } catch {}
-  try {
-    return require('../dependencies/runtime-proof.cjs').check(directory, runtime);
-  } catch { return { state: 'unknown', message: '选择兼容版本后检查依赖安装环境。' }; }
-}
 async function handle(request, response, url) {
   if (request.method !== 'GET' && !authorized(request)) return json(response, 403, { message: '请从本机面板操作。' });
   const project = url.searchParams.get('project');
@@ -24,7 +17,7 @@ async function handle(request, response, url) {
   const directory = join(workspace, 'cybercafe-' + project);
   try {
     const { ranges, semver } = require('../runtime/runtime.cjs').nodeRequirements(directory);
-    if (request.method === 'GET') return json(response, 200, { requirements: ranges, installed: store.installed(), versions: store.versions().map(item => ({ ...item, compatible: ranges.every(range => semver.satisfies(item.version, range)) })), selected: store.selected(directory), dependencyStatus: dependencyStatus(directory), installing });
+    if (request.method === 'GET') return json(response, 200, { requirements: ranges, installed: store.installed(), versions: store.versions().map(item => ({ ...item, compatible: ranges.every(range => semver.satisfies(item.version, range)) })), selected: store.selected(directory), installing });
     let raw = ''; for await (const chunk of request) { raw += chunk; if (raw.length > 4096) throw new Error('请求过大。'); }
     const body = new URLSearchParams(raw);
     if (body.get('action') === 'install-manager') {
@@ -73,7 +66,7 @@ async function handle(request, response, url) {
     const choice = body.get('version') || '';
     if (choice && !ranges.every(range => semver.satisfies(choice, range))) throw new Error('所选版本不符合项目要求：' + ranges.join(' 且 '));
     store.save(directory, choice);
-    json(response, 200, { message: '已保存，下次启动生效。' + dependencyStatus(directory).message + ' 运行中的服务保持不变。' });
+    json(response, 200, { message: '已保存，下次启动生效。运行中的服务保持不变。' });
   } catch (error) {
     const message = error.code === 'ENOENT' ? '找不到安装命令，请确认 nvm 或 Windows winget 已安装，并重新打开工具。'
       : error.cmd ? '安装命令执行失败，请检查网络、磁盘空间和安装权限后重试。' : error.message;

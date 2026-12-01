@@ -18,7 +18,6 @@ const {
   hasPendingStartup, hasWaitingStartup, clearStartup,
 } = require('../startup/startup.cjs');
 const run = promisify(execFile);
-const runtimeProof = require('../dependencies/runtime-proof.cjs');
 
 const SYNC_INTERVAL = 10000;
 const STALE_AFTER = 30000;
@@ -363,7 +362,6 @@ async function projectAction(request, response, action, project) {
       });
       if (running) { await stopProject(project); await runSync(); }
       versions.save(directory, choice);
-      runtimeProof.invalidate(directory);
       // Recreate dependencies under the selected runtime, including native modules.
       // Keep the manifest and lockfiles so the existing package policy still applies.
       await require('node:fs/promises').rm(join(directory, 'node_modules'), { recursive: true, force: true });
@@ -379,7 +377,7 @@ async function projectAction(request, response, action, project) {
     }
     if (action === 'install' || action === 'install-and-start') {
       const runtime = nodeRuntime(join(readWorkspace(), 'cybercafe-' + project));
-      if (action === 'install-and-start' && depInfo(project).status !== 'missing' && runtimeProof.check(join(readWorkspace(), 'cybercafe-' + project), runtime).state === 'matched') {
+      if (action === 'install-and-start' && depInfo(project).status !== 'missing') {
         attempt = beginStartup(project, 'starting');
         attempt.nodeVersion = runtime.version;
         await launchProject(project, attempt, runtime);
@@ -398,8 +396,6 @@ async function projectAction(request, response, action, project) {
       return;
     }
     const runtime = nodeRuntime(join(readWorkspace(), 'cybercafe-' + project));
-    const proof = runtimeProof.check(join(readWorkspace(), 'cybercafe-' + project), runtime);
-    if (proof.state === 'mismatch') return json(response, 409, { action: 'reinstall', message: proof.message + ' 需要重新安装依赖后再启动。' });
     if (restarting) {
       await stopProject(project);
       await runSync();

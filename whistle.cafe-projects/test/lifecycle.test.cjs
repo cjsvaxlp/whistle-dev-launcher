@@ -121,12 +121,6 @@ test('panel lifecycle, install guard, and project log cleanup', {
   assert.equal((await (await get(nodePath)).json()).selected, process.version);
   assert.equal((await get('/api/node-versions?' + new URLSearchParams({ project: 'demo', workspace: '/stale' }))).status, 409);
 
-  const proof = require('../features/dependencies/runtime-proof.cjs');
-  proof.record(serviceDir, { version: 'v0.0.1' });
-  const mismatch = await post('/api/start/demo');
-  assert.equal(mismatch.status, 409);
-  assert.equal((await mismatch.json()).action, 'reinstall');
-  proof.invalidate(serviceDir);
   const launch = await post('/api/start/demo');
   assert.equal(launch.status, 200, '无安装记录的现有依赖允许尝试启动：' + await launch.text());
   assert.equal((await project('demo')).startup.stage, 'waiting');
