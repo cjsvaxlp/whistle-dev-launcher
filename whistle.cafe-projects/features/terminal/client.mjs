@@ -68,23 +68,22 @@ async function refresh() {
     workspace ||= data.workspace || '';
     if (workspace) title.title = workspace;
     reportError('terminal-load', '');
-    const text = data.lines.join('\n') || '（暂无日志）';
+    const idle = data.source === 'none' && data.job?.status !== 'running'
+      && data.job?.status !== 'failed' && data.startup?.stage !== 'failed';
+    const text = idle ? '' : data.lines.join('\n');
     if (output.textContent !== text) {
       const atBottom = output.scrollTop + output.clientHeight >= output.scrollHeight - 30;
       output.textContent = text;
       if (atBottom) output.scrollTop = output.scrollHeight;
     }
-    renderDiagnostics(data.diagnostics || []);
+    renderDiagnostics(idle ? [] : data.diagnostics || []);
     if (data.source === 'external') {
       notice.hidden = false;
       noticeText.textContent = '这个服务是在外部终端启动的，工具读不到它的实时输出。可以到原终端查看，或让工具接管并重启（会结束当前进程）。';
       takeover.hidden = false;
-    } else if (data.source === 'none') {
-      notice.hidden = false;
-      noticeText.textContent = '服务未运行，下面显示最近一次运行日志。';
-      takeover.hidden = true;
     } else {
       notice.hidden = true;
+      takeover.hidden = true;
     }
     if (data.job && data.job.status === 'running') {
       setStatus(data.job.type === 'install' ? '正在安装依赖…' : '正在运行…', 'on');

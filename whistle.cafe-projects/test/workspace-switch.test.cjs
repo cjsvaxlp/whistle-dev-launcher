@@ -199,7 +199,10 @@ test('原目录服务停止失败时不保存新目录、不改代理，并释�
     if (name.startsWith('node:')) return require(name);
     if (name === './store.cjs') return { workspaceFile: '/state/workspace', stateDir: '/state', readWorkspace: () => a };
     if (name.endsWith('/config.cjs')) return {};
-    if (name.endsWith('/http.cjs')) return { authorized: () => true, json: (response, status, data) => Object.assign(response, { status, data }) };
+    if (name.endsWith('/http.cjs')) return { authorized: () => true, json: (response, status, data) => {
+      calls.push('response');
+      Object.assign(response, { status, data });
+    } };
     if (name.endsWith('/projects/store.cjs')) return { listProjects: () => ['demo'], readState: () => ({ projects: {} }) };
     if (name.endsWith('/projects/server.cjs')) return {
       beginWorkspaceChange: () => calls.push('lock'), endWorkspaceChange: () => calls.push('unlock'),
@@ -216,5 +219,5 @@ test('原目录服务停止失败时不保存新目录、不改代理，并释�
   await context.module.exports.selectWorkspace(request, response);
   assert.equal(response.status, 500);
   assert.match(response.data.message, /进程未退出/);
-  assert.deepEqual(calls, ['lock', 'prepare', 'stop', 'unlock', 'remove-temp']);
+  assert.deepEqual(calls, ['lock', 'prepare', 'stop', 'remove-temp', 'unlock', 'response']);
 });

@@ -63,7 +63,7 @@ export function bindDoctor({ load }) {
 
 
   const FIX_LABELS = {
-    'system-proxy': '重新接管系统代理',
+    'system-proxy': '恢复 Whistle 代理',
     'install-ca': '安装 CA',
     'open-ca': '打开证书设置',
     'write-pac': '生成 PAC',
@@ -160,7 +160,17 @@ export function bindDoctor({ load }) {
     try {
       let data = await readDoctor();
       renderChecks(data);
+      const deadline = Date.now() + 30000;
+      while (auto && window.cafeDesktop && data.proxyPending && !doctorModal.hidden && Date.now() < deadline) {
+        doctorState.textContent = '正在等待系统代理配置完成…';
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (doctorModal.hidden) return;
+        data = await readDoctor();
+        renderChecks(data);
+      }
+      if (auto && (doctorModal.hidden || data.proxyPending)) return;
       if (auto && window.cafeDesktop && !automaticAuthorizationAttempted
+        && !data.checks.some(check => check.id === 'proxy-mode' && check.status !== 'ok')
         && data.checks.some(check => check.id === 'ca' && check.fix === 'install-ca')) {
         automaticAuthorizationAttempted = true;
         repairing = true;

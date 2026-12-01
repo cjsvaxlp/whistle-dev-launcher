@@ -1,4 +1,5 @@
 import { post } from '../../shared/http/client.mjs';
+import { isExpectedDisconnect, isExpectedConnectionError } from '../../shared/http/connection-state.mjs';
 import { showError, showInfo } from '../../shared/toast/toast.mjs';
 
 export async function bindProxyMode() {
@@ -107,11 +108,13 @@ export async function bindProxyMode() {
   });
   async function refresh() {
     clearTimeout(refreshTimer);
-    if (!busy && !document.hidden) {
+    if (!busy && !document.hidden && !isExpectedDisconnect()) {
       busy = true;
       try { await readMode(); } catch (error) {
-        if (lastError !== error.message) showError(error.message);
-        lastError = error.message;
+        if (!isExpectedConnectionError(error)) {
+          if (lastError !== error.message) showError(error.message);
+          lastError = error.message;
+        }
       } finally { busy = false; }
     }
     clearTimeout(refreshTimer);

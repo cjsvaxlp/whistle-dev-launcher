@@ -1,13 +1,13 @@
 const tokenMeta = document.querySelector('meta[name="cafe-token"]');
 let token = tokenMeta.content;
 
-export async function post(path, body, { workspace } = {}) {
+export async function post(path, body, { workspace, signal } = {}) {
   const headers = () => ({ 'X-Cafe-Token': token, ...(workspace ? { 'X-Cafe-Workspace': encodeURIComponent(workspace) } : {}) });
-  const send = () => fetch(path, { method: 'POST', headers: headers(), body });
+  const send = () => fetch(path, { method: 'POST', headers: headers(), body, signal });
   let response = await send();
   if (response.status !== 403) return response;
   try {
-    const current = await fetch('./api/token', { cache: 'no-store' });
+    const current = await fetch('./api/token', { cache: 'no-store', signal });
     if (current.ok) {
       const data = await current.json();
       if (data.token) token = data.token;

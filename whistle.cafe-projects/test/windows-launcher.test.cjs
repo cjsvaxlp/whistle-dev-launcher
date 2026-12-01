@@ -73,7 +73,9 @@ for (const paths of [posix, win32]) {
       assert.ok(launch.args.includes('--host'));
       await api.stopLaunchedServices(workspace + '-other');
       assert.equal(calls.length, 2);
-      await api.stopLaunchedServices(workspace);
+      await api.stopLaunchedServices(workspace, 'another-project');
+      assert.equal(calls.length, 2, '停止其他项目不能影响当前服务');
+      await api.stopLaunchedServices(workspace, 'demo');
       assert.equal(calls[2].command, 'taskkill.exe');
       assert.equal(calls[2].args.join(' '), '/PID 12345 /T /F');
       assert.equal(calls[2].options.windowsHide, true);

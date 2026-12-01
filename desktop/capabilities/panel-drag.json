@@ -11,6 +11,8 @@
     ]
   },
   "permissions": [
+    "allow-exit-application",
+    "allow-select-project-folder",
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",

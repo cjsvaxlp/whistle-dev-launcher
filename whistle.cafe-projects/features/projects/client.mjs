@@ -1,6 +1,7 @@
 import { showTerminal, focusTerminal } from '../terminal/embedded.mjs';
 import { showError, showInfo, reportError } from '../../shared/toast/toast.mjs';
 import { confirmAction, post } from '../../shared/http/client.mjs';
+import { isExpectedDisconnect, isExpectedConnectionError } from '../../shared/http/connection-state.mjs';
 
 const proxySwitch = document.querySelector('#local-proxy');
 let changingProxy = false;
@@ -27,12 +28,9 @@ const open = document.querySelector('#open');
 const gameChannel = document.querySelector('#game-channel');
 const gameChannelField = document.querySelector('#game-channel-field');
 const takeover = document.querySelector('#takeover');
-const stop = document.querySelector('#stop');
 const restartService = document.querySelector('#restart-service');
 const installPrompt = document.querySelector('#install-prompt');
 const status = document.querySelector('#status');
-const startupResult = document.querySelector('#startup-result');
-const startupStatus = document.querySelector('#startup-status');
 const sync = document.querySelector('#sync');
 const syncNow = document.querySelector('#sync-now');
 const search = document.querySelector('#search');
@@ -46,7 +44,8 @@ let busy = false;
 let listKey = '';
 let loadError = '';
 let query = '';
-let favoritesOnly = false;
+let favoritesOnly = localStorage.getItem('cafe-favorites-only') === 'true';
+onlyFav.checked = favoritesOnly;
 
 function ago(iso) {
   const ms = Date.now() - Date.parse(iso);
@@ -58,12 +57,20 @@ function ago(iso) {
 }
 
 export function setStatus(text, state) {
-  if (state === 'error') {
-    showError(text);
+  if (state === 'error' || state === 'busy') {
+    if (text) (state === 'error' ? showError : showInfo)(text);
     text = '';
   }
   status.textContent = text;
   status.dataset.state = state || '';
+}
+
+let lastStartupNotice = '';
+function notifyStartup(startup) {
+  const message = ['installing', 'starting', 'waiting'].includes(startup?.stage) ? startup.message || '' : '';
+  const key = message ? JSON.stringify([snapshot?.workspace, selected, message]) : '';
+  if (key && key !== lastStartupNotice) showInfo(message);
+  lastStartupNotice = key;
 }
 
 function depLabel(project) {
@@ -221,9 +228,13 @@ function render() {
   const installing = Boolean(info && info.installing);
   const launching = Boolean(info && info.launching);
   const missingDeps = info?.deps?.status === 'missing';
-  start.disabled = !info || busy || active || unmatched || launching || installing || missingDeps;
-  start.textContent = active
-    ? info.compat ? '已在本地运行（兼容）' : '已在本地运行'
+  const stopping = active || Boolean(info?.canStop);
+  start.dataset.action = stopping ? 'stop' : 'start';
+  start.classList.toggle('danger', stopping);
+  start.disabled = !info || busy || launching || installing
+    || (stopping ? !info.canStop : unmatched || missingDeps);
+  start.textContent = stopping
+    ? '停止服务'
     : installing
       ? '安装中…'
       : launching
@@ -242,7 +253,6 @@ function render() {
   const openLabel = '打开项目页面';
   open.textContent = openLabel;
   const startup = info?.startup;
-  const startupPending = startup && startup.stage !== 'ready';
   gameChannelField.hidden = info?.name !== 'game';
   gameChannel.required = !gameChannelField.hidden;
   open.hidden = !info;
@@ -254,17 +264,13 @@ function render() {
     delete open.dataset.project;
   }
   takeover.hidden = !info || !(unmatched || info.compat);
-  stop.hidden = !info?.canStop;
   restartService.hidden = !info?.canStop || !active;
-  for (const button of [install, takeover, stop, restartService]) button.disabled = busy || installing || launching;
+  for (const button of [install, takeover, restartService]) button.disabled = busy || installing || launching;
   const terminalState = active ? 'running'
     : installing || launching || ['starting', 'installing', 'waiting'].includes(startup?.stage) ? 'starting'
     : startup?.stage === 'failed' || info?.installStatus === 'failed' ? 'failed' : 'stopped';
-  showTerminal(info?.name, Boolean(info && (info.active || info.log || installing || launching)), terminalState);
-  startupResult.hidden = !startupPending;
-  startupResult.dataset.stage = startup?.stage || '';
-  const message = startupResult.hidden ? '' : startup.message || '';
-  if (startupStatus.textContent !== message) startupStatus.textContent = message;
+  showTerminal(info?.name, Boolean(info), terminalState);
+  notifyStartup(startup);
 }
 
 const IDLE_REFRESH_INTERVAL = 15000;
@@ -310,12 +316,13 @@ proxySwitch.addEventListener('change', async () => {
 });
 
 export function load({ fresh = false } = {}) {
-  if (proxyShutdown) return Promise.resolve();
+  if (proxyShutdown || isExpectedDisconnect()) return Promise.resolve();
   if (refreshInFlight) return fresh ? refreshInFlight.then(() => load()) : refreshInFlight;
   clearTimeout(refreshTimer);
   refreshInFlight = fetch('./api/projects', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
     .then(response => response.json().then(data => ({ response, data })))
     .then(({ response, data }) => {
+      if (isExpectedDisconnect()) return;
       if (!response.ok) {
         snapshot = { workspace: data.workspace, workspaceUnavailable: data.workspaceUnavailable === true, projects: [] };
         throw Object.assign(new Error(data.message || '读取状态失败。'), { workspaceUnavailable: data.workspaceUnavailable === true });
@@ -333,6 +340,7 @@ export function load({ fresh = false } = {}) {
       render();
     })
     .catch(error => {
+      if (isExpectedConnectionError(error)) return;
       refreshFailures++;
       snapshot ??= { projects: [] };
       snapshot.workspaceUnavailable = error.workspaceUnavailable === true;
@@ -378,7 +386,8 @@ async function projectAction(action, pending) {
   busy = true;
   actionErrors.delete(project);
   render();
-  setStatus(pending, 'busy');
+  if (action === 'stop') { setStatus(''); showInfo(pending); }
+  else setStatus(pending, 'busy');
   try {
     let response = await post('./api/' + action + '/' + project, undefined, { workspace });
     let data = await response.json();
@@ -399,9 +408,9 @@ async function projectAction(action, pending) {
       data = await response.json();
     }
     if (!response.ok) throw new Error(data.message || '操作失败。');
-    if (action === 'delete-dependencies') showInfo(data.message);
+    if (action === 'delete-dependencies' || action === 'stop') showInfo(data.message);
     if (selected === project && snapshot?.workspace === workspace) {
-      setStatus(action === 'stop' ? data.message : '');
+      setStatus('');
       const terminalActions = ['start', 'install', 'install-and-start', 'restart-service', 'takeover'];
       if (terminalActions.includes(action)) focusTerminal(project);
     }
@@ -420,10 +429,11 @@ document.addEventListener('cafe-node-dependencies-installing', event => {
   if (selected === event.detail.project && !document.querySelector('#project-page')?.hidden) focusTerminal(selected);
   load();
 });
-start.addEventListener('click', () => projectAction('start', '正在检查依赖并启动…'));
+start.addEventListener('click', () => start.dataset.action === 'stop'
+  ? projectAction('stop', '正在停止本地服务…')
+  : projectAction('start', '正在检查依赖并启动…'));
 install.addEventListener('click', () => projectAction('install', '正在安装依赖…'));
 deleteDependencies.addEventListener('click', () => projectAction('delete-dependencies', '正在检查项目依赖…'));
-stop.addEventListener('click', () => projectAction('stop', '正在停止本地服务…'));
 restartService.addEventListener('click', () => projectAction('restart-service', '正在重启本地服务…'));
 takeover.addEventListener('click', async () => {
   if (!selected || busy) return;
@@ -457,6 +467,7 @@ search.addEventListener('input', () => {
 });
 onlyFav.addEventListener('change', () => {
   favoritesOnly = onlyFav.checked;
+  localStorage.setItem('cafe-favorites-only', String(favoritesOnly));
   render();
 });
 
@@ -475,17 +486,19 @@ function renderReadiness(info) {
   const service = Boolean(info?.active);
   const rules = service && snapshot.proxyEnabled === true && !snapshot.stale && !snapshot.syncError && Boolean(snapshot.updatedAt) && !loadError;
   const confirmed = rules && Boolean(info?.browser?.confirmed);
+  const preparing = Boolean(snapshot.syncPending && snapshot.proxyEnabled !== false && !loadError);
   const steps = document.querySelector('#readiness-steps');
   steps.replaceChildren();
-  for (const [label, done] of [['服务已启动', service && !loadError], ['代理已经开启', rules], ['测试链接已代理到本地资源', confirmed]]) {
+  for (const [label, done, pending] of [['服务已启动', service && !loadError], [preparing ? '正在准备代理…' : '代理已经开启', rules, preparing], ['测试链接已代理到本地资源', confirmed]]) {
     const item = document.createElement('li');
     item.dataset.complete = String(done);
+    item.dataset.pending = String(Boolean(pending));
     item.textContent = label;
     steps.append(item);
   }
   const error = actionErrors.get(selected);
   const failed = info?.startup?.stage === 'failed';
-  const syncFailure = snapshot.proxyEnabled !== false && (snapshot.syncError || (snapshot.workspace && snapshot.stale && Boolean(snapshot.updatedAt) && !info?.launching && !info?.installing));
+  const syncFailure = snapshot.proxyEnabled !== false && (snapshot.syncError || (!snapshot.syncPending && snapshot.workspace && snapshot.stale && Boolean(snapshot.updatedAt) && !info?.launching && !info?.installing));
   const detail = loadError || error?.message || (failed && info.startup.message) || (info?.installStatus === 'failed' && '依赖安装失败，请查看终端中的具体原因，处理后重新安装。') || syncFailure;
   const issue = document.querySelector('#project-issue');
   issue.hidden = !detail;
@@ -508,7 +521,11 @@ document.querySelector('#issue-retry').addEventListener('click', () => {
   if (retryAction === 'workspace') return document.querySelector('#save-workspace').click();
   if (retryAction === 'load') return load();
   // 复用原操作入口，保留确认弹窗、安装提示和按钮的可用性判断。
-  const control = { start, install, 'install-and-start': start, stop, 'restart-service': restartService, takeover }[retryAction];
+  if (retryAction === 'stop') {
+    if (!start.disabled) projectAction('stop', '正在停止本地服务…');
+    return;
+  }
+  const control = { start, install, 'install-and-start': start, 'restart-service': restartService, takeover }[retryAction];
   if (control && !control.disabled && !control.hidden) control.click();
 });
 document.querySelector('#issue-doctor').addEventListener('click', () => document.querySelector('#doctor').click());

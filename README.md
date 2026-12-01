@@ -162,7 +162,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `shared/icons/` | 系统与公共图标，一图一 SVG；`icons.css` 共用弹窗关闭按钮样式与动画；窗口状态切换引用对应素材，不在客户端拼写路径；功能专属素材放在对应功能的 `assets/`，Node 官方图标位于 `features/node-versions/assets/`。 |
 | `shared/toast/` | 公共胶囊提示，错误显示 2 秒，持续错误去重。 |
 | `shared/process/` | 托管 POSIX 进程组的信号与存活检查；识别 macOS 僵尸进程组的 EPERM，保留真实权限错误。 |
-| `shared/http/` | 请求、令牌、本机鉴权和操作确认。 |
+| `shared/http/` | 请求、令牌、本机鉴权和操作确认；`connection-state.mjs` 管理重启期间的有限断连窗口，供面板与同源终端共享，正常断连不误报，真正失败仍提示。 |
 | `shared/config/` | 公共路径、测试入口和登录目标配置。 |
 | `server/` | 页面资源映射和 API 路由；插件入口为 `index.cjs`。 |
 | `test/` | 按功能组织关键回归测试，避免为单个修复新增零散文件。 |
@@ -181,7 +181,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `desktop/src/lifecycle/` | 两端共用的串行退出流程；`generated.rs` 按白名单清理运行产物，保留用户配置；清理失败时保留应用重试。 |
 | `desktop/src/services/` | 共用服务流程；仅环境查找和进程操作保留平台差异，嵌入脚本按需安装 Whistle。 |
 | `desktop/src/system_proxy/` | macOS PAC 接管与恢复；`session.rs` 连接应用子进程并处理断连、30 秒授权超时及原生重试弹框，`session.swift` 复用原生授权会话，保留其他代理设置，不安装特权服务。 |
-| `desktop/capabilities/` | 仅向本机面板授予必要的窗口操作权限。 |
+| `desktop/capabilities/` | 仅向本机面板授予窗口操作、选择目录及安全退出权限。 |
 | `desktop/ui/` | 连接异常页面。 |
 | `desktop/icons/` | 应用与 Dock 图标同步 PNG 和 ICNS；菜单栏使用独立的 `tray-template.svg` 源图与 `tray-template.png` 单色模板，修改时同步。 |
 | `desktop/packaging/` | 共用资源收集、应用组装和签名。 |
@@ -213,3 +213,5 @@ Windows 系统代理通过 `desktop/src/system_proxy/windows.rs` 和 `windows.ps
 项目面板展示“下次安装与启动使用”的实际 Node 版本，复用运行时选择规则；自动匹配也显示具体版本。从版本管理返回会重新读取当前配置。此信息不代表已有依赖的安装历史，也不改变运行中服务的版本。
 
 当前项目正在安装依赖或启动时，Node 菜单和安装弹窗禁用版本切换及安装操作；关闭后重新打开也保持禁用，任务结束后自动恢复。服务端同样拒绝冲突请求，刷新和关闭仍可使用。
+
+工作区被删除或移动后，体检继续检查工具环境，项目依赖标记为等待有效目录，不展示底层 ENOENT。清理生成文件仍检查托管服务、旧状态中的监听进程和安装任务；无运行任务时可清理工具数据，并保留工作区记录和用户设置。

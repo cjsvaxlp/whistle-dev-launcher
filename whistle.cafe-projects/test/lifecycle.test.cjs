@@ -108,6 +108,7 @@ test('panel lifecycle, install guard, and project log cleanup', {
   const project = async name => (await (await get('/api/projects')).json()).projects.find(item => item.name === name);
 
   for (const asset of ['client.mjs', 'style.css']) assert.equal((await get('/features/node-versions/' + asset)).status, 200);
+  assert.equal((await get('/shared/http/connection-state.mjs')).status, 200);
   for (const asset of ['/shared/icons/close.svg', '/features/node-versions/assets/nodejs.svg']) {
     const response = await get(asset);
     assert.equal(response.status, 200);
@@ -162,8 +163,9 @@ test('panel lifecycle, install guard, and project log cleanup', {
   const workerExit = once(worker, 'exit');
   worker.kill();
   await workerExit;
-  assert.equal((await post('/api/stop/missing')).status, 503);
+  assert.equal((await post('/api/stop/missing')).status, 200, '已经退出的项目重复停止应成功');
   write(join(stateDir, 'state.json'), JSON.stringify({ projects: {} }));
+  assert.equal((await post('/api/stop/missing')).status, 200, '扫描已移除进程时停止应成功');
 
   assert.equal((await post('/api/start/missing')).status, 409);
   assert.equal((await post('/api/install-and-start/missing')).status, 200);

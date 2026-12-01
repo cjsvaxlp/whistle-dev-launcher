@@ -4,6 +4,29 @@ use tauri::{
 };
 
 use crate::services::{Status, PANEL_URL};
+fn confirm_close(app: &AppHandle) {
+    if crate::lifecycle::is_exiting() { return; }
+    if let Some(window) = app.get_webview_window("panel") {
+        let script = format!(
+            "const fallback = () => window.__TAURI__.core.invoke('exit_application', {{ nativeConfirmation: true }}); if (document.querySelector('#confirm-action')) import('{PANEL_URL}features/window-controls/client.mjs').then(m => m.confirmExit()).catch(fallback); else fallback();"
+        );
+        if window.eval(format!("(() => {{ {script} }})()")).is_ok() { return; }
+    }
+    confirm_native_exit(app);
+}
+
+pub fn confirm_native_exit(app: &AppHandle) {
+    if crate::lifecycle::is_exiting() { return; }
+    let result = rfd::MessageDialog::new()
+        .set_title("退出 Cybercafe？")
+        .set_description("将停止所有托管项目服务和本工具启动的 Whistle，恢复代理配置后退出。")
+        .set_level(rfd::MessageLevel::Info)
+        .set_buttons(rfd::MessageButtons::OkCancelCustom("退出".into(), "取消".into()))
+        .show();
+    if matches!(result, rfd::MessageDialogResult::Custom(label) if label == "退出") {
+        crate::lifecycle::request_exit(app);
+    }
+}
 
 fn is_local(url: &Url) -> bool {
     url.scheme() == "http" && url.host_str() == Some("127.0.0.1") && url.port() == Some(8899)
@@ -119,7 +142,7 @@ fn open_panel(app: &AppHandle) -> tauri::Result<()> {
     window.on_window_event(move |event| {
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
-            crate::lifecycle::request_exit(&handle);
+            confirm_close(&handle);
         }
     });
     window.set_focus()
@@ -151,7 +174,7 @@ fn open_connection_window(app: &AppHandle) -> tauri::Result<()> {
     }
 
     let handle = app.clone();
-    WebviewWindowBuilder::new(app, "connection", WebviewUrl::App("index.html".into()))
+    let window = WebviewWindowBuilder::new(app, "connection", WebviewUrl::App("index.html".into()))
         .title("Cybercafe 本地调试")
         .inner_size(520.0, 264.0)
         .min_inner_size(440.0, 250.0)
@@ -163,8 +186,18 @@ fn open_connection_window(app: &AppHandle) -> tauri::Result<()> {
             }
             is_connection_page(url)
         })
-        .build()?
-        .set_focus()
+        .build()?;
+    let handle = app.clone();
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            // Opening the ready panel closes this temporary window as well.
+            if handle.get_webview_window("panel").is_none() && !crate::lifecycle::exit_ready() {
+                api.prevent_close();
+                confirm_native_exit(&handle);
+            }
+        }
+    });
+    window.set_focus()
 }
 
 pub fn show_window(app: &AppHandle, status: &Status) -> tauri::Result<()> {

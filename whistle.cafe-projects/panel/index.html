@@ -29,7 +29,7 @@
       <span>Whistle 代理</span>
     </label>
   </fieldset>
-  <button class="secondary" id="retry-system-proxy" type="button" hidden>重新接管系统代理</button>
+  <button class="secondary" id="retry-system-proxy" type="button" hidden>恢复 Whistle 代理</button>
   <button class="ghost" id="doctor" type="button">体检</button>
   <button class="ghost" id="restart" type="button" title="重启 Whistle 以加载插件的最新代码">重启 Whistle</button>
   <a class="entry" id="entry" href="https://cloudgametest2.migufun.com:18443/cybercafe-power/#/amsportal" target="_blank" rel="noreferrer">打开测试入口</a>
@@ -77,12 +77,14 @@
         <div class="actions"><button class="secondary" id="issue-retry" type="button">重试</button><button class="secondary" id="issue-doctor" type="button">检查环境</button><button class="secondary" id="issue-log" type="button">查看终端</button></div>
       </div>
       <div class="actions">
-        <button class="start" id="start" type="button" disabled>启动服务</button>
-        <button class="secondary" id="install" type="button" hidden>安装依赖</button>
+        <div class="service-actions" role="group" aria-label="服务操作">
+          <button class="start" id="start" type="button" disabled>启动服务</button>
+          <button class="secondary primary" id="restart-service" type="button" hidden>重启服务</button>
+          <span class="action-divider" aria-hidden="true"></span>
+        </div>
         <button class="secondary danger" id="delete-dependencies" type="button" hidden>删除依赖</button>
+        <button class="secondary" id="install" type="button" hidden>安装依赖</button>
         <a class="secondary" id="open" target="_blank" rel="noreferrer" hidden>打开项目页面</a>
-        <button class="secondary danger" id="stop" type="button" hidden>停止服务</button>
-        <button class="secondary primary" id="restart-service" type="button" hidden>重启服务</button>
         <button class="secondary primary" id="takeover" type="button" hidden>接管并重启</button>
         <button class="secondary" id="rules" type="button">查看规则</button>
         <details id="node-version-menu" class="node-version-menu" hidden>
@@ -93,9 +95,6 @@
             <button id="open-node-versions" type="button">安装与管理…</button>
           </div>
         </details>
-      </div>
-      <div class="startup-result" id="startup-result" hidden>
-        <span id="startup-status" role="status"></span>
       </div>
       <p class="status" id="status" role="status"></p>
       <label class="game-channel" id="game-channel-field" hidden>
@@ -200,8 +199,8 @@
 <dialog class="action-dialog" id="confirm-action" aria-labelledby="confirm-title" aria-describedby="confirm-message">
   <form method="dialog">
     <header class="action-dialog-head">
-      <h2 id="confirm-title">确认操作</h2>
-      <button class="dialog-close" value="cancel" aria-label="取消并关闭" title="关闭" autofocus><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
+      <h2 id="confirm-title" tabindex="-1" autofocus>确认操作</h2>
+      <button class="dialog-close" value="cancel" aria-label="取消并关闭" title="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
     </header>
     <p id="confirm-message"></p>
     <footer class="action-dialog-buttons">

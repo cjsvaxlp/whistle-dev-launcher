@@ -195,8 +195,9 @@ async function launchLogged(file, command, args, options) {
   });
 }
 
-async function stopLaunchedServices(workspace) {
-  const targets = [...launched.entries()].filter(([, record]) => workspace === undefined || record.workspace === workspace);
+async function stopLaunchedServices(workspace, project) {
+  const targets = [...launched.entries()].filter(([, record]) =>
+    (workspace === undefined || record.workspace === workspace) && (project === undefined || record.project === project));
   const results = await Promise.allSettled(targets.map(async ([pid, record]) => {
     // The registry contains only this plugin instance's children. Never infer ownership from a project name.
     if (launched.get(pid) !== record) return;

@@ -20,11 +20,28 @@ async function cleanGeneratedFiles(request, response) {
     if (!directory) return json(response, 200, { removed: 0, message: '没有可清理的文件。' });
     if (directory.isSymbolicLink()) throw new Error('应用数据目录是符号链接，已取消清理。');
     await runSync();
-    const state = snapshot();
-    if (hasLaunchedServices() || state.syncError || state.projects.some(project => project.active || project.unmatched
-      || isProjectBusy(project.name)) || [...jobs.values()].some(job => job.status === 'running')) {
-      return json(response, 409, { message: '请先停止所有项目服务和安装任务，确认同步正常后再清理。' });
+    let state;
+    try { state = snapshot(); }
+    catch (error) {
+      if (!error.workspaceUnavailable) throw error;
+      // Generated files belong to the tool, not the deleted checkout. Retain
+      // the process guards using its last recorded state before cleaning them.
+      const previous = require('../projects/store.cjs').readState();
+      const { isRunning } = require('../logs/store.cjs');
+      const entries = { ...previous?.projects, ...previous?.unmatched };
+      state = { projects: Object.entries(entries).map(([name, entry]) => ({
+        name, active: isRunning(Number(entry.pid)),
+      })) };
     }
+    const reasons = [];
+    if (hasLaunchedServices() || state.projects.some(project => project.active || project.unmatched)) {
+      reasons.push('仍检测到项目服务，请先停止服务');
+    }
+    if (state.projects.some(project => isProjectBusy(project.name)) || [...jobs.values()].some(job => job.status === 'running')) {
+      reasons.push('项目任务尚未结束，请等待任务完成');
+    }
+    if (state.syncError) reasons.push(`无法确认项目运行状态，请重新检查（${state.syncError}）`);
+    if (reasons.length) return json(response, 409, { message: `${reasons.join('；')}后再清理。` });
 
     const files = [];
     let entries = [];

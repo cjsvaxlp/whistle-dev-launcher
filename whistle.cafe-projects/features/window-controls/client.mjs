@@ -1,4 +1,24 @@
-import { showError } from '../../shared/toast/toast.mjs';
+import { showError, showInfo } from '../../shared/toast/toast.mjs';
+import { confirmAction } from '../../shared/http/client.mjs';
+
+let exitPending = false;
+export async function confirmExit(error = '') {
+  if (error) exitPending = false;
+  if (exitPending) return;
+  exitPending = true;
+  try {
+    const confirmed = await confirmAction(error
+      ? `退出尚未完成：${error}\n请重试，清理完成后会自动关闭窗口。`
+      : '将停止所有托管项目服务和本工具启动的 Whistle，恢复代理配置后退出。',
+    { title: error ? '退出未完成' : '退出 Cybercafe？', label: error ? '重试退出' : '退出' });
+    if (!confirmed) { exitPending = false; return; }
+    showInfo('正在停止服务并恢复代理…');
+    await window.__TAURI__.core.invoke('exit_application');
+  } catch (failure) {
+    exitPending = false;
+    showError(`无法退出：${failure.message || failure}`);
+  }
+}
 
 export function bindWindowControls() {
   const controls = document.querySelector('.window-controls');
