@@ -41,7 +41,7 @@ export function bindWorkspaceSelector({ updateWorkspace }) {
         option.value = item.directory;
         const label = item.directory.split(/[\\/]+/).filter(Boolean).at(-1) || '项目目录';
         option.textContent = item.directory === snapshot?.workspace
-          ? `${label}${snapshot.workspaceUnavailable ? '（目录已失效）' : ''}` : `${label}${item.available ? '' : '（目录不存在）'} · ${item.directory}`;
+          ? label : `${label}${item.available ? '' : '（目录不存在）'} · ${item.directory}`;
         option.disabled = !item.available && item.directory !== snapshot?.workspace;
         select.append(option);
       }

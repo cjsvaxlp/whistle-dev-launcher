@@ -119,6 +119,41 @@ test('desktop shutdown guard outlives stop-all and releases on cancel or owner e
   assert.equal(context.isStoppingServices(), false);
 });
 
+for (const scenario of ['idle', 'managed', 'external', 'installing', 'pending', 'permission']) {
+  test(`工作区已删除时清理 ${scenario}：保留运行保护和用户配置`, async t => {
+    const fs = require('node:fs');
+    const { join } = require('node:path');
+    const stateDir = fs.mkdtempSync(join(require('node:os').tmpdir(), 'cafe-missing-cleanup-'));
+    t.after(() => fs.rmSync(stateDir, { recursive: true, force: true }));
+    fs.mkdirSync(join(stateDir, 'logs'));
+    fs.writeFileSync(join(stateDir, 'workspace'), '/deleted/project');
+    fs.writeFileSync(join(stateDir, 'preferences.json'), '{}');
+    const context = vm.createContext({ module: { exports: {} }, require(name) {
+      if (name.startsWith('node:')) return require(name);
+      if (name.endsWith('/config.cjs')) return { stateDir };
+      if (name === './generated.json') return require('../features/cleanup/generated.json');
+      if (name.endsWith('/http.cjs')) return { authorized: () => true, json: (response, status, data) => Object.assign(response, { status, data }) };
+      if (name.endsWith('/launcher.cjs')) return { hasLaunchedServices: () => scenario === 'managed' };
+      if (name.endsWith('/logs/store.cjs')) return { isRunning: () => scenario === 'external' };
+      if (name.endsWith('/projects/store.cjs')) return { readState: () => ({ projects: { demo: { pid: 123 } } }) };
+      if (name.endsWith('/projects/server.cjs')) return {
+        snapshot() { throw Object.assign(new Error(scenario === 'permission' ? 'permission denied' : 'ENOENT scandir'), { workspaceUnavailable: scenario !== 'permission' }); },
+        jobs: new Map(scenario === 'installing' ? [['demo', { status: 'running' }]] : []),
+        isProjectBusy: () => scenario === 'pending', runSync: async () => false,
+        isChangingWorkspace: () => false, isStoppingServices: () => false,
+      };
+      throw new Error(name);
+    } });
+    vm.runInContext(readFileSync(require.resolve('../features/cleanup/server.cjs'), 'utf8'), context);
+    const response = {};
+    await context.module.exports.cleanGeneratedFiles({}, response);
+    assert.equal(response.status, scenario === 'idle' ? 200 : scenario === 'permission' ? 500 : 409);
+    assert.equal(fs.existsSync(join(stateDir, 'logs')), scenario !== 'idle');
+    assert.equal(fs.readFileSync(join(stateDir, 'workspace'), 'utf8'), '/deleted/project');
+    assert.equal(fs.existsSync(join(stateDir, 'preferences.json')), true);
+  });
+}
+
 test('manual cleanup uses the shared desktop policy and preserves configuration and linked files', async t => {
   const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, symlinkSync } = require('node:fs');
   const { tmpdir } = require('node:os');

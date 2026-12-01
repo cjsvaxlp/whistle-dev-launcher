@@ -8,6 +8,32 @@ const { rootCertificates } = require('node:tls');
 const { macCaTrusted } = require('../features/doctor/mac-ca.cjs');
 const { proxyChecks } = require('../features/doctor/proxy-checks.cjs');
 
+for (const platform of ['darwin', 'win32']) {
+  test(`${platform}: 已删除工作区的体检仍返回结果，不扫描依赖或抛出 ENOENT`, async () => {
+    const context = vm.createContext({
+      process: { platform, versions: process.versions }, Buffer, AbortSignal,
+      module: { exports: {} },
+      fetch: async () => ({ json: async () => ({ value: { selected: true } }) }),
+      require(name) {
+        if (name.startsWith('node:')) return require(name);
+        if (name.endsWith('/config.cjs')) return { readWorkspace: () => '/deleted/project', origin: 'http://localhost:8899', ruleName: 'Cafe', isWindows: platform === 'win32' };
+        if (name.endsWith('/projects/store.cjs')) return { readState: () => null, listProjects() { throw Object.assign(new Error('ENOENT scandir'), { workspaceUnavailable: true }); } };
+        if (name.endsWith('/launcher.cjs')) return { depInfo() { assert.fail('不得扫描已删除工作区的依赖'); } };
+        if (name.endsWith('/mode.cjs')) return { modeSnapshot: () => ({ mode: 'browser' }) };
+        if (name === './proxy-checks.cjs') return { proxyChecks: () => [] };
+        return {};
+      },
+    });
+    vm.runInContext(readFileSync(require.resolve('../features/doctor/server.cjs'), 'utf8'), context);
+    vm.runInContext("pluginLinkCheck = async () => ({status:'ok'}); withWhistleCA = async () => true; legacyRuleNames = async () => [];", context);
+    const result = await context.module.exports.doctor();
+    assert.equal(result.checks.find(item => item.id === 'workspace').status, 'fail');
+    assert.match(result.checks.find(item => item.id === 'workspace').detail, /重新选择/);
+    assert.equal(result.checks.find(item => item.id === 'deps').status, 'unknown');
+    assert.doesNotMatch(JSON.stringify(result), /ENOENT|scandir/);
+  });
+}
+
 const cert = new X509Certificate(rootCertificates[0]);
 
 test('a standalone CA validation cannot hide a missing keychain certificate', async () => {

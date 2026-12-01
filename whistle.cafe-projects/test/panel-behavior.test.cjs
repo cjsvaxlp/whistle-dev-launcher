@@ -214,6 +214,10 @@ test('工作区选择器缩短路径并保留完整提示，切换沿用明确�
   document.dispatchEvent({ type: 'cafe-projects-updated', detail: { workspace: b, projects: [{ installing: true }] } });
   assert.equal(nodes.get('#workspace-select').disabled, true);
   assert.equal(nodes.get('#save-workspace').disabled, true);
+  document.dispatchEvent({ type: 'cafe-projects-updated', detail: { workspace: b, workspaceUnavailable: true, projects: [] } });
+  assert.equal(nodes.get('#workspace-select').children.find(option => option.value === b).textContent, 'cybercafe-front');
+  assert.equal(nodes.get('#current-workspace-branch').textContent, '目录已失效');
+  assert.equal(nodes.get('#workspace-select').title, b);
 });
 
 test('切换目录后的刷新等待旧请求完成，再读取新目录，普通轮询仍合并', async () => {
