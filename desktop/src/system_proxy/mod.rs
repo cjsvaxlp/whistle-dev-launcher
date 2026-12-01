@@ -164,7 +164,7 @@ pub fn monitor(app: tauri::AppHandle) {
                 } else { false };
                 let changes = if target { !ACTIVE.load(Ordering::Acquire) } else { backup_path()?.exists() };
                 if changes {
-                    write_status(&dir, serde_json::json!({"mode":null,"error":null,"pending":true,"message":"等待系统授权"}));
+                    write_status(&dir, serde_json::json!({"mode":null,"error":null,"pending":true,"message":"正在配置系统代理…"}));
                 }
                 let applied = if target { enable() } else { restore() };
                 if applied.is_err() { failed_intent = Some(intent); } else { failed_intent = None; }

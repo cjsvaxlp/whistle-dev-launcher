@@ -174,9 +174,9 @@
     <details class="doctor-advanced">
       <summary>Advanced</summary>
       <div class="browser-option-row">
-        <label><input id="enable-browser-proxy" type="checkbox" disabled> 启用浏览器代理模式</label>
-        <button class="browser-help-button" id="browser-help-button" type="button" popovertarget="browser-proxy-help" aria-label="浏览器代理配置说明" title="浏览器代理配置说明"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><use href="./shared/icons/info.svg#icon"/></svg></button>
-        <span class="browser-option-tip" id="browser-option-tip">仅让开发浏览器走 Whistle，适合与 VPN 共用；需先配置扩展。</span>
+        <label><input id="enable-browser-proxy" type="checkbox" disabled><span>启用浏览器代理模式</span></label>
+        <span class="browser-help-button" id="browser-help-button" role="button" tabindex="0" aria-controls="browser-proxy-help" aria-expanded="false" aria-label="浏览器代理配置说明" title="浏览器代理配置说明"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><use href="./shared/icons/info.svg#icon"/></svg></span>
+        <span class="browser-option-tip" id="browser-option-tip">仅让开发浏览器走 Whistle；需配置扩展，共用 VPN 时还需检查分流规则。</span>
       </div>
       <div id="browser-proxy-help" class="browser-proxy-help" popover="auto" role="dialog" aria-label="浏览器代理配置说明">
       <strong>配置浏览器代理</strong>
@@ -185,6 +185,7 @@
         <li>新建“Whistle”代理：HTTP，<code>127.0.0.1:8899</code>，无需账号密码。</li>
         <li>新建“自动切换”，添加“网址正则”规则，选择 Whistle：<code>^https?://cloudgametest2\.migufun\.com:18443/</code>。其他地址保持直连；如依赖公司代理，请配置为原代理，勿选全局 Whistle。</li>
         <li>在扩展里启用“自动切换”，再到主面板选择“浏览器代理”并刷新测试页。停止 Whistle 或退出应用后，扩展切回“系统代理”。</li>
+        <li>与 VPN 共用时，需确认其分流规则不会绕过 Whistle 或形成代理循环；需要公司 VPN 的测试地址仍须保留对应路由。</li>
       </ol>
       </div>
     </details>

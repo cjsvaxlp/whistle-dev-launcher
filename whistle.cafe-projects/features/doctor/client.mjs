@@ -42,7 +42,16 @@ export function bindDoctor({ load }) {
     help.style.left = `${Math.max(left, Math.min(anchor.left, right - width))}px`;
     help.style.top = `${Math.max(top, Math.min(preferredTop, bottom - height))}px`;
   }
-  help.addEventListener('toggle', positionHelp);
+  helpButton.addEventListener('click', () => help.togglePopover());
+  helpButton.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    help.togglePopover();
+  });
+  help.addEventListener('toggle', event => {
+    helpButton.setAttribute('aria-expanded', String(event.newState === 'open'));
+    positionHelp();
+  });
   window.addEventListener('resize', positionHelp);
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(positionHelp).observe(doctorModal.querySelector('.modal-box'));
