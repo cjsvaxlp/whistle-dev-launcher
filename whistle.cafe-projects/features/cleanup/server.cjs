@@ -33,10 +33,15 @@ async function cleanGeneratedFiles(request, response) {
         name, active: isRunning(Number(entry.pid)),
       })) };
     }
-    if (hasLaunchedServices() || state.syncError || state.projects.some(project => project.active || project.unmatched
-      || isProjectBusy(project.name)) || [...jobs.values()].some(job => job.status === 'running')) {
-      return json(response, 409, { message: '请先停止所有项目服务和安装任务，确认同步正常后再清理。' });
+    const reasons = [];
+    if (hasLaunchedServices() || state.projects.some(project => project.active || project.unmatched)) {
+      reasons.push('仍检测到项目服务，请先停止服务');
     }
+    if (state.projects.some(project => isProjectBusy(project.name)) || [...jobs.values()].some(job => job.status === 'running')) {
+      reasons.push('项目任务尚未结束，请等待任务完成');
+    }
+    if (state.syncError) reasons.push(`无法确认项目运行状态，请重新检查（${state.syncError}）`);
+    if (reasons.length) return json(response, 409, { message: `${reasons.join('；')}后再清理。` });
 
     const files = [];
     let entries = [];

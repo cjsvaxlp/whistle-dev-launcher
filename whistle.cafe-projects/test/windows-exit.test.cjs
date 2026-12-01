@@ -154,6 +154,39 @@ for (const scenario of ['idle', 'managed', 'external', 'installing', 'pending', 
   });
 }
 
+for (const scenario of ['idle', 'service', 'unmatched', 'task', 'sync']) {
+  test(`清理提示只报告实际阻止原因：${scenario}`, async t => {
+    const fs = require('node:fs');
+    const { join } = require('node:path');
+    const stateDir = fs.mkdtempSync(join(require('node:os').tmpdir(), 'cafe-cleanup-reason-'));
+    t.after(() => fs.rmSync(stateDir, { recursive: true, force: true }));
+    fs.mkdirSync(join(stateDir, 'logs'));
+    const context = vm.createContext({ module: { exports: {} }, require(name) {
+      if (name.startsWith('node:')) return require(name);
+      if (name.endsWith('/config.cjs')) return { stateDir };
+      if (name === './generated.json') return require('../features/cleanup/generated.json');
+      if (name.endsWith('/http.cjs')) return { authorized: () => true, json: (response, status, data) => Object.assign(response, { status, data }) };
+      if (name.endsWith('/launcher.cjs')) return { hasLaunchedServices: () => false };
+      if (name.endsWith('/projects/server.cjs')) return {
+        snapshot: () => ({ syncError: scenario === 'sync' ? '扫描失败' : null,
+          projects: [{ name: 'demo', active: scenario === 'service', unmatched: scenario === 'unmatched' ? { port: 5173 } : null }] }),
+        jobs: new Map(scenario === 'task' ? [['demo', { status: 'running' }]] : []),
+        isProjectBusy: () => false, runSync: async () => {},
+        isChangingWorkspace: () => false, isStoppingServices: () => false,
+      };
+      throw new Error(name);
+    } });
+    vm.runInContext(readFileSync(require.resolve('../features/cleanup/server.cjs'), 'utf8'), context);
+    const response = {};
+    await context.module.exports.cleanGeneratedFiles({}, response);
+    assert.equal(response.status, scenario === 'idle' ? 200 : 409);
+    assert.equal(fs.existsSync(join(stateDir, 'logs')), scenario !== 'idle');
+    assert.equal(response.data.message.includes('仍检测到项目服务'), ['service', 'unmatched'].includes(scenario));
+    assert.equal(response.data.message.includes('任务尚未结束'), scenario === 'task');
+    assert.equal(response.data.message.includes('扫描失败'), scenario === 'sync');
+  });
+}
+
 test('manual cleanup uses the shared desktop policy and preserves configuration and linked files', async t => {
   const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, symlinkSync } = require('node:fs');
   const { tmpdir } = require('node:os');
