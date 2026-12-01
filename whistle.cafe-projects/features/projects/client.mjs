@@ -220,7 +220,8 @@ function render() {
   const unmatched = Boolean(info && !info.active && info.unmatched);
   const installing = Boolean(info && info.installing);
   const launching = Boolean(info && info.launching);
-  start.disabled = !info || busy || active || unmatched || launching || installing;
+  const missingDeps = info?.deps?.status === 'missing';
+  start.disabled = !info || busy || active || unmatched || launching || installing || missingDeps;
   start.textContent = active
     ? info.compat ? '已在本地运行（兼容）' : '已在本地运行'
     : installing
@@ -231,7 +232,7 @@ function render() {
 
   install.hidden = !info || info.deps.status === 'ready' || installing || active || unmatched;
   deleteDependencies.hidden = !info;
-  deleteDependencies.disabled = busy || installing || launching || unmatched;
+  deleteDependencies.disabled = !info || busy || installing || launching || unmatched || missingDeps;
   install.textContent = info && info.deps.status === 'stale' ? '重新安装依赖' : '安装依赖';
   const cmsEntryNoteText = Object.hasOwn(cmsEntryNotes, info?.name) ? cmsEntryNotes[info.name] : '';
   const portalEntryNoteText = Object.hasOwn(portalEntryNotes, info?.name) ? portalEntryNotes[info.name] : '';

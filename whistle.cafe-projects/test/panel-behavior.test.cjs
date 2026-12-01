@@ -647,3 +647,36 @@ test('Windows 与 macOS 一样按 Advanced 显示代理模式', async () => {
   assert.equal(nodes.get('#proxy-mode-picker').hidden, true);
   assert.equal(nodes.get('#system-proxy-mode').disabled, false);
 });
+
+test('缺依赖时禁用启动服务与删除依赖，有依赖时放开禁用', async () => {
+  let depStatus = 'missing';
+  const { context, nodes } = harness('../features/projects/client.mjs', {
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({
+        workspace: '/work',
+        proxyEnabled: false,
+        projects: [{
+          name: 'store',
+          url: 'http://localhost:8080/cybercafe-store/',
+          active: false,
+          unmatched: null,
+          installing: false,
+          launching: false,
+          canStop: false,
+          deps: { status: depStatus },
+        }],
+      }),
+    }),
+  });
+  await context.load();
+  assert.equal(nodes.get('#start').disabled, true);
+  assert.equal(nodes.get('#delete-dependencies').disabled, true);
+
+  for (const status of ['stale', 'ready']) {
+    depStatus = status;
+    await context.load();
+    assert.equal(nodes.get('#start').disabled, false);
+    assert.equal(nodes.get('#delete-dependencies').disabled, false);
+  }
+});
