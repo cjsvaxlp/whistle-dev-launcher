@@ -111,8 +111,9 @@ async function doctor() {
   const checks = [];
   const major = Number(process.versions.node.split('.')[0]);
   checks.push({
-    id: 'node', label: 'Node 版本', status: major >= 20 ? 'ok' : 'fail',
-    detail: process.versions.node, action: major >= 20 ? '' : '升级到 Node 20+',
+    id: 'node', label: 'Whistle 运行环境', status: major >= 20 ? 'ok' : 'fail',
+    detail: major >= 20 ? '运行正常' : 'Whistle 使用的 Node 版本过低，需要 Node 20 或以上版本。',
+    action: major >= 20 ? '' : '请使用 Node 20 或以上版本重新启动 Whistle；项目 Node 版本在项目面板单独选择。',
   });
   const workspace = readWorkspace();
   checks.push({
