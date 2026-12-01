@@ -121,7 +121,7 @@ export function bindNodeVersions() {
         managerInstalled = data.installed; savedChoice = data.selected || '';
         projectRuntime.hidden = false;
         projectRuntime.textContent = data.effectiveVersion
-          ? '下次安装与启动使用：Node ' + data.effectiveVersion + (data.selected ? '' : '（自动匹配）')
+          ? '当前的 Node 版本：Node ' + data.effectiveVersion + (data.selected ? '' : '（自动匹配）')
           : '项目 Node 版本不可用：' + (data.runtimeError || '请选择兼容版本');
         projectRuntime.title = '运行中的服务保持原版本；实际安装、启动时会重新检查所选 Node 是否可用。';
         document.querySelector('#node-manager-install').hidden = data.installed;
