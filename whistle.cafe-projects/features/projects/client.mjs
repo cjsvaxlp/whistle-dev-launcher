@@ -260,7 +260,7 @@ function render() {
   const terminalState = active ? 'running'
     : installing || launching || ['starting', 'installing', 'waiting'].includes(startup?.stage) ? 'starting'
     : startup?.stage === 'failed' || info?.installStatus === 'failed' ? 'failed' : 'stopped';
-  showTerminal(info?.name, Boolean(info && (info.active || info.log || installing || launching)), terminalState);
+  showTerminal(info?.name, Boolean(info), terminalState);
   startupResult.hidden = !startupPending;
   startupResult.dataset.stage = startup?.stage || '';
   const message = startupResult.hidden ? '' : startup.message || '';
@@ -378,7 +378,8 @@ async function projectAction(action, pending) {
   busy = true;
   actionErrors.delete(project);
   render();
-  setStatus(pending, 'busy');
+  if (action === 'stop') { setStatus(''); showInfo(pending); }
+  else setStatus(pending, 'busy');
   try {
     let response = await post('./api/' + action + '/' + project, undefined, { workspace });
     let data = await response.json();
@@ -399,9 +400,9 @@ async function projectAction(action, pending) {
       data = await response.json();
     }
     if (!response.ok) throw new Error(data.message || '操作失败。');
-    if (action === 'delete-dependencies') showInfo(data.message);
+    if (action === 'delete-dependencies' || action === 'stop') showInfo(data.message);
     if (selected === project && snapshot?.workspace === workspace) {
-      setStatus(action === 'stop' ? data.message : '');
+      setStatus('');
       const terminalActions = ['start', 'install', 'install-and-start', 'restart-service', 'takeover'];
       if (terminalActions.includes(action)) focusTerminal(project);
     }

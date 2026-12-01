@@ -717,3 +717,39 @@ test('首次 CA 授权取消后保留失败原因，不自动重复授权', asyn
   await context.doctor.showDoctor({ auto: true });
   assert.equal(writes, 1);
 });
+
+
+test('终端停止后清空显示，未启动保持空框，重新启动和失败时展示对应日志', async () => {
+  let data = { workspace: '/work', source: 'panel', pid: 123, lines: ['运行日志'], diagnostics: [], job: null, startup: null };
+  const { context, nodes } = harness('../features/terminal/client.mjs', {
+    location: { search: '?project=demo&workspace=/work&embedded=1' },
+    fetch: async () => ({ ok: true, json: async () => data }),
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(nodes.get('#output').textContent, '运行日志');
+  data = { ...data, source: 'none', pid: null };
+  await context.refresh();
+  assert.equal(nodes.get('#output').textContent, '');
+  assert.equal(nodes.get('#notice').hidden, true);
+  data = { ...data, lines: [] };
+  await context.refresh();
+  assert.equal(nodes.get('#output').textContent, '');
+  data = { ...data, source: 'panel', pid: 456, lines: ['新运行日志'] };
+  await context.refresh();
+  assert.equal(nodes.get('#output').textContent, '新运行日志');
+  data = { ...data, source: 'none', pid: null, lines: ['启动失败原因'], startup: { stage: 'failed' } };
+  await context.refresh();
+  assert.equal(nodes.get('#output').textContent, '启动失败原因');
+});
+
+test('停止进度和成功只通过 Toast 提示，不占据终端上方状态行', async () => {
+  const notices = [];
+  const { context, nodes } = harness('../features/projects/client.mjs', {
+    showInfo: message => notices.push(message),
+    post: async () => ({ ok: true, json: async () => ({ message: '已停止本地服务。' }) }),
+  });
+  vm.runInContext("selected='demo'; snapshot={workspace:'/work'}; render=()=>{}; load=async()=>{};", context);
+  await context.projectAction('stop', '正在停止本地服务…');
+  assert.deepEqual(notices, ['正在停止本地服务…', '已停止本地服务。']);
+  assert.equal(nodes.get('#status').textContent, '');
+});
