@@ -53,6 +53,19 @@
     const value = window.__cafeLoginTargets?.[project];
     return typeof value === 'string' ? targetOf(value) : null;
   }
+  function hasCmsSession() {
+    try { return Boolean(storage?.getItem('Token_berCafe')); } catch { return false; }
+  }
+  function hasNewCmsSession() {
+    try { return Boolean(JSON.parse(storage?.getItem('cybercafe_newcms_user') || '{}').userinfo_newCms?.token); }
+    catch { return false; }
+  }
+  function newCmsDestination(target) {
+    // Let the business /noPower page initialize Pinia and its authorized menus
+    // from the CMS session. Do not copy tokens or skip its permission checks.
+    if (hasNewCmsSession()) return target.url;
+    return new URL(hasCmsSession() ? '/cybercafe-newcms/#/noPower' : '/cybercafe-cms/#/testLogin', ORIGIN).href;
+  }
   function linkProject() {
     try { return new URL(location.href).searchParams.get('__cafe_project') || ''; } catch { return ''; }
   }
@@ -155,20 +168,16 @@
       state.loginSeen = false;
       state.powerReturned = true;
       save();
-      location.replace(target.url);
+      location.replace(target.project === 'newcms' ? newCmsDestination(target) : target.url);
       return;
     }
     if (current === target.project && (current === 'cms' || current === 'newcms')
         && !bootstrap.test(route) && route !== '/' && !state.loginSeen) {
-      let authenticated = true;
-      try {
-        authenticated = current === 'cms' ? Boolean(storage?.getItem('Token_berCafe'))
-          : Boolean(JSON.parse(storage?.getItem('cybercafe_newcms_user') || '{}').userinfo_newCms?.token);
-      } catch { authenticated = false; }
+      const authenticated = current === 'cms' ? hasCmsSession() : hasNewCmsSession();
       if (!authenticated) {
         state.loginSeen = true;
         save();
-        location.replace(new URL('/cybercafe-cms/#/testLogin', ORIGIN).href);
+        location.replace(current === 'newcms' ? newCmsDestination(target) : new URL('/cybercafe-cms/#/testLogin', ORIGIN).href);
         return;
       }
     }
@@ -188,12 +197,12 @@
       }
       state.url = location.href;
       save();
-    } else if (state.loginSeen && current === 'cms' && target.project === 'newcms' && !state.handoff) {
+    } else if (state.loginSeen && current === 'cms' && target.project === 'newcms' && !state.handoff && hasCmsSession()) {
       // CMS login is shared by New CMS. After CMS authenticates, hand off to the
-      // New CMS business page instead of staying on the CMS page.
+      // New CMS session initialization instead of skipping straight to a business page.
       state.handoff = true;
       save();
-      location.replace(target.url);
+      location.replace(newCmsDestination(target));
       return;
     } else if (!state.loginSeen && current === target.project) {
       // Follow normal in-module navigation, so a later login resumes the latest page.
