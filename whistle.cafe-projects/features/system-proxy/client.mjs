@@ -29,7 +29,7 @@ export async function bindProxyMode() {
     selectMode(savedMode);
     browserOption.checked = data.browserEnabled;
     browserOption.disabled = !window.cafeDesktop;
-    control.hidden = window.cafeDesktopPlatform === 'windows' ? false : !data.browserEnabled;
+    control.hidden = !data.browserEnabled;
     document.querySelector('#system-proxy-mode').disabled = !data.supported;
     if (!data.supported) browserTip.textContent = '当前平台不支持自动系统代理，请按下方说明配置扩展。';
     supported = Boolean(window.cafeDesktop);

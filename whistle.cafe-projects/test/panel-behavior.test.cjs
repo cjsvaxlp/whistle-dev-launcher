@@ -582,12 +582,12 @@ for (const message of ['Load failed', 'Failed to fetch']) {
   });
 }
 
-test('Windows 直接显示 Whistle 与浏览器模式，不受 Advanced 隐藏开关影响', async () => {
+test('Windows 与 macOS 一样按 Advanced 显示代理模式', async () => {
   const { context, nodes } = harness('../features/system-proxy/client.mjs', {
     window: { cafeDesktop: true, cafeDesktopPlatform: 'windows', addEventListener() {} },
     fetch: async () => ({ ok: true, json: async () => ({ mode: 'system', supported: true, browserEnabled: false, status: null }) }),
   });
   await context.bindProxyMode();
-  assert.equal(nodes.get('#proxy-mode-picker').hidden, false);
+  assert.equal(nodes.get('#proxy-mode-picker').hidden, true);
   assert.equal(nodes.get('#system-proxy-mode').disabled, false);
 });

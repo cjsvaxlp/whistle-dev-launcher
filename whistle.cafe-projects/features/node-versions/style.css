@@ -1,4 +1,5 @@
 #node-versions {
+  flex-shrink: 0;
   margin: 16px 0 28px;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -67,7 +68,11 @@
 #node-versions .node-install-group summary:hover { background: transparent; }
 #node-versions .node-install-group summary::before { border-color: var(--accent); }
 #node-versions #node-install-options, #node-versions #node-manager-required { padding-top: 14px; }
-#node-versions #node-install-method { margin-bottom: 10px; }
+#node-versions #node-install-method { flex: 0 1 220px; margin: 0; }
+#node-versions .node-install-controls input { flex: 0 1 220px; }
+@media (max-width: 640px) {
+  #node-versions #node-install-method, #node-versions .node-install-controls input { flex: 1 1 100%; }
+}
 #node-versions #node-manager-install { margin-top: 10px; }
 
 #node-versions .node-install-group[open] > summary::before { transform: rotate(45deg); }

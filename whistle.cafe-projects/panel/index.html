@@ -87,8 +87,8 @@
             </div>
             <div id="node-install-options" hidden>
               <label for="node-install-method">安装方式</label>
-              <select id="node-install-method"><option value="matched">按项目要求匹配</option><option value="exact">指定版本号</option></select>
-              <div class="node-controls">
+              <div class="node-controls node-install-controls">
+                <select id="node-install-method"><option value="matched">按项目要求匹配</option><option value="exact">指定版本号</option></select>
                 <input id="node-version-input" maxlength="25" placeholder="版本号，如 22.14.0" aria-label="安装 Node 版本" inputmode="decimal" autocomplete="off" spellcheck="false" hidden>
                 <button class="secondary" id="node-version-install" type="button" hidden>安装指定版本</button>
                 <button class="secondary" id="node-version-match" type="button">匹配并安装</button>

@@ -83,9 +83,10 @@ function windowsScript(script) {
 
 export async function windowsListeners() {
   const script = `
-$ErrorActionPreference = 'SilentlyContinue'
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $ports = @(Get-NetTCPConnection -State Listen | Where-Object {
-  $_.LocalAddress -in @('127.0.0.1', '0.0.0.0', '::')
+  $_.LocalAddress -in @('127.0.0.1', '0.0.0.0', '::', '::1')
 })
 $result = @()
 Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | ForEach-Object {
@@ -122,6 +123,13 @@ function windowsCli(project, engine, workspace) {
   }
 }
 
+export function windowsCommandMatches(commandLine, cli) {
+  const normalize = value => String(value).replaceAll('\\', '/').replace(/^\/\/\?\//, '').toLowerCase();
+  const expected = normalize(cli);
+  const args = String(commandLine).match(/"[^"]*"|[^\s]+/g) || [];
+  return args.some(arg => normalize(arg.replace(/^"|"$/g, '')) === expected);
+}
+
 export async function detectWindows(projects, workspace = readWorkspace()) {
   const locals = {};
   const compat = {};
@@ -139,7 +147,7 @@ export async function detectWindows(projects, workspace = readWorkspace()) {
     const port = Number(row.port);
     if (!port) continue;
     for (const candidate of candidates) {
-      if (!commandLine.includes(candidate.cli)) continue;
+      if (!windowsCommandMatches(commandLine, candidate.cli)) continue;
       if (locals[candidate.project]) continue;
       const served = await servesProject(port, candidate.project, candidate.engine);
       if (served === null) continue;
