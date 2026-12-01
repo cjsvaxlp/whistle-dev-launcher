@@ -60,7 +60,7 @@ export function bindDoctor({ load }) {
     'write-pac': '生成 PAC',
     'link-plugin': '链接插件',
     'clean-legacy': '清理旧规则',
-    sync: '立即同步',
+    sync: '重试同步',
   };
 
   let repairing = false;

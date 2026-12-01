@@ -182,9 +182,9 @@ function render() {
     sync.dataset.state = 'warn';
     syncNow.hidden = false;
   } else if (!snapshot.updatedAt) {
-    sync.textContent = '尚未同步 · Whistle 刚启动或插件未加载';
-    sync.dataset.state = 'warn';
-    syncNow.hidden = false;
+    sync.textContent = '正在自动同步…';
+    sync.dataset.state = '';
+    syncNow.hidden = true;
   } else if (snapshot.stale) {
     sync.textContent = `同步未运行 · 状态更新于 ${ago(snapshot.updatedAt)}`;
     sync.dataset.state = 'warn';
