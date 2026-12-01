@@ -100,7 +100,7 @@ function renderList() {
     button.setAttribute('aria-current', String(project.name === selected));
     const star = document.createElement('span');
     star.className = project.favorite ? 'star on' : 'star';
-    star.textContent = project.favorite ? '★' : '☆';
+    star.setAttribute('aria-hidden', 'true');
     star.title = project.favorite ? '取消收藏' : '收藏';
     star.addEventListener('click', event => {
       event.stopPropagation();
@@ -480,7 +480,7 @@ function renderReadiness(info) {
   for (const [label, done] of [['服务已启动', service && !loadError], ['代理已经开启', rules], ['测试链接已代理到本地资源', confirmed]]) {
     const item = document.createElement('li');
     item.dataset.complete = String(done);
-    item.textContent = (done ? '✓ ' : '○ ') + label;
+    item.textContent = label;
     steps.append(item);
   }
   const error = actionErrors.get(selected);
