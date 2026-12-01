@@ -6,7 +6,7 @@ const { readFileSync } = require('node:fs');
 test('Node 管理选择项目读取一次，保留已保存选择，轮询不重复扫描，取消安装不执行', async () => {
   const elements = new Map(), events = {}, reads = [], writes = [];
   let dependencyVersion = 'v18.20.0';
-  function element() { return { textContent: '', value: '', disabled: false, open: false, listeners: {},
+  function element() { return { textContent: '', value: '', disabled: false, open: false, listeners: {}, dataset: {},
     addEventListener(name, fn) { this.listeners[name] = fn; },
     replaceChildren(...children) { this.children = children; }, append(child) { this.children.push(child); },
     querySelectorAll() { return []; } }; }
@@ -34,7 +34,6 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   panel.listeners.toggle(); await tick();
   assert.equal(reads.length, 1);
   assert.equal(document.querySelector('#node-version-select').value, 'v20.0.0');
-  assert.equal(document.querySelector('#node-dependency-runtime').textContent, '项目依赖安装环境：Node v18.20.0（与当前选择不一致）');
   const save = document.querySelector('#node-version-save');
   const select = document.querySelector('#node-version-select');
   assert.equal(save.hidden, true);
@@ -81,11 +80,9 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   await save.listeners.click();
   assert.deepEqual(switches, ['no', 'no', 'yes']);
   assert.equal(save.hidden, true);
-  assert.match(document.querySelector('#node-dependency-runtime').textContent, /正在安装/);
   dependencyVersion = 'v22.14.0';
   update(); await tick();
-  assert.match(document.querySelector('#node-dependency-runtime').textContent, /Node v22\.14\.0/);
-  assert.equal(reads.length, 2, '依赖安装结束后自动刷新安装版本');
+  assert.equal(reads.length, 2, '依赖安装结束后刷新版本列表');
   const refresh = document.querySelector('#node-version-refresh');
   let prevented = false, stopped = false;
   panel.open = false;
@@ -93,7 +90,19 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   assert.equal(prevented && stopped, true, '图标刷新阻止 summary 的展开和折叠');
   assert.equal(panel.open, false);
   assert.equal(reads.length, 3);
+  const originalFetch = context.fetch;
+  let finishRefresh;
+  context.fetch = path => new Promise(resolve => { finishRefresh = async () => resolve(await originalFetch(path)); });
+  const pendingRefresh = refresh.listeners.click({ preventDefault() {}, stopPropagation() {} });
+  assert.equal(refresh.dataset.refreshing, 'true');
+  assert.equal(refresh.disabled, true);
+  await finishRefresh(); await pendingRefresh;
+  assert.equal(refresh.dataset.refreshing, 'false');
+  assert.equal(refresh.disabled, false);
+  context.fetch = originalFetch;
+  dependencyVersion = undefined;
+  await refresh.listeners.click({ preventDefault() {}, stopPropagation() {} });
+  assert.doesNotMatch(document.querySelector('#node-version-status').textContent, /未确认|安装版本未知/);
   title.textContent = 'cybercafe-other';
   update(); await tick();
-  assert.equal(document.querySelector('#node-dependency-runtime').textContent, '项目依赖安装环境：待读取');
 });

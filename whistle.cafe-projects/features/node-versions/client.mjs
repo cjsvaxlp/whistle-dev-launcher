@@ -4,7 +4,8 @@ export function bindNodeVersions() {
   const panel = document.querySelector('#node-versions');
   const status = document.querySelector('#node-version-status');
   const select = document.querySelector('#node-version-select');
-  const dependencyRuntime = document.querySelector('#node-dependency-runtime');
+  const refresh = document.querySelector('#node-version-refresh');
+  let refreshing = false;
   let installationStage = '';
   let savedChoice = '', managerInstalled = false;
   const method = document.querySelector('#node-install-method');
@@ -14,6 +15,9 @@ export function bindNodeVersions() {
   const path = () => './api/node-versions?' + new URLSearchParams({ project, workspace });
   function controls() {
     for (const button of buttons) button.disabled = busy || confirming || !project;
+    refresh.disabled = busy || confirming || !project;
+    refresh.dataset.refreshing = String(refreshing);
+    refresh.ariaBusy = String(refreshing);
     const ready = loadedRevision === revision;
     select.disabled = busy || !project || !ready;
     const save = document.querySelector('#node-version-save');
@@ -42,7 +46,6 @@ export function bindNodeVersions() {
         project = valid; workspace = event.detail.workspace; revision++;
         savedChoice = ''; managerInstalled = false; method.value = 'matched';
         installationStage = '';
-        dependencyRuntime.textContent = '项目依赖安装环境：待读取';
         document.querySelector('#node-install-panel').open = false;
         document.querySelector('#node-version-input').value = '';
         select.replaceChildren(new Option('自动匹配', ''));
@@ -52,8 +55,7 @@ export function bindNodeVersions() {
       const stage = event.detail.projects?.find(item => item.name === project)?.startup?.stage || '';
       const finished = installationStage === 'installing' && stage !== 'installing';
       installationStage = stage;
-      if (stage === 'installing') dependencyRuntime.textContent = '项目依赖安装环境：正在安装，成功后更新记录';
-      else if (finished) { loadedRevision = -1; if (!busy && project) request(null); }
+      if (finished) { loadedRevision = -1; if (!busy && project) request(null); }
       controls();
     });
   });
@@ -71,7 +73,7 @@ export function bindNodeVersions() {
       : '下载并安装指定 Node 版本到 nvm？不会停止现有项目或删除依赖。'); }
     finally { confirming = false; }
     if (!confirmed || current !== revision) return;
-    busy = true; controls();
+    busy = true; refreshing = !action; controls();
     try {
       if (action === 'save') {
         const target = project, targetWorkspace = workspace, choice = select.value;
@@ -93,7 +95,6 @@ export function bindNodeVersions() {
         if (current === revision) {
           savedChoice = choice;
           installationStage = 'installing';
-          dependencyRuntime.textContent = '项目依赖安装环境：正在安装，成功后更新记录';
           status.textContent = data.message; showInfo(data.message);
           document.dispatchEvent(new CustomEvent('cafe-node-dependencies-installing', { detail: { project: target, workspace: targetWorkspace } }));
         }
@@ -118,16 +119,10 @@ export function bindNodeVersions() {
         for (const item of data.versions) { const option = new Option(item.version + (item.source === 'local' ? '（本机）' : '（nvm）'), item.version); option.title = item.node; if (!item.compatible) { option.textContent += '（不兼容）'; option.disabled = true; } select.append(option); }
         if (data.selected && !data.versions.some(item => item.version === data.selected)) select.append(new Option(data.selected + '（已不存在）', data.selected));
         select.value = data.selected;
-        const installedVersion = data.dependencyStatus?.installedVersion;
-        dependencyRuntime.textContent = installationStage === 'installing'
-          ? '项目依赖安装环境：正在安装，成功后更新记录'
-          : installedVersion ? '项目依赖安装环境：Node ' + installedVersion + (data.dependencyStatus.state === 'mismatch' ? '（与当前选择不一致）' : '')
-            : '项目依赖安装环境：未确认（无有效安装记录）';
         status.textContent = data.installed ? '项目要求：' + (data.requirements.join(' 且 ') || '未声明') + '；切换版本会重新安装依赖，运行中需确认停止。' : '未检测到 nvm，仍可使用兼容的本机 Node；不会自动安装 nvm。';
-        if (data.dependencyStatus) status.textContent += ' ' + data.dependencyStatus.message;
       }
     } catch (error) { if (current === revision) { status.textContent = '操作未完成，请重试。'; showError(error.message); } }
-    finally { busy = false; controls(); if (project && (current !== revision || (loadedRevision !== revision && action))) request(null); }
+    finally { busy = false; refreshing = false; controls(); if (project && (current !== revision || (loadedRevision !== revision && action))) request(null); }
   }
   for (const [id, action] of [['refresh', null], ['save', 'save'], ['install', 'install'], ['manager', 'install-manager'], ['match', 'install-matched']]) {
     const selector = id === 'manager' ? '#node-manager-install' : '#node-version-' + id;

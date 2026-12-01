@@ -399,7 +399,7 @@ async function projectAction(request, response, action, project) {
     }
     const runtime = nodeRuntime(join(readWorkspace(), 'cybercafe-' + project));
     const proof = runtimeProof.check(join(readWorkspace(), 'cybercafe-' + project), runtime);
-    if (proof.state !== 'matched') return json(response, 409, { action: 'reinstall', message: proof.message + ' 需要重新安装依赖后再启动。' });
+    if (proof.state === 'mismatch') return json(response, 409, { action: 'reinstall', message: proof.message + ' 需要重新安装依赖后再启动。' });
     if (restarting) {
       await stopProject(project);
       await runSync();
