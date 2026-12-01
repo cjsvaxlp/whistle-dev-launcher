@@ -27,7 +27,6 @@ const open = document.querySelector('#open');
 const gameChannel = document.querySelector('#game-channel');
 const gameChannelField = document.querySelector('#game-channel-field');
 const takeover = document.querySelector('#takeover');
-const stop = document.querySelector('#stop');
 const restartService = document.querySelector('#restart-service');
 const installPrompt = document.querySelector('#install-prompt');
 const status = document.querySelector('#status');
@@ -227,9 +226,13 @@ function render() {
   const installing = Boolean(info && info.installing);
   const launching = Boolean(info && info.launching);
   const missingDeps = info?.deps?.status === 'missing';
-  start.disabled = !info || busy || active || unmatched || launching || installing || missingDeps;
-  start.textContent = active
-    ? info.compat ? '已在本地运行（兼容）' : '已在本地运行'
+  const stopping = active || Boolean(info?.canStop);
+  start.dataset.action = stopping ? 'stop' : 'start';
+  start.classList.toggle('danger', stopping);
+  start.disabled = !info || busy || launching || installing
+    || (stopping ? !info.canStop : unmatched || missingDeps);
+  start.textContent = stopping
+    ? '停止服务'
     : installing
       ? '安装中…'
       : launching
@@ -259,9 +262,8 @@ function render() {
     delete open.dataset.project;
   }
   takeover.hidden = !info || !(unmatched || info.compat);
-  stop.hidden = !info?.canStop;
   restartService.hidden = !info?.canStop || !active;
-  for (const button of [install, takeover, stop, restartService]) button.disabled = busy || installing || launching;
+  for (const button of [install, takeover, restartService]) button.disabled = busy || installing || launching;
   const terminalState = active ? 'running'
     : installing || launching || ['starting', 'installing', 'waiting'].includes(startup?.stage) ? 'starting'
     : startup?.stage === 'failed' || info?.installStatus === 'failed' ? 'failed' : 'stopped';
@@ -423,10 +425,11 @@ document.addEventListener('cafe-node-dependencies-installing', event => {
   if (selected === event.detail.project && !document.querySelector('#project-page')?.hidden) focusTerminal(selected);
   load();
 });
-start.addEventListener('click', () => projectAction('start', '正在检查依赖并启动…'));
+start.addEventListener('click', () => start.dataset.action === 'stop'
+  ? projectAction('stop', '正在停止本地服务…')
+  : projectAction('start', '正在检查依赖并启动…'));
 install.addEventListener('click', () => projectAction('install', '正在安装依赖…'));
 deleteDependencies.addEventListener('click', () => projectAction('delete-dependencies', '正在检查项目依赖…'));
-stop.addEventListener('click', () => projectAction('stop', '正在停止本地服务…'));
 restartService.addEventListener('click', () => projectAction('restart-service', '正在重启本地服务…'));
 takeover.addEventListener('click', async () => {
   if (!selected || busy) return;
@@ -511,7 +514,11 @@ document.querySelector('#issue-retry').addEventListener('click', () => {
   if (retryAction === 'workspace') return document.querySelector('#save-workspace').click();
   if (retryAction === 'load') return load();
   // 复用原操作入口，保留确认弹窗、安装提示和按钮的可用性判断。
-  const control = { start, install, 'install-and-start': start, stop, 'restart-service': restartService, takeover }[retryAction];
+  if (retryAction === 'stop') {
+    if (!start.disabled) projectAction('stop', '正在停止本地服务…');
+    return;
+  }
+  const control = { start, install, 'install-and-start': start, 'restart-service': restartService, takeover }[retryAction];
   if (control && !control.disabled && !control.hidden) control.click();
 });
 document.querySelector('#issue-doctor').addEventListener('click', () => document.querySelector('#doctor').click());

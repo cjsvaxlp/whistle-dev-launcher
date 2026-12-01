@@ -267,6 +267,9 @@ h1 {
   align-items: center;
 }
 
+.service-actions { display: inline-flex; align-items: center; flex: none; gap: 8px; }
+.action-divider { flex: none; width: 1px; height: 20px; margin-inline: 4px; background: var(--border); }
+
 .start {
   padding: 7px 12px;
   border: 1px solid var(--accent);
@@ -276,6 +279,8 @@ h1 {
   font: inherit;
   cursor: pointer;
 }
+
+.start.danger { border-color: var(--destructive); background: var(--destructive); }
 
 .start:disabled {
   border-color: var(--control-border);

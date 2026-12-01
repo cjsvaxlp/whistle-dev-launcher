@@ -770,3 +770,30 @@ test('启动进度仅用 Toast，同一持续状态轮询去重，下一次启�
   assert.equal(nodes.get('#status').textContent, '');
   assert.equal(notices.at(-1), '正在启动服务…');
 });
+
+
+test('启停共用按钮，运行后直接停止，停止成功后恢复启动，不新增确认', async () => {
+  let active = false;
+  const actions = [];
+  const { context, nodes } = harness('../features/projects/client.mjs', {
+    fetch: async () => ({ ok: true, json: async () => ({ workspace: '/work', proxyEnabled: true,
+      projects: [{ name: 'demo', active, canStop: active, deps: { status: 'ready' }, url: 'http://localhost/' }] }) }),
+    post: async path => {
+      actions.push(path);
+      active = path.includes('/start/');
+      return { ok: true, json: async () => ({ message: '已提交' }) };
+    },
+    confirmAction: () => { throw new Error('停止不需要确认'); },
+  });
+  await context.load();
+  const button = nodes.get('#start');
+  assert.equal(button.textContent, '启动服务');
+  await button.click();
+  assert.equal(button.textContent, '停止服务');
+  assert.equal(button.dataset.action, 'stop');
+  assert.equal(button.disabled, false);
+  await button.click();
+  assert.equal(button.textContent, '启动服务');
+  assert.equal(button.dataset.action, 'start');
+  assert.deepEqual(actions, ['./api/start/demo', './api/stop/demo']);
+});

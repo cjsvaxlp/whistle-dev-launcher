@@ -77,12 +77,13 @@
         <div class="actions"><button class="secondary" id="issue-retry" type="button">重试</button><button class="secondary" id="issue-doctor" type="button">检查环境</button><button class="secondary" id="issue-log" type="button">查看终端</button></div>
       </div>
       <div class="actions">
-        <button class="start" id="start" type="button" disabled>启动服务</button>
+        <div class="service-actions" role="group" aria-label="服务操作">
+          <button class="start" id="start" type="button" disabled>启动服务</button>
+          <button class="secondary primary" id="restart-service" type="button" hidden>重启服务</button>
+          <span class="action-divider" aria-hidden="true"></span>
+        </div>
         <button class="secondary" id="install" type="button" hidden>安装依赖</button>
-        <button class="secondary danger" id="delete-dependencies" type="button" hidden>删除依赖</button>
         <a class="secondary" id="open" target="_blank" rel="noreferrer" hidden>打开项目页面</a>
-        <button class="secondary danger" id="stop" type="button" hidden>停止服务</button>
-        <button class="secondary primary" id="restart-service" type="button" hidden>重启服务</button>
         <button class="secondary primary" id="takeover" type="button" hidden>接管并重启</button>
         <button class="secondary" id="rules" type="button">查看规则</button>
         <details id="node-version-menu" class="node-version-menu" hidden>
@@ -93,6 +94,7 @@
             <button id="open-node-versions" type="button">安装与管理…</button>
           </div>
         </details>
+        <button class="secondary danger" id="delete-dependencies" type="button" hidden>删除依赖</button>
       </div>
       <p class="status" id="status" role="status"></p>
       <label class="game-channel" id="game-channel-field" hidden>
