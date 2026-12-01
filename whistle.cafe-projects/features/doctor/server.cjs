@@ -27,7 +27,9 @@ async function globalPluginTarget() {
   try {
     const npm = npmCliPath();
     const args = ['root', '-g'];
-    const { stdout } = await run(isWindows ? POWERSHELL : npm, isWindows ? windowsCommand(npm, args) : args, {
+    const npmCli = join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
+    const direct = isWindows && existsSync(npmCli);
+    const { stdout } = await run(direct ? process.execPath : isWindows ? POWERSHELL : npm, direct ? [npmCli, ...args] : isWindows ? windowsCommand(npm, args) : args, {
       encoding: 'utf8', timeout: 5000, windowsHide: true,
     });
     const root = stdout.trim();
@@ -224,7 +226,7 @@ async function fix(request, response, action) {
     }
     if (action === 'open-ca') {
       const target = origin + '/#https';
-      if (isWindows) await run('cmd', ['/c', 'start', '', target]);
+      if (isWindows) await run(POWERSHELL, windowsCommand('Start-Process', [target]), { timeout: 8000, windowsHide: true });
       else await run(process.platform === 'darwin' ? '/usr/bin/open' : 'xdg-open', [target]);
       json(response, 200, { message: '已打开 Whistle 的 HTTPS 页面，请按页面提示安装并信任证书。' });
       return;

@@ -15,7 +15,7 @@ function handleReport(request, response) {
       response.setHeader('Content-Type', asset[1] + '; charset=utf-8');
       const body = readFileSync(join(__dirname, '../badge', asset[0]), 'utf8');
       return response.end(asset[0] === 'badge.js'
-        ? readFileSync(join(__dirname, '../badge/timing.js'), 'utf8') + '\n' + body : body);
+        ? readFileSync(join(__dirname, '../badge/timing.js'), 'utf8') + '\nwindow.__cafeBadgeStyles = ' + JSON.stringify(readFileSync(join(__dirname, '../badge/badge.css'), 'utf8')) + ';\n' + body : body);
     }
     if (url.origin !== 'https://cloudgametest2.migufun.com:18443' || url.pathname !== '/__cafe/confirm') {
       return json(response, 404, { message: '接口不存在。' });

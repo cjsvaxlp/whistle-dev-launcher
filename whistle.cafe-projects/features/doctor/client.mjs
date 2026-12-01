@@ -8,11 +8,15 @@ const doctorList = document.querySelector('#doctor-list');
 
 let doctorRequest;
 export function readDoctor() {
-  if (!doctorRequest) doctorRequest = fetch('./api/doctor', { cache: 'no-store' })
+  if (!doctorRequest) doctorRequest = fetch('./api/doctor', { cache: 'no-store', signal: AbortSignal.timeout(30000) })
     .then(async response => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || '检查失败。');
       return data;
+    }).catch(error => {
+      if (/Load failed|Failed to fetch|fetch failed|NetworkError/i.test(error.message || '')) throw new Error('体检连接中断，请确认本机 Whistle 正在运行后重新体检。');
+      if (error.name === 'TimeoutError') throw new Error('体检超时，请稍后重新体检。');
+      throw error;
     }).finally(() => { doctorRequest = null; });
   return doctorRequest;
 }

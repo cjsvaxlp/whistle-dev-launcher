@@ -473,7 +473,11 @@ function renderReadiness(info) {
   const issue = document.querySelector('#project-issue');
   issue.hidden = !detail;
   document.querySelector('#issue-title').textContent = snapshot.workspaceUnavailable ? '项目目录已失效' : snapshot.connectionUnavailable ? '本机面板连接中断' : loadError ? '项目列表读取失败' : error || failed ? '项目操作未完成' : info?.installStatus === 'failed' ? '依赖安装失败' : '代理规则未就绪';
-  document.querySelector('#issue-detail').textContent = typeof detail === 'string' ? detail : '同步状态已过期，请在环境体检中检查并同步规则。';
+  const issueDetail = document.querySelector('#issue-detail');
+  issueDetail.title = typeof detail === 'string' ? detail : '';
+  issueDetail.textContent = typeof detail === 'string' && /Command failed:|spawn .*ENOENT|Error:.*[A-Z]:\\/i.test(detail)
+    ? '后台检查执行失败，请点击重试或检查环境；完整错误可在此提示的悬浮说明中查看。'
+    : typeof detail === 'string' ? detail : '同步状态已过期，请在环境体检中检查并同步规则。';
   retryAction = loadError || (!error && !failed && info?.installStatus !== 'failed') ? 'load' : error?.action || (info?.installStatus === 'failed' ? 'install' : 'start');
   if (snapshot.workspaceUnavailable) retryAction = 'workspace';
   const retry = document.querySelector('#issue-retry');
