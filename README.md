@@ -152,8 +152,8 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/badge/` | 测试页环境徽标；`timing.js` 统一刷新周期和确认有效期，页面隐藏时暂停轮询，从前进后退缓存恢复时重启。 |
 | `features/proxy/` | 服务检测、规则同步和浏览器访问确认。 |
 | `features/startup/` | 启动进度、失败原因和超时。 |
-| `features/dependencies/` | 依赖安装、任务状态和安装后启动。 |
-| `features/node-versions/` | 独立管理 nvm 检测、用户确认后的安装、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
+| `features/dependencies/` | 依赖安装、任务状态、安装后启动，以及 `remove.cjs` 中仅删除当前项目 node_modules 的能力。 |
+| `features/node-versions/` | 独立管理项目 Node 页面导航、nvm 检测、用户确认后的安装、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
 | `features/runtime/` | 按项目约束选择 Node 和包管理器。 |
 | `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求，插件断连时停止托管服务；`run-log.cjs` 保留日志写入能力及旧包装入口。 |
 | `features/cleanup/` | 手动清理生成文件、临时状态和日志；`generated.json` 是桌面退出与手动清理共用的白名单。 |
@@ -195,7 +195,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 
 移动模块时同步检查引用、静态资源映射和打包入口。其他协作约定见 [AGENTS.md](AGENTS.md)。
 
-项目详情中的「Node 版本管理」优先复用已安装 nvm 和本机兼容版本，不再强制安装 nvm。macOS 自动安装使用 nvm 官方安装程序（不写 shell profile）；Windows 使用 winget 安装与当前目录适配兼容的 nvm-windows 1.2.2 软件包，安装后需重新打开工具加载环境变量。缺少 winget 时请从 nvm-windows 官方仓库安装后重试。版本管理操作只在点击时执行；不自动卸载 Node、修改业务仓库声明、删除依赖或重启项目。
+项目面板通过「Node 版本管理 ›」进入应用内独立页面（`features/node-versions/page.mjs` 管理导航），页面显示当前项目，支持返回项目及浏览器前进/后退；进入或离开不会中断后台安装。工作区变化时返回主面板，避免操作错误项目。版本管理优先复用已安装 nvm 和本机兼容版本，不再强制安装 nvm。macOS 自动安装使用 nvm 官方安装程序（不写 shell profile）；Windows 使用 winget 安装与当前目录适配兼容的 nvm-windows 1.2.2 软件包，安装后需重新打开工具加载环境变量。缺少 winget 时请从 nvm-windows 官方仓库安装后重试。版本管理操作只在点击时执行；不自动卸载 Node、修改业务仓库声明、删除依赖或重启项目。
 
 安装方式参考：[nvm 官方安装说明](https://github.com/nvm-sh/nvm#installing-and-updating)、[nvm-windows 1.2.2 官方包清单](https://github.com/microsoft/winget-pkgs/blob/master/manifests/c/CoreyButler/NVMforWindows/1.2.2/CoreyButler.NVMforWindows.installer.yaml)。
 
@@ -204,3 +204,5 @@ Node 管理先识别已有用户/全局 nvm；无 nvm 时可直接使用本机�
 Windows 系统代理通过 `desktop/src/system_proxy/windows.rs` 和 `windows.ps1` 管理当前用户的 WinINet PAC（仅测试域名进入 Whistle）。原始配置持久备份，退出/切换浏览器模式恢复；其他软件后续修改代理时停止自动覆盖，面板提供重新接管。手动安装或外部启动的 Whistle 继续复用，不因退出工具而自动终止。
 
 不记录依赖安装时的 Node 版本，不依据历史安装记录拦截启动；缺少依赖时仍按原流程安装，安装失败不继续启动。“切换版本并重新安装依赖”会提交当前项目的依赖安装；项目运行中先二次确认停止终端和服务，取消不改变版本或服务，安装结束后由用户手动启动。不切换全局 Node 或 Whistle。
+
+主面板“删除依赖”仅删除当前项目的 `node_modules`，保留源码及锁文件。操作前确认；项目运行时先停止其服务，停止失败不删除。安装、启动、退出或切换工作区期间禁止并发删除，删除后可通过安装依赖或启动入口重新安装。

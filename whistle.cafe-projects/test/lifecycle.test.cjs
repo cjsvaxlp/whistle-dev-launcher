@@ -107,7 +107,7 @@ test('panel lifecycle, install guard, and project log cleanup', {
   const post = (path, key = token) => fetch(base + path, { method: 'POST', headers: { 'X-Cafe-Token': key } });
   const project = async name => (await (await get('/api/projects')).json()).projects.find(item => item.name === name);
 
-  for (const asset of ['client.mjs', 'style.css']) assert.equal((await get('/features/node-versions/' + asset)).status, 200);
+  for (const asset of ['client.mjs', 'page.mjs', 'style.css']) assert.equal((await get('/features/node-versions/' + asset)).status, 200);
   const nodePath = '/api/node-versions?' + new URLSearchParams({ project: 'demo', workspace });
   const nodeResponse = await get(nodePath);
   assert.equal(nodeResponse.status, 200);
@@ -179,6 +179,22 @@ test('panel lifecycle, install guard, and project log cleanup', {
   for (let checks = 0; checks < 40 && (await project('missing')).startup.stage !== 'failed'; checks++) await delay(50);
   assert.equal((await project('missing')).startup.stage, 'failed');
   assert.equal(terminalLaunches.length, 1, '切换后安装失败不得自动启动');
+
+  const modules = join(workspace, 'cybercafe-missing/node_modules/sentinel');
+  const lockfile = join(workspace, 'cybercafe-missing/package-lock.json');
+  write(modules, 'dependency'); write(lockfile, '{}');
+  const deletePreview = await post('/api/delete-dependencies/missing');
+  assert.equal(deletePreview.status, 409);
+  assert.equal((await deletePreview.json()).action, 'confirm-delete-dependencies');
+  assert.equal(existsSync(modules), true, '未确认不删除');
+  assert.equal((await post('/api/delete-dependencies/missing', 'bad')).status, 403);
+  const deleted = await fetch(base + '/api/delete-dependencies/missing', { method: 'POST',
+    headers: { 'X-Cafe-Token': token, 'X-Cafe-Workspace': encodeURIComponent(workspace) },
+    body: new URLSearchParams({ confirmed: 'yes' }) });
+  assert.equal(deleted.status, 200, await deleted.text());
+  assert.equal(existsSync(modules), false);
+  assert.equal(existsSync(lockfile), true);
+  assert.equal(existsSync(join(workspace, 'cybercafe-missing/package.json')), true);
 
   assert.equal((await post('/api/install-and-start/alternate')).status, 200);
   for (let checks = 0; checks < 40 && terminalLaunches.length < 2; checks++) await delay(50);

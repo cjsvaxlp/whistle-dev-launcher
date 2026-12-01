@@ -132,5 +132,6 @@ export function bindNodeVersions() {
     });
   }
   panel.addEventListener('toggle', () => { if (panel.open && loadedRevision !== revision) request(null); });
+  document.addEventListener('cafe-node-page-open', () => { if (loadedRevision !== revision) request(null); });
   controls();
 }

@@ -38,6 +38,62 @@ function harness(file, extra = {}) {
   return { context, nodes, document, values };
 }
 
+test('Node 独立页面保留项目和窗口参数，返回及工作区切换恢复主面板', async () => {
+  const location = { href: 'http://localhost/?desktop_pid=42&doctor=0', hash: '' };
+  const listeners = {};
+  const stack = [];
+  const history = {
+    state: null,
+    replaceState(state, _, url) { this.state = state; location.href = String(url); location.hash = new URL(url).hash; },
+    pushState(state, _, url) { stack.push([location.href, this.state]); this.replaceState(state, _, url); },
+    back() { const [url, state] = stack.pop(); this.replaceState(state, '', url); listeners.popstate(); },
+  };
+  const { context, nodes, document } = harness('../features/node-versions/page.mjs', {
+    URL, location, history, queueMicrotask,
+    window: { addEventListener(name, handler) { listeners[name] = handler; } },
+  });
+  context.bindNodeVersionsPage();
+  document.querySelector('#node-version-page').hidden = true;
+  document.querySelector('#title').textContent = 'cybercafe-demo';
+  const update = workspace => document.listeners['cafe-projects-updated']({ detail: { workspace, projects: [{ name: 'demo' }] } });
+  update('/work'); await new Promise(resolve => setImmediate(resolve));
+  await nodes.get('#open-node-versions').click();
+  assert.equal(nodes.get('#project-page').hidden, true);
+  assert.equal(nodes.get('#node-version-page').hidden, false);
+  assert.equal(new URL(location.href).searchParams.get('desktop_pid'), '42');
+  assert.equal(new URL(location.href).searchParams.get('project'), 'demo');
+  assert.equal(nodes.get('#node-page-project').textContent, 'cybercafe-demo');
+  await nodes.get('#node-page-back').click();
+  assert.equal(nodes.get('#project-page').hidden, false);
+  await nodes.get('#open-node-versions').click();
+  update('/other'); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(nodes.get('#node-version-page').hidden, true);
+  assert.equal(nodes.get('#project-page').hidden, false);
+});
+
+test('删除依赖取消不提交删除，确认后仅操作原项目工作区', async () => {
+  for (const accepted of [false, true]) {
+    const requests = [];
+    const { context } = harness('../features/projects/client.mjs', {
+      confirmAction: async () => accepted,
+      post: async (path, body, options) => {
+        requests.push({ path, body, options });
+        return body
+          ? { ok: true, json: async () => ({ message: '已删除' }) }
+          : { status: 409, ok: false, json: async () => ({ action: 'confirm-delete-dependencies', message: '删除当前项目依赖？' }) };
+      },
+    });
+    vm.runInContext("selected='demo'; snapshot={workspace:'/work'}; render=()=>{}; load=async()=>{};", context);
+    await context.projectAction('delete-dependencies', '检查中');
+    assert.equal(requests.length, accepted ? 2 : 1);
+    if (accepted) {
+      assert.equal(requests[1].path, './api/delete-dependencies/demo');
+      assert.equal(requests[1].body.get('confirmed'), 'yes');
+      assert.equal(requests[1].options.workspace, '/work');
+    }
+  }
+});
+
 test('接管失败后的重试保留原确认弹窗，取消不会请求后台', async () => {
   let confirmations = 0;
   let requests = 0;

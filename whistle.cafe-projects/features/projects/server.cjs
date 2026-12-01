@@ -344,6 +344,21 @@ async function projectAction(request, response, action, project) {
     }
     await runSync();
     const entry = stateEntry(project);
+    if (action === 'delete-dependencies') {
+      let raw = '';
+      for await (const chunk of request) { raw += chunk; if (raw.length > 4096) throw new Error('请求过大。'); }
+      const running = entry && await pidMatches(entry, project);
+      if (entry && isRunning(Number(entry.pid)) && !running) throw new Error('无法确认项目进程归属，请先停止项目后再删除依赖。');
+      if (new URLSearchParams(raw).get('confirmed') !== 'yes') return json(response, 409, {
+        action: 'confirm-delete-dependencies',
+        message: (running ? '将停止当前项目正在运行的终端和服务，并删除依赖。' : '确定删除当前项目的依赖？若项目开始运行，会先停止当前项目终端和服务。') + '仅删除 node_modules，保留源码和锁文件；下次启动需重新安装依赖。',
+      });
+      if (running) { await stopProject(project); await runSync(); }
+      await require('../dependencies/remove.cjs').removeDependencies(join(readWorkspace(), 'cybercafe-' + project));
+      clearStartup(project);
+      await runSync();
+      return json(response, 200, { message: '已删除当前项目依赖。' });
+    }
     if (action === 'switch-node') {
       let raw = '';
       for await (const chunk of request) { raw += chunk; if (raw.length > 4096) throw new Error('请求过大。'); }

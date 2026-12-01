@@ -66,10 +66,47 @@
     <section class="project-card">
       <h1 id="title">选择项目</h1>
       <p class="meta" id="meta">在左侧选择项目后，可以启动本地开发服务。</p>
-      <details id="node-versions">
+      <button class="secondary" id="open-node-versions" type="button" disabled>Node 版本管理 <span aria-hidden="true">›</span></button>
+      <div class="readiness" id="readiness" hidden aria-live="polite">
+        <ol id="readiness-steps" aria-label="本地调试准备状态"></ol>
+      </div>
+      <div class="issue" id="project-issue" hidden aria-live="polite">
+        <b id="issue-title"></b><p id="issue-detail"></p>
+        <div class="actions"><button class="secondary" id="issue-retry" type="button">重试</button><button class="secondary" id="issue-doctor" type="button">检查环境</button><button class="secondary" id="issue-log" type="button">查看终端</button></div>
+      </div>
+      <div class="actions">
+        <button class="start" id="start" type="button" disabled>启动服务</button>
+        <button class="secondary" id="install" type="button" hidden>安装依赖</button>
+        <button class="secondary danger" id="delete-dependencies" type="button" hidden>删除依赖</button>
+        <a class="secondary" id="open" target="_blank" rel="noreferrer" hidden>打开项目页面</a>
+        <button class="secondary danger" id="stop" type="button" hidden>停止服务</button>
+        <button class="secondary primary" id="restart-service" type="button" hidden>重启服务</button>
+        <button class="secondary primary" id="takeover" type="button" hidden>接管并重启</button>
+        <button class="secondary" id="rules" type="button">查看规则</button>
+      </div>
+      <div class="startup-result" id="startup-result" hidden>
+        <span id="startup-status" role="status"></span>
+      </div>
+      <p class="status" id="status" role="status"></p>
+      <label class="game-channel" id="game-channel-field" hidden>
+        渠道编码
+        <input class="search" id="game-channel" type="text" maxlength="80" pattern="[A-Za-z0-9_\-]+" placeholder="输入客户端使用的 channelCode">
+      </label>
+      <p class="note" id="project-entry-note" hidden></p>
+      <div class="inline-terminal" id="inline-terminal" hidden>
+        <iframe id="terminal-frame" title="当前项目终端"></iframe>
+      </div>
+    </section>
+  </div>
+  <section id="node-version-page" class="project-card" aria-labelledby="node-page-title" hidden>
+    <header class="node-page-header">
+      <button class="secondary" id="node-page-back" type="button">‹ 返回项目</button>
+      <div><h1 id="node-page-title">Node 版本管理</h1><p id="node-page-project"></p></div>
+    </header>
+      <details id="node-versions" open>
         <summary>
-          <span class="node-heading">Node 版本管理</span>
-          <button class="secondary" id="node-version-refresh" type="button" aria-label="刷新 Node 版本与依赖安装记录" title="刷新 Node 版本与依赖安装记录">
+          <span class="node-heading">项目运行环境</span>
+          <button class="secondary" id="node-version-refresh" type="button" aria-label="刷新 Node 版本" title="刷新 Node 版本">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 1-2.34-4.66L20 8"/><path d="M20 3v5h-5"/></svg>
           </button>
         </summary>
@@ -102,36 +139,8 @@
           </details>
         </div>
       </details>
-      <div class="readiness" id="readiness" hidden aria-live="polite">
-        <ol id="readiness-steps" aria-label="本地调试准备状态"></ol>
-      </div>
-      <div class="issue" id="project-issue" hidden aria-live="polite">
-        <b id="issue-title"></b><p id="issue-detail"></p>
-        <div class="actions"><button class="secondary" id="issue-retry" type="button">重试</button><button class="secondary" id="issue-doctor" type="button">检查环境</button><button class="secondary" id="issue-log" type="button">查看终端</button></div>
-      </div>
-      <div class="actions">
-        <button class="start" id="start" type="button" disabled>启动服务</button>
-        <button class="secondary" id="install" type="button" hidden>安装依赖</button>
-        <a class="secondary" id="open" target="_blank" rel="noreferrer" hidden>打开项目页面</a>
-        <button class="secondary danger" id="stop" type="button" hidden>停止服务</button>
-        <button class="secondary primary" id="restart-service" type="button" hidden>重启服务</button>
-        <button class="secondary primary" id="takeover" type="button" hidden>接管并重启</button>
-        <button class="secondary" id="rules" type="button">查看规则</button>
-      </div>
-      <div class="startup-result" id="startup-result" hidden>
-        <span id="startup-status" role="status"></span>
-      </div>
-      <p class="status" id="status" role="status"></p>
-      <label class="game-channel" id="game-channel-field" hidden>
-        渠道编码
-        <input class="search" id="game-channel" type="text" maxlength="80" pattern="[A-Za-z0-9_\-]+" placeholder="输入客户端使用的 channelCode">
-      </label>
-      <p class="note" id="project-entry-note" hidden></p>
-      <div class="inline-terminal" id="inline-terminal" hidden>
-        <iframe id="terminal-frame" title="当前项目终端"></iframe>
-      </div>
-    </section>
-  </div>
+    <p class="node-page-footnote">依赖安装在后台执行，返回项目面板可查看安装日志，不会中断任务。</p>
+  </section>
 </main>
 <dialog id="rule-dialog" aria-labelledby="rule-title">
   <header class="modal-head">

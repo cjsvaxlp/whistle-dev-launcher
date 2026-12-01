@@ -22,6 +22,7 @@ const cmsEntryNotes = {
 };
 const start = document.querySelector('#start');
 const install = document.querySelector('#install');
+const deleteDependencies = document.querySelector('#delete-dependencies');
 const open = document.querySelector('#open');
 const gameChannel = document.querySelector('#game-channel');
 const gameChannelField = document.querySelector('#game-channel-field');
@@ -229,6 +230,8 @@ function render() {
         : '启动服务';
 
   install.hidden = !info || info.deps.status === 'ready' || installing || active || unmatched;
+  deleteDependencies.hidden = !info;
+  deleteDependencies.disabled = busy || installing || launching || unmatched;
   install.textContent = info && info.deps.status === 'stale' ? '重新安装依赖' : '安装依赖';
   const cmsEntryNoteText = Object.hasOwn(cmsEntryNotes, info?.name) ? cmsEntryNotes[info.name] : '';
   const portalEntryNoteText = Object.hasOwn(portalEntryNotes, info?.name) ? portalEntryNotes[info.name] : '';
@@ -378,6 +381,12 @@ async function projectAction(action, pending) {
   try {
     let response = await post('./api/' + action + '/' + project, undefined, { workspace });
     let data = await response.json();
+    if (action === 'delete-dependencies' && response.status === 409 && data.action === 'confirm-delete-dependencies') {
+      if (!await confirmAction(data.message, { title: '删除项目依赖', label: '删除依赖' })) return;
+      if (snapshot?.workspace !== workspace) return;
+      response = await post('./api/delete-dependencies/' + project, new URLSearchParams({ confirmed: 'yes' }), { workspace });
+      data = await response.json();
+    }
     if (action === 'start' && response.status === 409 && data.action === 'install') {
       if (!(await confirmInstall())) {
         if (selected === project && snapshot?.workspace === workspace) setStatus('');
@@ -389,6 +398,7 @@ async function projectAction(action, pending) {
       data = await response.json();
     }
     if (!response.ok) throw new Error(data.message || '操作失败。');
+    if (action === 'delete-dependencies') showInfo(data.message);
     if (selected === project && snapshot?.workspace === workspace) {
       setStatus(action === 'stop' ? data.message : '');
       const terminalActions = ['start', 'install', 'install-and-start', 'restart-service', 'takeover'];
@@ -411,6 +421,7 @@ document.addEventListener('cafe-node-dependencies-installing', event => {
 });
 start.addEventListener('click', () => projectAction('start', '正在检查依赖并启动…'));
 install.addEventListener('click', () => projectAction('install', '正在安装依赖…'));
+deleteDependencies.addEventListener('click', () => projectAction('delete-dependencies', '正在检查项目依赖…'));
 stop.addEventListener('click', () => projectAction('stop', '正在停止本地服务…'));
 restartService.addEventListener('click', () => projectAction('restart-service', '正在重启本地服务…'));
 takeover.addEventListener('click', async () => {
