@@ -43,7 +43,8 @@ let busy = false;
 let listKey = '';
 let loadError = '';
 let query = '';
-let favoritesOnly = false;
+let favoritesOnly = localStorage.getItem('cafe-favorites-only') === 'true';
+onlyFav.checked = favoritesOnly;
 
 function ago(iso) {
   const ms = Date.now() - Date.parse(iso);
@@ -463,6 +464,7 @@ search.addEventListener('input', () => {
 });
 onlyFav.addEventListener('change', () => {
   favoritesOnly = onlyFav.checked;
+  localStorage.setItem('cafe-favorites-only', String(favoritesOnly));
   render();
 });
 

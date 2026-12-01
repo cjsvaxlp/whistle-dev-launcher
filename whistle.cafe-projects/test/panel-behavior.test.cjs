@@ -38,6 +38,21 @@ function harness(file, extra = {}) {
   return { context, nodes, document, values };
 }
 
+test('只看收藏的勾选和取消在重新打开面板后恢复', () => {
+  const values = new Map();
+  const localStorage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
+  let panel = harness('../features/projects/client.mjs', { localStorage });
+  assert.equal(panel.nodes.get('#only-fav').checked, false);
+  for (const checked of [true, false]) {
+    vm.runInContext('render=()=>{};', panel.context);
+    panel.nodes.get('#only-fav').checked = checked;
+    panel.nodes.get('#only-fav').listeners.change();
+    panel = harness('../features/projects/client.mjs', { localStorage });
+    assert.equal(panel.nodes.get('#only-fav').checked, checked);
+    assert.equal(vm.runInContext('favoritesOnly', panel.context), checked);
+  }
+});
+
 test('删除依赖取消不提交删除，确认后仅操作原项目工作区', async () => {
   for (const accepted of [false, true]) {
     const requests = [];
