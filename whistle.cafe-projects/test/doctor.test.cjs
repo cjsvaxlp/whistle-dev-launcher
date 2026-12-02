@@ -13,13 +13,14 @@ for (const platform of ['darwin', 'win32']) {
     const context = vm.createContext({
       process: { platform, versions: process.versions }, Buffer, AbortSignal,
       module: { exports: {} },
-      fetch: async () => ({ json: async () => ({ value: { selected: true } }) }),
+      fetch: async () => ({ ok: true, status: 200, json: async () => ({ value: { selected: true } }) }),
       require(name) {
         if (name.startsWith('node:')) return require(name);
         if (name.endsWith('/config.cjs')) return { readWorkspace: () => '/deleted/project', origin: 'http://localhost:8899', ruleName: 'Cafe', isWindows: platform === 'win32' };
         if (name.endsWith('/projects/store.cjs')) return { readState: () => null, listProjects() { throw Object.assign(new Error('ENOENT scandir'), { workspaceUnavailable: true }); } };
         if (name.endsWith('/launcher.cjs')) return { depInfo() { assert.fail('不得扫描已删除工作区的依赖'); } };
         if (name.endsWith('/mode.cjs')) return { modeSnapshot: () => ({ mode: 'browser' }) };
+        if (name === '../proxy/whistle-api.cjs') return { readWhistleRule: (origin, rule) => require('../features/proxy/whistle-api.cjs').readWhistleRule(origin, rule, context.fetch) };
         if (name === './proxy-checks.cjs') return { proxyChecks: () => [] };
         return {};
       },
@@ -30,6 +31,7 @@ for (const platform of ['darwin', 'win32']) {
     assert.equal(result.checks.find(item => item.id === 'workspace').status, 'fail');
     assert.match(result.checks.find(item => item.id === 'workspace').detail, /重新选择/);
     assert.equal(result.checks.find(item => item.id === 'deps').status, 'unknown');
+    assert.equal(result.checks.find(item => item.id === 'rule').status, 'ok');
     assert.doesNotMatch(JSON.stringify(result), /ENOENT|scandir/);
   });
 }

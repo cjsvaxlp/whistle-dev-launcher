@@ -150,7 +150,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/whistle/` | Whistle 重启、规则查询与代理关闭清理。 |
 | `features/window-controls/` | 桌面工具栏拖动和 Windows 窗口按钮。 |
 | `features/badge/` | 测试页环境徽标；`timing.js` 统一刷新周期和确认有效期，页面隐藏时暂停轮询，从前进后退缓存恢复时重启。 |
-| `features/proxy/` | 服务检测、规则同步和浏览器访问确认。 |
+| `features/proxy/` | 服务检测、规则同步和浏览器访问确认；`whistle-api.cjs` 统一兼容单条规则与规则列表读取接口，仅访问工具托管规则。 |
 | `features/startup/` | 启动进度、失败原因和超时。 |
 | `features/dependencies/` | 依赖安装、任务状态、安装后启动，以及 `remove.cjs` 中仅删除当前项目 node_modules 的能力。 |
 | `features/node-versions/` | 项目 Node 版本菜单、安装弹窗、nvm 检测、用户确认后的安装、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
@@ -180,7 +180,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `desktop/src/window/` | 窗口、原生按钮、导航与下载范围。 |
 | `desktop/src/lifecycle/` | 两端共用的串行退出流程；`generated.rs` 按白名单清理运行产物，保留用户配置；清理失败时保留应用重试。 |
 | `desktop/src/services/` | 共用服务流程；仅环境查找和进程操作保留平台差异，嵌入脚本按需安装 Whistle。 |
-| `desktop/src/system_proxy/` | macOS PAC 接管与恢复；`session.rs` 连接应用子进程并处理断连、30 秒授权超时及原生重试弹框，`session.swift` 复用原生授权会话，保留其他代理设置，不安装特权服务。 |
+| `desktop/src/system_proxy/` | macOS PAC 接管与恢复；`session.rs` 连接应用子进程，断连后重建会话并最多重试一次，处理 30 秒授权超时及原生重试弹框，`session.swift` 复用原生授权会话，保留其他代理设置，不安装特权服务。 |
 | `desktop/capabilities/` | 仅向本机面板授予窗口操作、选择目录及安全退出权限。 |
 | `desktop/ui/` | 连接异常页面。 |
 | `desktop/icons/` | 应用与 Dock 图标同步 PNG 和 ICNS；菜单栏使用独立的 `tray-template.svg` 源图与 `tray-template.png` 单色模板，修改时同步。 |

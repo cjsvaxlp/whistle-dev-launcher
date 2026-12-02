@@ -348,18 +348,7 @@ function unreachable() {
 }
 
 async function readRule() {
-  let response;
-  try {
-    response = await fetch(
-      `${whistleOrigin}/cgi-bin/rules/value?name=${encodeURIComponent(RULE_NAME)}`,
-      { signal: AbortSignal.timeout(3000) },
-    );
-  } catch {
-    throw unreachable();
-  }
-  if (!response.ok) throw new Error(`Whistle 未响应（HTTP ${response.status}），请确认代理已启动。`);
-  const data = await response.json();
-  return data && data.value ? data.value : null;
+  return require('./whistle-api.cjs').readWhistleRule(whistleOrigin, RULE_NAME);
 }
 
 async function writeRule(value, enabled) {

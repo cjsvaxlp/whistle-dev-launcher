@@ -187,21 +187,17 @@ async function doctor() {
   }
 
   try {
-    const response = await fetch(
-      `${origin}/cgi-bin/rules/value?name=${encodeURIComponent(ruleName)}`,
-      { signal: AbortSignal.timeout(2500) },
-    );
-    const data = await response.json();
-    const selected = Boolean(data && data.value && data.value.selected);
+    const rule = await require('../proxy/whistle-api.cjs').readWhistleRule(origin, ruleName);
+    const selected = Boolean(rule && rule.selected);
     checks.push({
       id: 'rule', label: 'Whistle 规则', status: selected ? 'ok' : 'warn',
       detail: ruleName + (selected ? '（已启用）' : '（未启用）'),
       action: selected ? '' : '立即同步一次',
       fix: selected ? '' : 'sync',
     });
-  } catch {
+  } catch (error) {
     checks.push({
-      id: 'rule', label: 'Whistle 规则', status: 'fail', detail: '读取失败',
+      id: 'rule', label: 'Whistle 规则', status: 'fail', detail: error.message || '读取失败',
       action: '确认 Whistle 在 127.0.0.1:8899 运行',
     });
   }
