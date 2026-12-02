@@ -141,7 +141,6 @@ async function doctor() {
 
   const modeConfig = modeSnapshot();
   const mode = modeConfig.mode;
-  if (!modeConfig.status?.pending && modeConfig.status?.error) checks.push({ id: 'proxy-mode', label: '代理模式切换', status: 'warn', detail: modeConfig.status.error });
   if (mode === 'browser') {
     const state = readState();
     const confirmed = Object.keys(state?.projects || {}).filter(project => browserStatus(state, project).confirmed);
@@ -171,7 +170,7 @@ async function doctor() {
     }
     delete proxy.fix;
     if (proxy.status !== 'ok') {
-      proxy.action = '选择 Whistle 代理并允许 macOS 网络设置授权。';
+      proxy.action = '请重新检查系统代理设置。';
     }
     if (isWindows) {
       try {
@@ -180,8 +179,14 @@ async function doctor() {
         const settings = JSON.parse(stdout);
         proxy = settings.AutoConfigURL === pacUrl && Number(settings.ProxyEnable) === 0
           ? { status: 'ok', detail: '已启用本工具的 Windows 系统 PAC' }
-          : { status: 'warn', detail: 'Windows 系统代理尚未接管测试域名', fix: 'system-proxy' };
-      } catch { proxy = { status: 'unknown', detail: '无法读取 Windows 当前用户代理配置', fix: 'system-proxy' }; }
+          : { status: 'warn', detail: 'Windows 系统代理尚未接管测试域名' };
+      } catch { proxy = { status: 'unknown', detail: '无法读取 Windows 当前用户代理配置' }; }
+    }
+    // A saved authorization error alone does not prove that PAC is broken.
+    if (proxy.status === 'warn' && !modeConfig.status?.pending) {
+      proxy.fix = 'system-proxy';
+      proxy.action = '恢复系统 PAC，让测试域名请求经过 Whistle。';
+      if (modeConfig.status?.error) proxy.detail += `：${modeConfig.status.error}`;
     }
     checks.push(...proxyChecks(mode, { systemProxy: proxy }));
   }
@@ -198,7 +203,7 @@ async function doctor() {
   } catch (error) {
     checks.push({
       id: 'rule', label: 'Whistle 规则', status: 'fail', detail: error.message || '读取失败',
-      action: '确认 Whistle 在 127.0.0.1:8899 运行',
+      action: '确认 Whistle 在 127.0.0.1:8899 运行后重试同步', fix: 'sync',
     });
   }
 

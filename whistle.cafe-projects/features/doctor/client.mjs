@@ -92,7 +92,7 @@ export function bindDoctor({ load }) {
     try {
       const data = await requestFix(action);
       if (!doctorModal.hidden && action !== 'open-ca') await showDoctor();
-      doctorState.textContent = data.message;
+      doctorState.textContent = data.message || (action === 'system-proxy' ? '已请求恢复 Whistle 代理，请完成系统授权后重新检查。' : '操作已提交。');
       await load();
     } catch (error) {
       doctorState.textContent = error.message;

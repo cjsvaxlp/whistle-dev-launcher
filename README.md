@@ -145,7 +145,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/workspace/` | 目录选择、最近记录、分支、切换与持久化；macOS 和 Windows 均将已删除或移动的目录显示为失效状态，保留原路径并提供重新选择入口，持续失效不重复弹出错误；Windows 统一使用 PowerShell STA + Windows Forms 系统目录选择器，不依赖 WebView IPC；取消不保存。 |
 | `features/terminal/` | 后台启动服务、内嵌终端和输出展示。 |
 | `features/doctor/` | 环境、证书、代理检查与修复。 |
-| `features/system-proxy/` | 代理模式、Advanced 选项和 PAC；macOS 检测系统代理被外部软件覆盖后提示失效，可点击重新接管，不后台争抢设置。 |
+| `features/system-proxy/` | 代理模式、Advanced 选项和 PAC；系统代理失效时，在体检确认配置不匹配后提供「恢复 Whistle 代理」，顶部不常驻恢复按钮，不后台争抢设置。规则同步异常单独提供重试同步。 |
 | `features/rules/` | 规则预览、复制和内嵌编辑器。 |
 | `features/whistle/` | Whistle 重启、规则查询与代理关闭清理。 |
 | `features/window-controls/` | 桌面工具栏拖动和 Windows 窗口按钮。 |

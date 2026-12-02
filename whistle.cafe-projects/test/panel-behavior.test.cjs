@@ -703,22 +703,17 @@ for (const state of ['unconfigured', 'missing', 'empty']) {
   });
 }
 
-test('系统代理失效仅提示，用户点击才重新接管，恢复后隐藏入口', async () => {
+test('系统代理失效不显示顶部恢复入口，也不自动重新接管', async () => {
   const state = { mode: 'system', supported: true, browserEnabled: false, status: { error: '系统代理已被更改' } };
   const requests = [];
-  const { context, nodes } = harness('../features/system-proxy/client.mjs', {
+  const { context } = harness('../features/system-proxy/client.mjs', {
     window: { cafeDesktop: true, addEventListener() {} },
     fetch: async () => ({ ok: true, json: async () => state }),
     post: async path => { requests.push(path); state.status = { mode: 'system', pending: false }; return { ok: true, json: async () => state }; },
   });
   await context.bindProxyMode();
-  const retry = nodes.get('#retry-system-proxy');
-  assert.equal(retry.hidden, false);
   assert.deepEqual(requests, []);
-  await retry.click();
-  assert.deepEqual(requests, ['./api/proxy-mode/system']);
-  assert.equal(retry.hidden, true);
-  assert.equal(retry.disabled, false);
+  assert.doesNotMatch(require('node:fs').readFileSync(require.resolve('../panel/index.html'), 'utf8'), /id="retry-system-proxy"/);
 });
 
 for (const message of ['Load failed', 'Failed to fetch']) {
