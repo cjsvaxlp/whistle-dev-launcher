@@ -73,7 +73,7 @@ test('Windows CLI matching handles quoted Unicode paths and extended-length pref
   assert.equal(windowsCommandMatches('node D:/another/node_modules/vite/bin/vite.js', cli), false);
 });
 
-test('Windows listener scan discovers a real local Node server', { skip: process.platform !== 'win32', timeout: 20000 }, async t => {
+test('Windows listener scan discovers a real local Node server', { skip: process.platform !== 'win32', timeout: 40000 }, async t => {
   const { createServer } = require('node:http');
   const { once } = require('node:events');
   const server = createServer((request, response) => response.end('test'));

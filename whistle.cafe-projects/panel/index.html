@@ -66,8 +66,8 @@
     <section class="project-card">
       <div class="project-heading-row">
         <h1 id="title">选择项目</h1>
+        <p class="meta" id="meta">在左侧选择项目后，可以启动本地开发服务。</p>
       </div>
-      <p class="meta" id="meta">在左侧选择项目后，可以启动本地开发服务。</p>
       <div class="readiness" id="readiness" hidden aria-live="polite">
         <ol id="readiness-steps" aria-label="本地调试准备状态"></ol>
       </div>
@@ -77,8 +77,13 @@
       </div>
       <div class="actions">
         <div class="service-actions" role="group" aria-label="服务操作">
-          <button class="start" id="start" type="button" disabled>启动服务</button>
-          <button class="secondary primary" id="restart-service" type="button" hidden>重启服务</button>
+          <div class="service-split">
+            <button class="start" id="start" type="button" disabled>启动服务</button>
+            <details id="service-menu" hidden>
+              <summary aria-label="更多服务操作"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-down.svg#icon"/></svg></summary>
+              <div class="service-dropdown"><button id="restart-service" type="button" hidden><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/refresh.svg#icon"/></svg><span>重启服务</span></button></div>
+            </details>
+          </div>
           <span class="action-divider" aria-hidden="true"></span>
         </div>
         <button class="secondary danger" id="delete-dependencies" type="button" hidden>删除依赖</button>

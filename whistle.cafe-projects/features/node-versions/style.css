@@ -6,8 +6,6 @@
   background: var(--surface);
   overflow: hidden;
 }
-#project-page .project-heading-row { display: flex; align-items: baseline; margin-bottom: 12px; }
-#project-page .project-heading-row h1 { margin: 0; }
 #node-version-dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
 #node-version-dialog::backdrop { background: rgb(0 0 0 / .25); }
 #node-version-dialog { box-sizing: border-box; box-shadow: 0 16px 48px rgb(0 0 0 / .18); }

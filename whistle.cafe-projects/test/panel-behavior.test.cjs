@@ -14,6 +14,11 @@ function harness(file, extra = {}) {
       append(...children) { this.children.push(...children); },
       replaceChildren(...children) { this.children = children; },
       querySelectorAll() { return []; },
+      querySelector(selector) {
+        this.queries ||= new Map();
+        if (!this.queries.has(selector)) this.queries.set(selector, element());
+        return this.queries.get(selector);
+      },
       setAttribute() {}, removeAttribute() {}, focus() {},
     };
   }
@@ -906,7 +911,7 @@ test('启停共用按钮，运行后直接停止，停止成功后恢复启动�
       projects: [{ name: 'demo', active, canStop: active, deps: { status: 'ready' }, url: 'http://localhost/' }] }) }),
     post: async path => {
       actions.push(path);
-      active = path.includes('/start/');
+      active = !path.includes('/stop/');
       return { ok: true, json: async () => ({ message: '已提交' }) };
     },
     confirmAction: () => { throw new Error('停止不需要确认'); },
@@ -914,14 +919,21 @@ test('启停共用按钮，运行后直接停止，停止成功后恢复启动�
   await context.load();
   const button = nodes.get('#start');
   assert.equal(button.textContent, '启动服务');
+  assert.equal(nodes.get('#service-menu').hidden, true);
   await button.click();
   assert.equal(button.textContent, '停止服务');
   assert.equal(button.dataset.action, 'stop');
   assert.equal(button.disabled, false);
+  assert.equal(nodes.get('#service-menu').hidden, false);
+  nodes.get('#service-menu').open = true;
+  await nodes.get('#restart-service').click();
+  assert.equal(nodes.get('#service-menu').open, false);
+  assert.equal(button.textContent, '停止服务');
   await button.click();
   assert.equal(button.textContent, '启动服务');
   assert.equal(button.dataset.action, 'start');
-  assert.deepEqual(actions, ['./api/start/demo', './api/stop/demo']);
+  assert.equal(nodes.get('#service-menu').hidden, true);
+  assert.deepEqual(actions, ['./api/start/demo', './api/restart-service/demo', './api/stop/demo']);
 });
 
 

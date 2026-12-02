@@ -84,6 +84,7 @@ function windowsScript(script) {
 export async function windowsListeners() {
   const script = `
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $ports = @(Get-NetTCPConnection -State Listen | Where-Object {
   $_.LocalAddress -in @('127.0.0.1', '0.0.0.0', '::', '::1')
@@ -106,7 +107,8 @@ ConvertTo-Json -InputObject @($result) -Compress
 `;
   const { stdout } = await run(POWERSHELL, [
     '-NoProfile', '-NonInteractive', '-EncodedCommand', windowsScript(script),
-  ], { windowsHide: true, timeout: 12000 });
+  // A cold Windows CIM/NetTCPConnection module can exceed 12 seconds on CI.
+  ], { windowsHide: true, timeout: 30000 });
   const rows = JSON.parse(stdout.trim() || '[]');
   return Array.isArray(rows) ? rows : [rows];
 }
