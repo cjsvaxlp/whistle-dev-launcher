@@ -29,6 +29,7 @@ const gameChannel = document.querySelector('#game-channel');
 const gameChannelField = document.querySelector('#game-channel-field');
 const takeover = document.querySelector('#takeover');
 const restartService = document.querySelector('#restart-service');
+const serviceMenu = document.querySelector('#service-menu');
 const installPrompt = document.querySelector('#install-prompt');
 const status = document.querySelector('#status');
 const sync = document.querySelector('#sync');
@@ -265,6 +266,9 @@ function render() {
   }
   takeover.hidden = !info || !(unmatched || info.compat);
   restartService.hidden = !info?.canStop || !active;
+  serviceMenu.hidden = restartService.hidden;
+  serviceMenu.querySelector('summary').setAttribute('aria-disabled', String(start.disabled));
+  if (serviceMenu.hidden || start.disabled) serviceMenu.open = false;
   for (const button of [install, takeover, restartService]) button.disabled = busy || installing || launching;
   const terminalState = active ? 'running'
     : installing || launching || ['starting', 'installing', 'waiting'].includes(startup?.stage) ? 'starting'
@@ -384,6 +388,12 @@ async function projectAction(action, pending) {
   const project = selected;
   const workspace = snapshot?.workspace;
   busy = true;
+  if (action === 'restart-service') {
+    serviceMenu.dataset.restarting = 'true';
+    restartService.setAttribute('aria-busy', 'true');
+    serviceMenu.querySelector('summary use').setAttribute('href', './shared/icons/refresh.svg#icon');
+    serviceMenu.querySelector('summary svg').setAttribute('viewBox', '0 0 24 24');
+  }
   actionErrors.delete(project);
   render();
   if (action === 'stop') { setStatus(''); showInfo(pending); }
@@ -419,6 +429,12 @@ async function projectAction(action, pending) {
     if (selected === project && snapshot?.workspace === workspace) setStatus(error.message, 'error');
   } finally {
     await load();
+    if (action === 'restart-service') {
+      serviceMenu.dataset.restarting = 'false';
+      restartService.setAttribute('aria-busy', 'false');
+      serviceMenu.querySelector('summary use').setAttribute('href', './shared/icons/chevron-down.svg#icon');
+      serviceMenu.querySelector('summary svg').setAttribute('viewBox', '0 0 12 12');
+    }
     busy = false;
     render();
   }
@@ -434,7 +450,22 @@ start.addEventListener('click', () => start.dataset.action === 'stop'
   : projectAction('start', '正在检查依赖并启动…'));
 install.addEventListener('click', () => projectAction('install', '正在安装依赖…'));
 deleteDependencies.addEventListener('click', () => projectAction('delete-dependencies', '正在检查项目依赖…'));
-restartService.addEventListener('click', () => projectAction('restart-service', '正在重启本地服务…'));
+restartService.addEventListener('click', () => {
+  serviceMenu.open = false;
+  return projectAction('restart-service', '正在重启本地服务…');
+});
+serviceMenu.querySelector('summary').addEventListener('click', event => {
+  if (start.disabled) event.preventDefault();
+});
+document.addEventListener('click', event => {
+  if (!serviceMenu.contains(event.target)) serviceMenu.open = false;
+});
+serviceMenu.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    serviceMenu.open = false;
+    serviceMenu.querySelector('summary').focus();
+  }
+});
 takeover.addEventListener('click', async () => {
   if (!selected || busy) return;
   const project = selected;

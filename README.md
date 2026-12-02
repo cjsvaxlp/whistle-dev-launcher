@@ -193,7 +193,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `.github/workflows/` | 云端测试、打包和 Release 发布。 |
 | `scripts/commands/` | 用户可执行的 `.command` 入口。 |
 | `scripts/browser/` | macOS 默认浏览器标签页复用。 |
-| `scripts/preview-panel.cjs` | 只读面板预览，默认端口 `18997`。 |
+| `scripts/preview-panel.cjs` | 可交互面板预览，默认端口 `18997`；服务、代理和安装操作仅更新内存演示状态，不连接本机 Whistle。 |
 | `.cafe-tools/`、`dist/` | 本机数据、构建缓存及分发产物，均由 Git 忽略。 |
 
 移动模块时同步检查引用、静态资源映射和打包入口。其他协作约定见 [AGENTS.md](AGENTS.md)。
