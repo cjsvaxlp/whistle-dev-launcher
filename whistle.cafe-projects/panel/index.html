@@ -108,8 +108,8 @@
     </section>
   </div>
 </main>
-<dialog id="node-version-dialog" aria-labelledby="node-page-title">
-  <header class="modal-head"><h2 id="node-page-title" tabindex="-1" autofocus>Node 环境</h2><button class="dialog-close" id="close-node-versions" type="button" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button></header>
+<dialog autofocus id="node-version-dialog" aria-labelledby="node-page-title">
+  <header class="modal-head"><h2 id="node-page-title">Node 环境</h2><button class="dialog-close" id="close-node-versions" type="button" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button></header>
       <details id="node-versions" open>
         <summary>
           <span class="node-heading">项目运行环境</span>
@@ -142,11 +142,11 @@
         </div>
       </details>
 </dialog>
-<dialog id="rule-dialog" aria-labelledby="rule-title">
+<dialog autofocus id="rule-dialog" aria-labelledby="rule-title">
   <header class="modal-head">
     <h2 id="rule-title">Cafe 自动代理</h2>
     <span class="modal-state" id="rule-state"></span>
-    <button class="dialog-close" id="close-rule" type="button" aria-label="关闭规则" autofocus><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
+    <button class="dialog-close" id="close-rule" type="button" aria-label="关闭规则"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
   </header>
   <pre id="rule-text">正在读取…</pre>
   <div id="rule-editor" hidden></div>
@@ -196,10 +196,10 @@
   </div>
 </div>
 
-<dialog class="action-dialog" id="confirm-action" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+<dialog autofocus class="action-dialog" id="confirm-action" aria-labelledby="confirm-title" aria-describedby="confirm-message">
   <form method="dialog">
     <header class="action-dialog-head">
-      <h2 id="confirm-title" tabindex="-1" autofocus>确认操作</h2>
+      <h2 id="confirm-title">确认操作</h2>
       <button class="dialog-close" value="cancel" aria-label="取消并关闭" title="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
     </header>
     <p id="confirm-message"></p>
@@ -209,11 +209,11 @@
     </footer>
   </form>
 </dialog>
-<dialog class="action-dialog" id="install-prompt" aria-labelledby="install-title" aria-describedby="install-message">
+<dialog autofocus class="action-dialog" id="install-prompt" aria-labelledby="install-title" aria-describedby="install-message">
   <form method="dialog">
     <header class="action-dialog-head">
       <h2 id="install-title">安装项目依赖</h2>
-      <button class="dialog-close" value="cancel" aria-label="取消并关闭" title="关闭" autofocus><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
+      <button class="dialog-close" value="cancel" aria-label="取消并关闭" title="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
     </header>
     <p id="install-message">当前项目缺少开发依赖。安装完成后会自动启动本地服务。</p>
     <footer class="action-dialog-buttons">

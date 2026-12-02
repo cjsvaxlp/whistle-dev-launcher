@@ -583,10 +583,6 @@ h1 {
   line-height: 1.4;
 }
 
-.action-dialog h2[tabindex="-1"]:focus {
-  outline: none;
-}
-
 .action-dialog p {
   margin: 12px 0 16px;
   color: var(--muted);
