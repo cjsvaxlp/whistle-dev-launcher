@@ -1060,3 +1060,41 @@ test('doctor refresh retains findings while pending and on failure, then replace
   assert.notEqual(list.children[0], first);
   assert.equal(list.inert, false);
 });
+
+for (const statuses of [[], ['fail', 'warn', 'unknown']]) {
+  test(`manual doctor rerun reports actual findings via Toast: ${statuses.join(',') || 'healthy'}`, async () => {
+    const messages = [];
+    const { context, nodes } = harness('../features/doctor/client.mjs', {
+      showInfo: message => messages.push(message),
+      fetch: async () => ({ ok: true, json: async () => ({ ok: !statuses.length,
+        checks: statuses.map(status => ({ id: status, label: status, status })) }) }),
+    });
+    vm.runInContext('globalThis.doctor = bindDoctor({ load: async () => {} });', context);
+    await context.doctor.showDoctor();
+    assert.equal(messages.length, 0);
+    await nodes.get('#rerun-doctor').click();
+    assert.equal(messages.length, 1);
+    if (!statuses.length) assert.match(messages[0], /全部正常/);
+    else {
+      assert.match(messages[0], /1 项异常/);
+      assert.match(messages[0], /1 项需注意/);
+      assert.match(messages[0], /1 项待确认/);
+      assert.doesNotMatch(messages[0], /全部正常/);
+    }
+  });
+}
+for (const ok of [true, false]) {
+  test(`cleanup Toast reflects server outcome: ${ok}`, async () => {
+    const infos = [], errors = [];
+    const { context, nodes } = harness('../features/cleanup/client.mjs', {
+      confirmAction: async () => true,
+      showInfo: text => infos.push(text), showError: text => errors.push(text),
+      post: async () => ({ ok, json: async () => ({ message: ok ? '没有可清理的文件。' : '仍有服务运行。' }) }),
+    });
+    vm.runInContext('bindCleanup({load: async () => {}})', context);
+    await nodes.get('#cleanup').click();
+    assert.deepEqual(infos, ok ? ['没有可清理的文件。'] : []);
+    assert.deepEqual(errors, ok ? [] : ['仍有服务运行。']);
+    assert.equal(nodes.get('#cleanup').disabled, false);
+  });
+}

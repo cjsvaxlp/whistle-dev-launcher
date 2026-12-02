@@ -1,4 +1,4 @@
-import { showError } from '../../shared/toast/toast.mjs';
+import { showError, showInfo } from '../../shared/toast/toast.mjs';
 import { confirmAction, post } from '../../shared/http/client.mjs';
 
 const doctorModal = document.querySelector('#doctor-modal');
@@ -153,7 +153,7 @@ export function bindDoctor({ load }) {
     return checking;
   }
 
-  async function checkDoctor({ auto = false } = {}) {
+  async function checkDoctor({ auto = false, notify = false } = {}) {
     doctorModal.hidden = false;
     doctorState.textContent = '检查中…';
     // Keep the previous findings until the next result is ready. Prevent
@@ -188,6 +188,11 @@ export function bindDoctor({ load }) {
           doctorList.querySelectorAll('button').forEach(button => { button.disabled = false; });
         }
       }
+      if (notify) {
+        const counts = ['fail', 'warn', 'unknown'].map(status => data.checks.filter(check => check.status === status).length);
+        const details = [counts[0] ? `${counts[0]} 项异常` : '', counts[1] ? `${counts[1]} 项需注意` : '', counts[2] ? `${counts[2]} 项待确认` : ''].filter(Boolean);
+        showInfo(`检查完成，${details.length ? details.join('，') : '全部正常'}。`);
+      }
       if (auto && autoCloseAllowed && data.ok && !data.checks.some(check => check.id === 'proxy' && check.status === 'unknown')) {
         doctorModal.hidden = true;
         localStorage.setItem('cafe-doctor-seen', '1');
@@ -202,7 +207,7 @@ export function bindDoctor({ load }) {
   }
 
   document.querySelector('#doctor').addEventListener('click', () => showDoctor());
-  document.querySelector('#rerun-doctor').addEventListener('click', () => showDoctor());
+  document.querySelector('#rerun-doctor').addEventListener('click', () => showDoctor({ notify: true }));
   document.querySelector('#close-doctor').addEventListener('click', () => {
     doctorModal.hidden = true;
     help.hidePopover?.();
