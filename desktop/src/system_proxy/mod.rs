@@ -30,7 +30,8 @@ fn restore_file(path: &PathBuf) -> Result<(), String> {
 }
 
 fn startup_backup_row(current: Value, previous: &[Value]) -> Value {
-    if current["url"].as_str() == Some(PAC) {
+    if current["url"].as_str() == Some(PAC) && current["pac"] == true
+        && current["web"] == false && current["secureweb"] == false && current["discovery"] == false {
         if let Some(original) = previous.iter().find(|row| row["service"] == current["service"]) {
             return original.clone();
         }
@@ -47,6 +48,7 @@ fn system_proxy_matches(text: &str) -> bool {
         && value("ProxyAutoConfigURLString") == Some(PAC)
         && value("HTTPEnable") != Some("1")
         && value("HTTPSEnable") != Some("1")
+        && value("ProxyAutoDiscoveryEnable") != Some("1")
 }
 
 pub fn enable() -> Result<(), String> {
@@ -204,13 +206,19 @@ mod tests {
         assert!(!system_proxy_matches(&valid.replace("Enable : 1", "Enable : 0")));
         assert!(!system_proxy_matches(&valid.replace(PAC, "http://other/pac")));
         assert!(!system_proxy_matches(&valid.replace("HTTPSEnable : 0", "HTTPSEnable : 1")));
+        assert!(!system_proxy_matches(&format!("{valid}\n  ProxyAutoDiscoveryEnable : 1")));
         assert!(!system_proxy_matches(""));
     }
     #[test]
     fn restarting_keeps_original_backup_only_for_our_pac() {
         let original = json!({"service":"Wi-Fi","url":"http://vpn/pac","pac":true,"web":true,"secureweb":true,"discovery":false});
         let current = json!({"service":"Wi-Fi","url":PAC,"pac":true,"web":false,"secureweb":false,"discovery":false});
-        assert_eq!(startup_backup_row(current, &[original.clone()]), original);
+        assert_eq!(startup_backup_row(current.clone(), &[original.clone()]), original);
+        for key in ["web", "secureweb", "discovery", "pac"] {
+            let mut changed = current.clone();
+            changed[key] = json!(key != "pac");
+            assert_eq!(startup_backup_row(changed.clone(), &[original.clone()]), changed);
+        }
         let later = json!({"service":"Wi-Fi","url":"http://new-vpn/pac","pac":true,"web":false,"secureweb":false,"discovery":false});
         assert_eq!(startup_backup_row(later.clone(), &[original]), later);
     }

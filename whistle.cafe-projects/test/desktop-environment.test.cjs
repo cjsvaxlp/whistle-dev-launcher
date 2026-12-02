@@ -48,6 +48,10 @@ if (process.argv[2] === 'install') {
   const args = JSON.parse(result.stdout.trim());
   assert.deepEqual(args, ['start', '-H', '127.0.0.1', '-p', '8899', '--addon', tools]);
   rmSync(cli);
+  result = invoke(false);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /不会自动升级或覆盖/);
+  rmSync(join(root, 'whistle'), { recursive: true });
   result = invoke(true);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /npm install -g whistle/);
@@ -60,7 +64,7 @@ if (process.argv[2] === 'install') {
   result = invoke(false);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(join(dir, 'install.log'), 'utf8').trim().split('\n').length, 1);
-  rmSync(cli);
+  rmSync(join(root, 'whistle'), { recursive: true });
   result = invoke(false, { CAFE_TEST_INSTALL_FAIL: '1' });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /自动安装 Whistle 失败/);
@@ -78,6 +82,7 @@ test('macOS installs missing Whistle, reuses it on restart and reports installat
   const cli = join(dir, 'w2');
   writeFileSync(join(dir, 'node'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   writeFileSync(join(dir, 'npm'), `#!/bin/sh
+if [ "$1" = root ]; then printf '%s\\n' "$CAFE_TEST_BIN/global"; exit 0; fi
 printf '%s\\n' "$*" >> "$CAFE_TEST_BIN/install.log"
 if [ "$CAFE_TEST_INSTALL_FAIL" = 1 ]; then echo 'registry unavailable' >&2; exit 1; fi
 printf '#!/bin/sh\\nexit 0\\n' > "$CAFE_TEST_BIN/w2"
@@ -101,6 +106,10 @@ printf '#!/bin/sh\\nexit 0\\n' > "$CAFE_TEST_BIN/w2"
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /自动安装 Whistle 失败/);
   assert.match(result.stderr, /registry unavailable/);
+  mkdirSync(join(dir, 'global/whistle'), { recursive: true });
+  result = invoke();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /不会自动覆盖/);
 });
 
 
@@ -145,6 +154,23 @@ assert(duplicate.isEmpty)
 let fallback: [String: [String: Any]] = ["usb":["Interface":["UserDefinedName":"Wi-Fi"], "Proxies":proxies]]
 let interface = try planChanges([original], fallback, restore:true)
 assert(interface.count == 1)
+for key in ["HTTPEnable", "HTTPSEnable", "ProxyAutoDiscoveryEnable", "ProxyAutoConfigEnable"] {
+    var changed = proxies
+    changed[key] = key == "ProxyAutoConfigEnable" ? 0 : 1
+    let externalServices: [String: [String: Any]] = ["wifi":["UserDefinedName":"Wi-Fi", "Proxies":changed]]
+    let preserved = try planChanges([original], externalServices, restore:true)
+    assert(preserved.isEmpty)
+    // Explicit recovery is allowed and leaves unrelated VPN settings intact.
+    let recovered = try planChanges([original], externalServices, restore:false)
+    assert(recovered.count == 1)
+    assert(recovered[0].proxies["ProxyAutoConfigEnable"] as? Int == 1)
+    assert(recovered[0].proxies["HTTPEnable"] as? Int == 0)
+    assert(recovered[0].proxies["HTTPSEnable"] as? Int == 0)
+    assert(recovered[0].proxies["ProxyAutoDiscoveryEnable"] as? Int == 0)
+    assert(recovered[0].proxies["SOCKSEnable"] as? Int == 1)
+    let repeated = try planChanges([original], ["wifi":["UserDefinedName":"Wi-Fi", "Proxies":recovered[0].proxies]], restore:false)
+    assert(repeated.isEmpty)
+}
 do { _ = try planChanges([["service":"Wi-Fi"]], services, restore:false); fatalError("invalid backup accepted") } catch {}
 print("Native proxy planning passed")
 `;
@@ -153,4 +179,31 @@ print("Native proxy planning passed")
   const result = spawnSync('/usr/bin/swift', ['-module-cache-path', join(dir, 'cache'), file], { encoding: 'utf8', timeout: 55000 });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Native proxy planning passed/);
+});
+
+test('macOS first use without developer tools fails promptly with actionable prerequisites and never installs blindly', {
+  skip: process.platform !== 'darwin', timeout: 10000,
+}, t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cafe fresh machine '));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const home = join(dir, 'home'); mkdirSync(home);
+  const source = readFileSync(join(__dirname, '../../desktop/src/services/macos-environment.sh'), 'utf8');
+  // Isolate discovery from the host's Homebrew/global commands. Execute every
+  // prerequisite check and branch of the actual script under the real zsh.
+  const script = source.replace('export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"', 'export PATH="$CAFE_TEST_BIN"');
+  for (const scenario of ['no-tools', 'node-only', 'old-node']) {
+    const bin = join(dir, scenario); mkdirSync(bin);
+    if (scenario !== 'no-tools') writeFileSync(join(bin, 'node'), '#!/bin/sh\nexit ' + (scenario === 'old-node' ? '1' : '0') + '\n', { mode: 0o755 });
+    if (scenario === 'old-node') writeFileSync(join(bin, 'npm'), '#!/bin/sh\nexit 99\n', { mode: 0o755 });
+    const result = spawnSync('/bin/zsh', ['-c', script], {
+      env: { PATH: bin, HOME: home, CAFE_TEST_BIN: bin }, encoding: 'utf8', timeout: 2000,
+    });
+    assert.equal(result.error, undefined, scenario);
+    assert.equal(result.status, 1, scenario);
+    assert.match(result.stderr, scenario === 'old-node' ? /版本低于 20/ : /缺少 Node.js\/npm/);
+    assert.match(result.stderr, /安装 Node.js LTS/);
+    assert.equal(result.stdout, '');
+    assert.equal(require('node:fs').existsSync(join(bin, 'w2')), false);
+    assert.equal(require('node:fs').existsSync(join(home, '.nvm')), false);
+  }
 });

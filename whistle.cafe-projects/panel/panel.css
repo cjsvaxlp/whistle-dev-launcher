@@ -444,6 +444,11 @@ h1 {
   overflow: auto;
 }
 
+/* Keep inspection/loading/error states in the same viewport-sized shell. */
+#doctor-modal .modal-box { height: min(680px, 84vh); }
+#doctor-modal .checks { flex: 1; min-height: 0; scrollbar-gutter: stable; }
+#doctor-modal :is(.modal-head, .modal-foot, .doctor-workspace, .doctor-advanced) { flex-shrink: 0; }
+
 .checks li {
   display: flex;
   align-items: flex-start;

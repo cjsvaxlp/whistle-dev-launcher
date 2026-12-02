@@ -10,7 +10,7 @@ const tools = process.env.CAFE_TOOLS_DIR || join(pluginDir, '..');
 const stateFile = join(stateDir, 'state.json');
 const logsDir = join(stateDir, 'logs');
 const prefsFile = join(stateDir, 'preferences.json');
-const origin = 'http://127.0.0.1:8899';
+const origin = process.env.CAFE_WHISTLE_ORIGIN || 'http://127.0.0.1:8899';
 const entryUrl = 'https://cloudgametest2.migufun.com:18443/cybercafe-power/#/amsportal';
 const projectEntryRoutes = new Map([
   ['power', '/freeLogin'],

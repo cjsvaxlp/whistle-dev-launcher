@@ -62,6 +62,9 @@ function Find-CafeEnvironment {
     $cli = Join-Path $root 'whistle\bin\whistle.js'
     $env:PATH = (Split-Path $node.Source) + ';' + (Split-Path $npmPath) + ';' + $env:PATH
     if (!(Test-Path -LiteralPath $cli -PathType Leaf)) {
+        if (Test-Path -LiteralPath (Join-Path $root 'whistle')) {
+            throw '全局已存在 Whistle 但 CLI 不完整，请手动检查或修复现有安装；工具不会自动升级或覆盖它。'
+        }
         if ($CheckOnly) { throw '缺少 Whistle。启动应用时会自动执行 npm install -g whistle。' }
         Install-CafeWhistle $npmPath
         if (!(Test-Path -LiteralPath $cli -PathType Leaf)) {

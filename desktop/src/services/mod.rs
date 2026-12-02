@@ -18,7 +18,7 @@ impl Status {
     pub fn description(&self) -> &'static str {
         match self {
             Self::Offline => "Whistle 未启动",
-            Self::PanelUnavailable => "8899 已监听，面板不可用",
+            Self::PanelUnavailable => "Whistle 端口已监听，但工具插件未就绪，请检查 cafe-projects 插件配置",
             Self::Ready => "Whistle 已连接",
         }
     }

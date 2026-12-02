@@ -70,6 +70,11 @@ fn retry_after_timeout(
     }
 }
 
+fn retry_broken_connection(mut request: impl FnMut() -> (Result<(), String>, bool)) -> Result<(), String> {
+    let (result, broken) = request();
+    if broken { request().0 } else { result }
+}
+
 pub fn apply(rows: &Value, restore: bool) -> Result<(), String> {
     let mut session = SESSION.lock().map_err(|e| e.to_string())?;
     retry_after_timeout(|| {
@@ -77,11 +82,19 @@ pub fn apply(rows: &Value, restore: bool) -> Result<(), String> {
             if current.child.try_wait().map_err(|e| e.to_string())?.is_some() { *session = None; }
         }
         if session.is_none() { *session = Some(Session::start()?); }
-        let current = session.as_mut().unwrap();
-        let result = current.request(rows, restore);
-        // End the old authorization process before showing the retry dialog.
-        if !current.usable { *session = None; }
-        result
+        retry_broken_connection(|| {
+            if session.is_none() {
+                match Session::start() {
+                    Ok(started) => *session = Some(started),
+                    Err(error) => return (Err(error), false),
+                }
+            }
+            let current = session.as_mut().unwrap();
+            let result = current.request(rows, restore);
+            let broken = !current.usable && !result.as_ref().err().is_some_and(|error| timed_out(error));
+            if !current.usable { *session = None; }
+            (result, broken)
+        })
     }, || {
         let result = rfd::MessageDialog::new()
             .set_title("系统授权已超时")
@@ -100,6 +113,23 @@ pub fn close() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn broken_channel_reconnects_once_but_valid_error_responses_do_not_retry() {
+        let mut attempts = 0;
+        retry_broken_connection(|| {
+            attempts += 1;
+            if attempts == 1 { (Err("disconnected".into()), true) } else { (Ok(()), false) }
+        }).unwrap();
+        assert_eq!(attempts, 2);
+        attempts = 0;
+        assert!(retry_broken_connection(|| { attempts += 1; (Err("broken".into()), true) }).is_err());
+        assert_eq!(attempts, 2);
+        for error in ["cancelled", TIMEOUT_ERROR] {
+            attempts = 0;
+            assert!(retry_broken_connection(|| { attempts += 1; (Err(error.into()), false) }).is_err());
+            assert_eq!(attempts, 1);
+        }
+    }
     #[test]
     fn unresponsive_or_disconnected_helper_does_not_wait_forever() {
         let (sender, receiver) = mpsc::channel();

@@ -1,5 +1,5 @@
 import { confirmAction, post } from '../../shared/http/client.mjs';
-import { showError } from '../../shared/toast/toast.mjs';
+import { showError, showInfo } from '../../shared/toast/toast.mjs';
 
 export function bindCleanup({ load }) {
   const button = document.querySelector('#cleanup');
@@ -16,6 +16,7 @@ export function bindCleanup({ load }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || '清理失败。');
       state.textContent = data.message;
+      showInfo(data.message || '清理完成。');
       await load();
     } catch (error) {
       showError(error.message);

@@ -141,7 +141,6 @@ async function doctor() {
 
   const modeConfig = modeSnapshot();
   const mode = modeConfig.mode;
-  if (!modeConfig.status?.pending && modeConfig.status?.error) checks.push({ id: 'proxy-mode', label: '代理模式切换', status: 'warn', detail: modeConfig.status.error });
   if (mode === 'browser') {
     const state = readState();
     const confirmed = Object.keys(state?.projects || {}).filter(project => browserStatus(state, project).confirmed);
@@ -157,11 +156,16 @@ async function doctor() {
         const usingPAC = setting('ProxyAutoConfigEnable') === '1'
           && (setting('ProxyAutoConfigURLString') === pacUrl
             || (setting('ProxyAutoConfigURLString') === pathToFileURL(pacFile).href && existsSync(pacFile)));
-        proxy = localProxy || usingPAC
+        const manualEnabled = setting('HTTPEnable') === '1' || setting('HTTPSEnable') === '1';
+        const discoveryEnabled = setting('ProxyAutoDiscoveryEnable') === '1';
+        const httpCompatible = setting('HTTPEnable') !== '1'
+          || (['127.0.0.1', 'localhost'].includes(setting('HTTPProxy')) && setting('HTTPPort') === '8899');
+        const ready = usingPAC ? !manualEnabled && !discoveryEnabled : localProxy && httpCompatible && !discoveryEnabled;
+        proxy = ready
           ? { status: 'ok', detail: usingPAC ? '已启用本工具生成的 PAC' : 'HTTPS 代理为本机 Whistle' }
           : {
               status: 'warn',
-              detail: 'Whistle 代理尚未生效',
+              detail: usingPAC ? '系统 PAC 与其他代理设置冲突，Whistle 接管已失效' : 'Whistle 代理尚未生效',
               action: '把测试域名代理到 127.0.0.1:8899',
               fix: 'write-pac',
             };
@@ -171,7 +175,7 @@ async function doctor() {
     }
     delete proxy.fix;
     if (proxy.status !== 'ok') {
-      proxy.action = '选择 Whistle 代理并允许 macOS 网络设置授权。';
+      proxy.action = '请重新检查系统代理设置。';
     }
     if (isWindows) {
       try {
@@ -180,30 +184,53 @@ async function doctor() {
         const settings = JSON.parse(stdout);
         proxy = settings.AutoConfigURL === pacUrl && Number(settings.ProxyEnable) === 0
           ? { status: 'ok', detail: '已启用本工具的 Windows 系统 PAC' }
-          : { status: 'warn', detail: 'Windows 系统代理尚未接管测试域名', fix: 'system-proxy' };
-      } catch { proxy = { status: 'unknown', detail: '无法读取 Windows 当前用户代理配置', fix: 'system-proxy' }; }
+          : { status: 'warn', detail: 'Windows 系统代理尚未接管测试域名' };
+      } catch { proxy = { status: 'unknown', detail: '无法读取 Windows 当前用户代理配置' }; }
+    }
+    // A saved authorization error alone does not prove that PAC is broken.
+    if (proxy.status === 'warn' && !modeConfig.status?.pending) {
+      proxy.fix = 'system-proxy';
+      proxy.action = '恢复系统 PAC，让测试域名请求经过 Whistle。';
+      if (modeConfig.status?.error) proxy.detail += `：${modeConfig.status.error}`;
     }
     checks.push(...proxyChecks(mode, { systemProxy: proxy }));
   }
 
   try {
-    const response = await fetch(
-      `${origin}/cgi-bin/rules/value?name=${encodeURIComponent(ruleName)}`,
-      { signal: AbortSignal.timeout(2500) },
-    );
-    const data = await response.json();
-    const selected = Boolean(data && data.value && data.value.selected);
+    const rule = await require('../proxy/whistle-api.cjs').readWhistleRule(origin, ruleName);
+    const selected = Boolean(rule && rule.selected);
     checks.push({
       id: 'rule', label: 'Whistle 规则', status: selected ? 'ok' : 'warn',
       detail: ruleName + (selected ? '（已启用）' : '（未启用）'),
       action: selected ? '' : '立即同步一次',
       fix: selected ? '' : 'sync',
     });
-  } catch {
+  } catch (error) {
     checks.push({
-      id: 'rule', label: 'Whistle 规则', status: 'fail', detail: '读取失败',
-      action: '确认 Whistle 在 127.0.0.1:8899 运行',
+      id: 'rule', label: 'Whistle 规则', status: 'fail', detail: error.message || '读取失败',
+      action: '确认 Whistle 在 127.0.0.1:8899 运行后重试同步', fix: 'sync',
     });
+  }
+
+  try {
+    const compatibility = await require('../whistle/compatibility.cjs').inspectCompatibility(origin, ruleName);
+    if (compatibility.writeError) throw new Error(compatibility.writeError);
+    if (compatibility.status?.disabled) throw new Error('Whistle 已全局停用规则，请先在 Whistle 中启用规则。');
+    checks.push({ id: 'compatibility', label: 'Whistle 接口兼容性',
+      status: compatibility.writeVerified ? 'ok' : workspaceAvailable ? 'warn' : 'unknown',
+      detail: compatibility.writeVerified ? '规则读取、写入、启用及工具插件已验证' : '规则读取及插件可用，写入和启用将在托管规则同步时验证',
+      fix: compatibility.writeVerified ? '' : 'sync' });
+  } catch (error) {
+    checks.push({ id: 'compatibility', label: 'Whistle 接口兼容性', status: 'fail', detail: error.message,
+      action: '检查现有 Whistle 的版本、接口访问权限和 cafe-projects 插件；不会自动升级或覆盖全局安装。', fix: 'sync' });
+    const proxy = checks.find(check => check.id === 'proxy');
+    if (proxy?.status === 'ok') {
+      proxy.status = 'warn';
+      proxy.detail = mode === 'system'
+        ? '系统代理配置已接入，但 Whistle 必要能力未就绪，尚不能确认代理正常。'
+        : '浏览器曾回报本地访问，但 Whistle 必要能力未就绪，尚不能确认代理正常。';
+      delete proxy.fix;
+    }
   }
 
   const legacy = await legacyRuleNames();
@@ -231,7 +258,11 @@ async function fix(request, response, action) {
     return;
   }
   try {
-    if (action === 'system-proxy') return require('../system-proxy/mode.cjs').setMode(request, response, 'system');
+    if (action === 'system-proxy') {
+      try { await require('../system-proxy/readiness.cjs').ensureRecoveryReady(); }
+      catch (error) { return json(response, 503, { message: `暂未恢复系统代理：${error.message}` }); }
+      return require('../system-proxy/mode.cjs').setMode(request, response, 'system');
+    }
     if (action === 'sync') {
       if (!readWorkspace()) {
         json(response, 409, { message: '请先选择项目工作区。' });

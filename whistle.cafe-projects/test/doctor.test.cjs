@@ -13,13 +13,14 @@ for (const platform of ['darwin', 'win32']) {
     const context = vm.createContext({
       process: { platform, versions: process.versions }, Buffer, AbortSignal,
       module: { exports: {} },
-      fetch: async () => ({ json: async () => ({ value: { selected: true } }) }),
+      fetch: async () => ({ ok: true, status: 200, json: async () => ({ value: { selected: true } }) }),
       require(name) {
         if (name.startsWith('node:')) return require(name);
         if (name.endsWith('/config.cjs')) return { readWorkspace: () => '/deleted/project', origin: 'http://localhost:8899', ruleName: 'Cafe', isWindows: platform === 'win32' };
         if (name.endsWith('/projects/store.cjs')) return { readState: () => null, listProjects() { throw Object.assign(new Error('ENOENT scandir'), { workspaceUnavailable: true }); } };
         if (name.endsWith('/launcher.cjs')) return { depInfo() { assert.fail('不得扫描已删除工作区的依赖'); } };
         if (name.endsWith('/mode.cjs')) return { modeSnapshot: () => ({ mode: 'browser' }) };
+        if (name === '../proxy/whistle-api.cjs') return { readWhistleRule: (origin, rule) => require('../features/proxy/whistle-api.cjs').readWhistleRule(origin, rule, context.fetch) };
         if (name === './proxy-checks.cjs') return { proxyChecks: () => [] };
         return {};
       },
@@ -30,6 +31,7 @@ for (const platform of ['darwin', 'win32']) {
     assert.equal(result.checks.find(item => item.id === 'workspace').status, 'fail');
     assert.match(result.checks.find(item => item.id === 'workspace').detail, /重新选择/);
     assert.equal(result.checks.find(item => item.id === 'deps').status, 'unknown');
+    assert.equal(result.checks.find(item => item.id === 'rule').status, 'ok');
     assert.doesNotMatch(JSON.stringify(result), /ENOENT|scandir/);
   });
 }
@@ -108,4 +110,69 @@ for (const isWindows of [false, true]) {
     npmCallback(null, { stdout: '/global/node_modules\n' });
     assert.equal(await result, join('/global/node_modules', 'whistle.cafe-projects'));
   });
+}
+
+for (const platform of ['darwin', 'win32']) {
+  for (const scenario of ['healthy', 'mismatch', 'unknown', 'pending', 'browser', 'rule-error',
+    'compat-error', 'vpn-pac-conflict', 'vpn-system-conflict', 'tun-only',
+    ...(platform === 'darwin' ? ['http-conflict', 'https-conflict', 'discovery-conflict', 'direct-whistle', 'direct-conflict'] : [])]) {
+    test(`${platform} recovery action follows real proxy state: ${scenario}`, async () => {
+      const pacUrl = 'http://127.0.0.1:8899/cafe.pac';
+      const context = vm.createContext({
+        process: { platform, versions: process.versions }, Buffer, AbortSignal,
+        module: { exports: {} },
+        require(name) {
+          if (name.startsWith('node:')) return require(name);
+          if (name.endsWith('/config.cjs')) return { readWorkspace: () => '/project', isWindows: platform === 'win32', pacFile: '/fake/cafe.pac' };
+          if (name.endsWith('/projects/store.cjs')) return { readState: () => null, listProjects: () => [] };
+          if (name.endsWith('/mode.cjs')) return { modeSnapshot: () => ({ mode: scenario === 'browser' ? 'browser' : 'system', status: { error: 'old authorization error', pending: scenario === 'pending' } }) };
+          if (name.endsWith('/pac.cjs')) return { pacUrl };
+          if (name.endsWith('/browser-status.cjs')) return { browserStatus: () => ({ confirmed: false }) };
+          if (name === '../whistle/compatibility.cjs') return { inspectCompatibility: async () => {
+            if (scenario === 'compat-error') throw new Error('missing write capability');
+            return { writeVerified: true };
+          } };
+          if (name === './proxy-checks.cjs') return { proxyChecks };
+          if (name === '../proxy/whistle-api.cjs') return { readWhistleRule: async () => {
+            if (scenario === 'rule-error') throw new Error('HTTP 404');
+            return { selected: true };
+          } };
+          return {};
+        },
+      });
+      vm.runInContext(readFileSync(require.resolve('../features/doctor/server.cjs'), 'utf8').replace('const run = promisify(execFile);', 'const run = async () => { if (readFails) throw new Error("inspection failed"); return {stdout:proxyOutput}; };'), context);
+      context.proxyOutput = platform === 'win32'
+        ? JSON.stringify({ AutoConfigURL: scenario === 'mismatch' || scenario === 'pending' ? 'http://other/pac' : pacUrl, ProxyEnable: 0 })
+        : `ProxyAutoConfigEnable : 1\nProxyAutoConfigURLString : ${scenario === 'mismatch' || scenario === 'pending' ? 'http://other/pac' : pacUrl}`;
+      context.readFails = scenario === 'unknown';
+      if (scenario === 'http-conflict') context.proxyOutput += '\nHTTPEnable : 1\nHTTPProxy : 127.0.0.1\nHTTPPort : 7890';
+      if (scenario === 'https-conflict') context.proxyOutput += '\nHTTPSEnable : 1\nHTTPSProxy : 127.0.0.1\nHTTPSPort : 7890';
+      if (scenario === 'discovery-conflict') context.proxyOutput += '\nProxyAutoDiscoveryEnable : 1';
+      if (scenario.startsWith('direct-')) context.proxyOutput = 'HTTPSEnable : 1\nHTTPSProxy : 127.0.0.1\nHTTPSPort : 8899'
+        + (scenario === 'direct-conflict' ? '\nHTTPEnable : 1\nHTTPProxy : 127.0.0.1\nHTTPPort : 7890' : '');
+      if (scenario === 'vpn-pac-conflict') context.proxyOutput = platform === 'win32'
+        ? JSON.stringify({ AutoConfigURL: 'http://127.0.0.1:7890/vpn.pac', ProxyEnable: 0 })
+        : 'ProxyAutoConfigEnable : 1\nProxyAutoConfigURLString : http://127.0.0.1:7890/vpn.pac';
+      if (scenario === 'vpn-system-conflict') context.proxyOutput = platform === 'win32'
+        ? JSON.stringify({ AutoConfigURL: pacUrl, ProxyEnable: 1 })
+        : 'ProxyAutoConfigEnable : 0\nHTTPEnable : 1\nHTTPProxy : 127.0.0.1\nHTTPPort : 7890\nHTTPSEnable : 1\nHTTPSProxy : 127.0.0.1\nHTTPSPort : 7890';
+      vm.runInContext("pluginLinkCheck = async () => ({status:'ok'}); withWhistleCA = async () => true; legacyRuleNames = async () => [];", context);
+      const result = await context.module.exports.doctor();
+      const proxy = result.checks.find(item => item.id === 'proxy');
+      assert.equal(proxy.fix === 'system-proxy', scenario === 'mismatch' || scenario.endsWith('-conflict'));
+      assert.equal(result.checks.some(item => item.id === 'proxy-mode'), false);
+      // A TUN-only change is invisible to scutil --proxy. This confirms only
+      // the PAC configuration, not VPN routing/DNS or browser reachability.
+      if (['healthy', 'rule-error', 'direct-whistle', 'tun-only'].includes(scenario)) {
+        assert.equal(proxy.status, 'ok');
+        assert.doesNotMatch(proxy.detail, /old authorization error/);
+      }
+      if (scenario === 'rule-error') assert.equal(result.checks.find(item => item.id === 'rule').fix, 'sync');
+      if (scenario === 'compat-error') {
+        assert.equal(proxy.status, 'warn');
+        assert.equal(result.checks.find(item => item.id === 'compatibility').status, 'fail');
+        assert.equal(result.ok, false);
+      }
+    });
+  }
 }
