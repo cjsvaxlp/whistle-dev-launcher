@@ -952,3 +952,111 @@ test('关闭首次体检后停止等待，不继续发起证书授权', async ()
   assert.equal(reads, 1);
   assert.equal(writes, 0);
 });
+
+for (const outcome of ['success', 'cancelled', 'disconnected', 'rejected']) {
+  test(`recovery click reaches backend and records a fresh intent: ${outcome}`, async t => {
+    const fs = require('node:fs');
+    const stateDir = fs.mkdtempSync(join(require('node:os').tmpdir(), 'cafe-recovery-'));
+    t.after(() => fs.rmSync(stateDir, { recursive: true, force: true }));
+    const statusFile = join(stateDir, 'proxy-mode-status.json');
+    fs.writeFileSync(join(stateDir, 'proxy-mode'), 'system\n');
+    fs.writeFileSync(statusFile, JSON.stringify({ error: 'old error', pending: false }));
+    const http = { authorized: () => outcome !== 'rejected', json: (res, status, data) => Object.assign(res, { status, data }) };
+    const mode = vm.createContext({ process: { platform: 'darwin' }, module: { exports: {} }, require(name) {
+      if (name.startsWith('node:')) return require(name);
+      if (name.endsWith('/store.cjs')) return { stateDir };
+      if (name.endsWith('/http.cjs')) return http;
+      throw new Error(name);
+    } });
+    vm.runInContext(readFileSync(require.resolve('../features/system-proxy/mode.cjs'), 'utf8'), mode);
+    const server = vm.createContext({ module: { exports: {} }, require(name) {
+      if (name.startsWith('node:')) return require(name);
+      if (name.endsWith('/http.cjs')) return http;
+      if (name.endsWith('/mode.cjs')) return mode.module.exports;
+      return {};
+    } });
+    vm.runInContext(readFileSync(require.resolve('../features/doctor/server.cjs'), 'utf8'), server);
+    let calls = 0, loads = 0, finishPost;
+    const errors = [];
+    const { context, nodes } = harness('../features/doctor/client.mjs', {
+      showError: message => errors.push(message),
+      fetch: async () => {
+        const status = mode.module.exports.modeSnapshot().status;
+        const ready = status.mode === 'system' && !status.error && !status.pending;
+        return { ok: true, json: async () => ({ ok: ready, proxyMode: 'system', proxyPending: status.pending === true,
+          checks: [{ id: 'proxy', label: 'Whistle proxy', status: ready ? 'ok' : 'warn', detail: status.error || '',
+            fix: !ready && !status.pending ? 'system-proxy' : '' }] }) };
+      },
+      post: async route => {
+        calls++; assert.equal(route, './api/fix/system-proxy');
+        const response = {};
+        await server.module.exports.fix({}, response, 'system-proxy');
+        if (outcome !== 'rejected') {
+          assert.equal(fs.readFileSync(join(stateDir, 'proxy-mode'), 'utf8'), 'system\n');
+          const pending = JSON.parse(fs.readFileSync(statusFile, 'utf8'));
+          assert.equal(pending.error, null);
+          assert.equal(pending.pending, true);
+          await new Promise(resolve => { finishPost = resolve; });
+          // Simulate the desktop monitor's eventual result; no OS settings touched.
+          fs.writeFileSync(statusFile, JSON.stringify(outcome === 'success'
+            ? { mode: 'system', pending: false, error: null }
+            : { mode: null, pending: false, error: outcome }));
+        }
+        return { ok: response.status === 200, json: async () => response.data };
+      },
+    });
+    context.recordLoad = () => { loads++; };
+    vm.runInContext('globalThis.doctor = bindDoctor({ load: recordLoad });', context);
+    await context.doctor.showDoctor();
+    const button = nodes.get('#doctor-list').children[0].children.at(-1);
+    const click = button.click();
+    if (outcome !== 'rejected') {
+      while (!finishPost) await new Promise(resolve => setImmediate(resolve));
+      await button.click();
+      assert.equal(calls, 1);
+      finishPost();
+    }
+    await click;
+    const check = nodes.get('#doctor-list').children[0];
+    if (outcome === 'success') {
+      assert.equal(check.children[0].textContent, '正常');
+      assert.equal(check.children.some(item => item.type === 'button'), false);
+    } else if (outcome !== 'rejected') {
+      assert.equal(check.children[0].textContent, '注意');
+      assert.equal(check.children.at(-1).type, 'button');
+      assert.notEqual(check.children[0].textContent, '正常');
+    } else {
+      assert.equal(errors.length, 1);
+      assert.equal(JSON.parse(fs.readFileSync(statusFile, 'utf8')).error, 'old error');
+    }
+    assert.equal(calls, 1);
+    assert.equal(loads, outcome === 'rejected' ? 0 : 1);
+  });
+}
+
+test('doctor refresh retains findings while pending and on failure, then replaces them on success', async () => {
+  let resolveRead, rejectRead;
+  const { context, nodes } = harness('../features/doctor/client.mjs', {
+    fetch: () => new Promise((resolve, reject) => { resolveRead = resolve; rejectRead = reject; }),
+  });
+  vm.runInContext('globalThis.doctor = bindDoctor({ load: async () => {} });', context);
+  const list = nodes.get('#doctor-list');
+  let request = context.doctor.showDoctor();
+  assert.equal(list.inert, true);
+  resolveRead({ ok: true, json: async () => ({ ok: true, checks: [{ id: 'proxy', label: 'first', status: 'ok' }] }) });
+  await request;
+  const first = list.children[0];
+  request = nodes.get('#rerun-doctor').click();
+  assert.equal(list.children[0], first);
+  assert.equal(list.inert, true);
+  rejectRead(new Error('inspection failed'));
+  await request;
+  assert.equal(list.children[0], first);
+  assert.equal(list.inert, false);
+  request = nodes.get('#doctor').click();
+  assert.equal(list.children[0], first);
+  resolveRead({ ok: true, json: async () => ({ ok: true, checks: [{ id: 'proxy', label: 'second', status: 'ok' }] }) });
+  await request;
+  assert.notEqual(list.children[0], first);
+  assert.equal(list.inert, false);
+});

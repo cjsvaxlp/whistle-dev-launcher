@@ -156,7 +156,10 @@ export function bindDoctor({ load }) {
   async function checkDoctor({ auto = false } = {}) {
     doctorModal.hidden = false;
     doctorState.textContent = '检查中…';
-    doctorList.replaceChildren();
+    // Keep the previous findings until the next result is ready. Prevent
+    // actions against those findings while the inspection is in progress.
+    doctorList.inert = true;
+    doctorList.setAttribute('aria-busy', 'true');
     try {
       let data = await readDoctor();
       renderChecks(data);
@@ -192,6 +195,9 @@ export function bindDoctor({ load }) {
     } catch (error) {
       doctorState.textContent = error.message;
       showError(error.message);
+    } finally {
+      doctorList.inert = false;
+      doctorList.removeAttribute('aria-busy');
     }
   }
 
