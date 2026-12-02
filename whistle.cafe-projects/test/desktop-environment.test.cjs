@@ -48,6 +48,10 @@ if (process.argv[2] === 'install') {
   const args = JSON.parse(result.stdout.trim());
   assert.deepEqual(args, ['start', '-H', '127.0.0.1', '-p', '8899', '--addon', tools]);
   rmSync(cli);
+  result = invoke(false);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /不会自动升级或覆盖/);
+  rmSync(join(root, 'whistle'), { recursive: true });
   result = invoke(true);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /npm install -g whistle/);
@@ -60,7 +64,7 @@ if (process.argv[2] === 'install') {
   result = invoke(false);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(join(dir, 'install.log'), 'utf8').trim().split('\n').length, 1);
-  rmSync(cli);
+  rmSync(join(root, 'whistle'), { recursive: true });
   result = invoke(false, { CAFE_TEST_INSTALL_FAIL: '1' });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /自动安装 Whistle 失败/);
@@ -78,6 +82,7 @@ test('macOS installs missing Whistle, reuses it on restart and reports installat
   const cli = join(dir, 'w2');
   writeFileSync(join(dir, 'node'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   writeFileSync(join(dir, 'npm'), `#!/bin/sh
+if [ "$1" = root ]; then printf '%s\\n' "$CAFE_TEST_BIN/global"; exit 0; fi
 printf '%s\\n' "$*" >> "$CAFE_TEST_BIN/install.log"
 if [ "$CAFE_TEST_INSTALL_FAIL" = 1 ]; then echo 'registry unavailable' >&2; exit 1; fi
 printf '#!/bin/sh\\nexit 0\\n' > "$CAFE_TEST_BIN/w2"
@@ -101,6 +106,10 @@ printf '#!/bin/sh\\nexit 0\\n' > "$CAFE_TEST_BIN/w2"
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /自动安装 Whistle 失败/);
   assert.match(result.stderr, /registry unavailable/);
+  mkdirSync(join(dir, 'global/whistle'), { recursive: true });
+  result = invoke();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /不会自动覆盖/);
 });
 
 

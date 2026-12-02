@@ -82,7 +82,7 @@ pub fn start() -> Result<Status, String> {
         }
     }
     if status() != Status::Ready {
-        return Err("无法连接本机 Whistle 面板".into());
+        return Err("无法连接工具插件面板。请确认 Whistle 运行在 127.0.0.1:8899，并已加载 cafe-projects 插件；不会自动升级或覆盖全局 Whistle。".into());
     }
     Ok(Status::Ready)
 }

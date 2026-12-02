@@ -343,30 +343,6 @@ async function writeCompatFiles(compat) {
   }
 }
 
-function unreachable() {
-  return new Error(`无法连接 Whistle（${whistleOrigin}），请确认代理已启动。`);
-}
-
-async function readRule() {
-  return require('./whistle-api.cjs').readWhistleRule(whistleOrigin, RULE_NAME);
-}
-
-async function writeRule(value, enabled) {
-  const action = enabled ? 'select' : 'unselect';
-  let response;
-  try {
-    response = await fetch(`${whistleOrigin}/cgi-bin/rules/${action}`, {
-      method: 'POST',
-      body: new URLSearchParams({ name: RULE_NAME, value }),
-      signal: AbortSignal.timeout(4000),
-    });
-  } catch {
-    throw unreachable();
-  }
-  if (!response.ok) throw new Error(`写入 Whistle 规则失败（HTTP ${response.status}）。`);
-  const data = await response.json();
-  if (data.ec !== 0) throw new Error('写入 Whistle 规则失败，请打开规则页面查看。');
-}
 
 async function readState() {
   try {
@@ -410,14 +386,16 @@ export async function sync(workspace = readWorkspace()) {
   const proxyEnabled = isLocalProxyEnabled();
   if (proxyEnabled) await writeCompatFiles(compat);
   const body = buildRule(projects, locals, compat);
-  const current = await readRule();
+  const { inspectCompatibility, writeManagedRule } = require('../whistle/compatibility.cjs');
+  const { rule: current, status, writeVerified } = await inspectCompatibility(whistleOrigin, RULE_NAME);
+  if (proxyEnabled && status.disabled) throw new Error('Whistle 已全局停用规则，请先启用规则后重试同步。');
   if (current && typeof current.value === 'string' && !current.value.startsWith(MARKER)) {
     throw new Error(`Whistle 里已有同名规则「${RULE_NAME}」，但不是本工具生成的；请改名或删除后重试。`);
   }
-  if (proxyEnabled && (!current || current.value !== body || !current.selected)) {
-    await writeRule(body, true);
+  if (proxyEnabled && (!current || current.value !== body || !current.selected || !writeVerified)) {
+    await writeManagedRule(whistleOrigin, RULE_NAME, body, true, status);
   } else if (!proxyEnabled && current?.selected) {
-    await writeRule(current.value, false);
+    await writeManagedRule(whistleOrigin, RULE_NAME, current.value, false, status);
   }
   return writeState(workspace, locals, compat, unmatched, proxyEnabled);
 }

@@ -212,6 +212,27 @@ async function doctor() {
     });
   }
 
+  try {
+    const compatibility = await require('../whistle/compatibility.cjs').inspectCompatibility(origin, ruleName);
+    if (compatibility.writeError) throw new Error(compatibility.writeError);
+    if (compatibility.status?.disabled) throw new Error('Whistle 已全局停用规则，请先在 Whistle 中启用规则。');
+    checks.push({ id: 'compatibility', label: 'Whistle 接口兼容性',
+      status: compatibility.writeVerified ? 'ok' : workspaceAvailable ? 'warn' : 'unknown',
+      detail: compatibility.writeVerified ? '规则读取、写入、启用及工具插件已验证' : '规则读取及插件可用，写入和启用将在托管规则同步时验证',
+      fix: compatibility.writeVerified ? '' : 'sync' });
+  } catch (error) {
+    checks.push({ id: 'compatibility', label: 'Whistle 接口兼容性', status: 'fail', detail: error.message,
+      action: '检查现有 Whistle 的版本、接口访问权限和 cafe-projects 插件；不会自动升级或覆盖全局安装。', fix: 'sync' });
+    const proxy = checks.find(check => check.id === 'proxy');
+    if (proxy?.status === 'ok') {
+      proxy.status = 'warn';
+      proxy.detail = mode === 'system'
+        ? '系统代理配置已接入，但 Whistle 必要能力未就绪，尚不能确认代理正常。'
+        : '浏览器曾回报本地访问，但 Whistle 必要能力未就绪，尚不能确认代理正常。';
+      delete proxy.fix;
+    }
+  }
+
   const legacy = await legacyRuleNames();
   if (legacy.length) {
     checks.push({
@@ -237,7 +258,11 @@ async function fix(request, response, action) {
     return;
   }
   try {
-    if (action === 'system-proxy') return require('../system-proxy/mode.cjs').setMode(request, response, 'system');
+    if (action === 'system-proxy') {
+      try { await require('../system-proxy/readiness.cjs').ensureRecoveryReady(); }
+      catch (error) { return json(response, 503, { message: `暂未恢复系统代理：${error.message}` }); }
+      return require('../system-proxy/mode.cjs').setMode(request, response, 'system');
+    }
     if (action === 'sync') {
       if (!readWorkspace()) {
         json(response, 409, { message: '请先选择项目工作区。' });

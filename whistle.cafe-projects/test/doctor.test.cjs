@@ -114,7 +114,7 @@ for (const isWindows of [false, true]) {
 
 for (const platform of ['darwin', 'win32']) {
   for (const scenario of ['healthy', 'mismatch', 'unknown', 'pending', 'browser', 'rule-error',
-    ...(platform === 'darwin' ? ['http-conflict', 'https-conflict', 'discovery-conflict', 'direct-whistle', 'direct-conflict'] : [])]) {
+    'compat-error', ...(platform === 'darwin' ? ['http-conflict', 'https-conflict', 'discovery-conflict', 'direct-whistle', 'direct-conflict'] : [])]) {
     test(`${platform} recovery action follows real proxy state: ${scenario}`, async () => {
       const pacUrl = 'http://127.0.0.1:8899/cafe.pac';
       const context = vm.createContext({
@@ -127,6 +127,10 @@ for (const platform of ['darwin', 'win32']) {
           if (name.endsWith('/mode.cjs')) return { modeSnapshot: () => ({ mode: scenario === 'browser' ? 'browser' : 'system', status: { error: 'old authorization error', pending: scenario === 'pending' } }) };
           if (name.endsWith('/pac.cjs')) return { pacUrl };
           if (name.endsWith('/browser-status.cjs')) return { browserStatus: () => ({ confirmed: false }) };
+          if (name === '../whistle/compatibility.cjs') return { inspectCompatibility: async () => {
+            if (scenario === 'compat-error') throw new Error('missing write capability');
+            return { writeVerified: true };
+          } };
           if (name === './proxy-checks.cjs') return { proxyChecks };
           if (name === '../proxy/whistle-api.cjs') return { readWhistleRule: async () => {
             if (scenario === 'rule-error') throw new Error('HTTP 404');
@@ -155,6 +159,11 @@ for (const platform of ['darwin', 'win32']) {
         assert.doesNotMatch(proxy.detail, /old authorization error/);
       }
       if (scenario === 'rule-error') assert.equal(result.checks.find(item => item.id === 'rule').fix, 'sync');
+      if (scenario === 'compat-error') {
+        assert.equal(proxy.status, 'warn');
+        assert.equal(result.checks.find(item => item.id === 'compatibility').status, 'fail');
+        assert.equal(result.ok, false);
+      }
     });
   }
 }

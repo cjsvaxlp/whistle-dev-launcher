@@ -973,6 +973,7 @@ for (const outcome of ['success', 'cancelled', 'disconnected', 'rejected']) {
       if (name.startsWith('node:')) return require(name);
       if (name.endsWith('/http.cjs')) return http;
       if (name.endsWith('/mode.cjs')) return mode.module.exports;
+      if (name.endsWith('/readiness.cjs')) return { ensureRecoveryReady: async () => {} };
       return {};
     } });
     vm.runInContext(readFileSync(require.resolve('../features/doctor/server.cjs'), 'utf8'), server);
