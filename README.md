@@ -109,7 +109,7 @@ git push origin v1.0.1
 
 手动运行时，`release_tag` 留空只生成 Artifacts；填写已有 tag 则构建并发布该版本。先提交需要发布的修改，再打 tag；重新运行旧 tag 不会包含新代码。
 
-正式构建共用 Rust 体积优化配置（大小优化、Thin LTO、移除符号）；两端在 Actions 中压缩脚本资源，macOS 授权助手使用 Swift 大小优化。实际安装包大小以构建结果为准。Rust 缓存按系统、架构、编译器、Cargo 配置和构建输入区分；源码变化时复用兼容的依赖缓存，成功后保存新的编译结果。首次构建或编译配置变更仍需重新编译。
+正式构建共用 Rust 体积优化配置（大小优化、Thin LTO、移除符号）；两端在 Actions 中压缩脚本资源，macOS 授权助手使用 Swift 大小优化。macOS 主程序、Info.plist 和授权助手统一使用最低部署版本（默认 11.0），不会随构建机系统版本自动提高；测试会检查实际授权助手二进制的最低版本及签名。实际安装包大小以构建结果为准。Rust 缓存按系统、架构、编译器、Cargo 配置和构建输入区分；源码变化时复用兼容的依赖缓存，成功后保存新的编译结果。首次构建或编译配置变更仍需重新编译。
 
 本机仅构建 macOS DMG：
 
@@ -184,7 +184,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `desktop/capabilities/` | 仅向本机面板授予窗口操作、选择目录及安全退出权限。 |
 | `desktop/ui/` | 连接异常页面。 |
 | `desktop/icons/` | 应用与 Dock 图标同步 PNG 和 ICNS；菜单栏使用独立的 `tray-template.svg` 源图与 `tray-template.png` 单色模板，修改时同步。 |
-| `desktop/packaging/` | 共用资源收集、应用组装和签名。 |
+| `desktop/packaging/` | 共用资源收集、应用组装和签名；`build-proxy-session.sh` 按明确的 macOS 最低部署版本构建原生授权助手，`check-macos-target.py` 检查主程序和助手的实际 Mach-O 最低版本，超过声明版本立即阻止打包，避免旧系统上 dyld 启动崩溃。 |
 | `desktop/package-macos.sh` | 生成 DMG。 |
 | `desktop/windows/` | NSIS 安装钩子和旧版内置运行时清理。 |
 | `docs/site/` | Apple 风格静态官网，包含截图、安装说明与多端下载入口。 |

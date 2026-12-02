@@ -207,3 +207,37 @@ test('macOS first use without developer tools fails promptly with actionable pre
     assert.equal(require('node:fs').existsSync(join(home, '.nvm')), false);
   }
 });
+
+test('packaged macOS authorization helper targets macOS 11 instead of the build host OS', {
+  skip: process.platform !== 'darwin', timeout: 60000,
+}, t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cafe helper deployment '));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const binary = join(dir, 'cybercafe-proxy-session');
+  const result = spawnSync('/bin/zsh', [join(__dirname, '../../desktop/packaging/build-proxy-session.sh'), binary, join(dir, 'module-cache')], {
+    env: { ...process.env, MACOSX_DEPLOYMENT_TARGET: '' }, encoding: 'utf8', timeout: 55000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const metadata = spawnSync('/usr/bin/otool', ['-l', binary], { encoding: 'utf8', timeout: 3000 });
+  assert.equal(metadata.status, 0, metadata.stderr);
+  assert.match(metadata.stdout, /\bminos\s+11\.0\b/);
+  const signature = spawnSync('/usr/bin/codesign', ['--verify', '--strict', binary], { encoding: 'utf8', timeout: 3000 });
+  assert.equal(signature.status, 0, signature.stderr);
+  const plist = spawnSync('/usr/libexec/PlistBuddy', ['-c', 'Print LSMinimumSystemVersion', join(__dirname, '../../desktop/Info.plist')], { encoding: 'utf8' });
+  assert.equal(plist.status, 0, plist.stderr);
+  assert.equal(plist.stdout.trim(), '11.0');
+  const checker = join(__dirname, '../../desktop/packaging/check-macos-target.py');
+  const supported = spawnSync('python3', [checker, '--minimum', '14.2.1', binary], { encoding: 'utf8' });
+  assert.equal(supported.status, 0, supported.stderr);
+  // Reproduce the colleague's deployment mismatch without executing the
+  // incompatible program or requesting authorization on this machine.
+  const newer = join(dir, 'macos15-helper');
+  const fixture = join(dir, 'fixture.swift');
+  writeFileSync(fixture, 'print("deployment check")\n');
+  const architecture = spawnSync('/usr/bin/uname', ['-m'], { encoding: 'utf8' }).stdout.trim();
+  const compile = spawnSync('/usr/bin/swiftc', ['-target', `${architecture}-apple-macosx15.0`, '-module-cache-path', join(dir, 'module-cache'), fixture, '-o', newer], { encoding: 'utf8', timeout: 15000 });
+  assert.equal(compile.status, 0, compile.stderr);
+  const rejected = spawnSync('python3', [checker, '--minimum', '14.2.1', newer], { encoding: 'utf8' });
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /minimum macOS 15\.0 exceeds package target 14\.2\.1/);
+});
