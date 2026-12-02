@@ -114,7 +114,8 @@ for (const isWindows of [false, true]) {
 
 for (const platform of ['darwin', 'win32']) {
   for (const scenario of ['healthy', 'mismatch', 'unknown', 'pending', 'browser', 'rule-error',
-    'compat-error', ...(platform === 'darwin' ? ['http-conflict', 'https-conflict', 'discovery-conflict', 'direct-whistle', 'direct-conflict'] : [])]) {
+    'compat-error', 'vpn-pac-conflict', 'vpn-system-conflict', 'tun-only',
+    ...(platform === 'darwin' ? ['http-conflict', 'https-conflict', 'discovery-conflict', 'direct-whistle', 'direct-conflict'] : [])]) {
     test(`${platform} recovery action follows real proxy state: ${scenario}`, async () => {
       const pacUrl = 'http://127.0.0.1:8899/cafe.pac';
       const context = vm.createContext({
@@ -149,12 +150,20 @@ for (const platform of ['darwin', 'win32']) {
       if (scenario === 'discovery-conflict') context.proxyOutput += '\nProxyAutoDiscoveryEnable : 1';
       if (scenario.startsWith('direct-')) context.proxyOutput = 'HTTPSEnable : 1\nHTTPSProxy : 127.0.0.1\nHTTPSPort : 8899'
         + (scenario === 'direct-conflict' ? '\nHTTPEnable : 1\nHTTPProxy : 127.0.0.1\nHTTPPort : 7890' : '');
+      if (scenario === 'vpn-pac-conflict') context.proxyOutput = platform === 'win32'
+        ? JSON.stringify({ AutoConfigURL: 'http://127.0.0.1:7890/vpn.pac', ProxyEnable: 0 })
+        : 'ProxyAutoConfigEnable : 1\nProxyAutoConfigURLString : http://127.0.0.1:7890/vpn.pac';
+      if (scenario === 'vpn-system-conflict') context.proxyOutput = platform === 'win32'
+        ? JSON.stringify({ AutoConfigURL: pacUrl, ProxyEnable: 1 })
+        : 'ProxyAutoConfigEnable : 0\nHTTPEnable : 1\nHTTPProxy : 127.0.0.1\nHTTPPort : 7890\nHTTPSEnable : 1\nHTTPSProxy : 127.0.0.1\nHTTPSPort : 7890';
       vm.runInContext("pluginLinkCheck = async () => ({status:'ok'}); withWhistleCA = async () => true; legacyRuleNames = async () => [];", context);
       const result = await context.module.exports.doctor();
       const proxy = result.checks.find(item => item.id === 'proxy');
       assert.equal(proxy.fix === 'system-proxy', scenario === 'mismatch' || scenario.endsWith('-conflict'));
       assert.equal(result.checks.some(item => item.id === 'proxy-mode'), false);
-      if (['healthy', 'rule-error', 'direct-whistle'].includes(scenario)) {
+      // A TUN-only change is invisible to scutil --proxy. This confirms only
+      // the PAC configuration, not VPN routing/DNS or browser reachability.
+      if (['healthy', 'rule-error', 'direct-whistle', 'tun-only'].includes(scenario)) {
         assert.equal(proxy.status, 'ok');
         assert.doesNotMatch(proxy.detail, /old authorization error/);
       }
