@@ -145,6 +145,23 @@ assert(duplicate.isEmpty)
 let fallback: [String: [String: Any]] = ["usb":["Interface":["UserDefinedName":"Wi-Fi"], "Proxies":proxies]]
 let interface = try planChanges([original], fallback, restore:true)
 assert(interface.count == 1)
+for key in ["HTTPEnable", "HTTPSEnable", "ProxyAutoDiscoveryEnable", "ProxyAutoConfigEnable"] {
+    var changed = proxies
+    changed[key] = key == "ProxyAutoConfigEnable" ? 0 : 1
+    let externalServices: [String: [String: Any]] = ["wifi":["UserDefinedName":"Wi-Fi", "Proxies":changed]]
+    let preserved = try planChanges([original], externalServices, restore:true)
+    assert(preserved.isEmpty)
+    // Explicit recovery is allowed and leaves unrelated VPN settings intact.
+    let recovered = try planChanges([original], externalServices, restore:false)
+    assert(recovered.count == 1)
+    assert(recovered[0].proxies["ProxyAutoConfigEnable"] as? Int == 1)
+    assert(recovered[0].proxies["HTTPEnable"] as? Int == 0)
+    assert(recovered[0].proxies["HTTPSEnable"] as? Int == 0)
+    assert(recovered[0].proxies["ProxyAutoDiscoveryEnable"] as? Int == 0)
+    assert(recovered[0].proxies["SOCKSEnable"] as? Int == 1)
+    let repeated = try planChanges([original], ["wifi":["UserDefinedName":"Wi-Fi", "Proxies":recovered[0].proxies]], restore:false)
+    assert(repeated.isEmpty)
+}
 do { _ = try planChanges([["service":"Wi-Fi"]], services, restore:false); fatalError("invalid backup accepted") } catch {}
 print("Native proxy planning passed")
 `;

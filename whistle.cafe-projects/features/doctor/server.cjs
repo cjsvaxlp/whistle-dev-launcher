@@ -156,11 +156,16 @@ async function doctor() {
         const usingPAC = setting('ProxyAutoConfigEnable') === '1'
           && (setting('ProxyAutoConfigURLString') === pacUrl
             || (setting('ProxyAutoConfigURLString') === pathToFileURL(pacFile).href && existsSync(pacFile)));
-        proxy = localProxy || usingPAC
+        const manualEnabled = setting('HTTPEnable') === '1' || setting('HTTPSEnable') === '1';
+        const discoveryEnabled = setting('ProxyAutoDiscoveryEnable') === '1';
+        const httpCompatible = setting('HTTPEnable') !== '1'
+          || (['127.0.0.1', 'localhost'].includes(setting('HTTPProxy')) && setting('HTTPPort') === '8899');
+        const ready = usingPAC ? !manualEnabled && !discoveryEnabled : localProxy && httpCompatible && !discoveryEnabled;
+        proxy = ready
           ? { status: 'ok', detail: usingPAC ? '已启用本工具生成的 PAC' : 'HTTPS 代理为本机 Whistle' }
           : {
               status: 'warn',
-              detail: 'Whistle 代理尚未生效',
+              detail: usingPAC ? '系统 PAC 与其他代理设置冲突，Whistle 接管已失效' : 'Whistle 代理尚未生效',
               action: '把测试域名代理到 127.0.0.1:8899',
               fix: 'write-pac',
             };
