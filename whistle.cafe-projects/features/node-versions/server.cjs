@@ -14,11 +14,13 @@ function installationError(error) {
   if (!error.cmd) return error.message;
   // nvm-windows also reports failures on stdout; do not discard the actual cause.
   const output = [error.stderr, error.stdout].filter(Boolean).join('\n').replace(/\x1b\[[0-9;]*m/g, '').trim();
+  if (/x509|certificate|证书/i.test(output)) return /npm\.taobao\.org/i.test(output)
+    ? 'Node 安装失败：旧淘宝镜像的证书不匹配，请查看安装失败详情。'
+    : 'Node 安装失败：下载地址的证书校验未通过，请查看安装失败详情。';
   if (/access.*denied|permission denied|拒绝访问|权限不足/i.test(output)) return 'Node 安装失败：nvm 安装目录没有写入权限，请检查该目录权限后重试。';
   if (/settings\.txt/i.test(output) && /not found|cannot find|找不到|no such/i.test(output)) return 'Node 安装失败：nvm 配置文件 settings.txt 缺失，请修复 nvm 安装后重试。';
   if (error.killed || error.code === 'ETIMEDOUT') return 'Node 安装超时，请检查下载网络和 nvm 镜像配置后重试。';
-  const detail = output.split(/[\r\n]+/).map(line => line.trim()).filter(Boolean).slice(-3).join('；').replace(/https?:\/\/[^\s;；]+/g, '[下载地址]').slice(0, 320);
-  return 'Node 安装失败：' + (detail || '安装命令退出（' + (error.code ?? '未知状态') + '）') + '。项目版本未修改。';
+  return 'Node 安装失败：安装命令退出（' + (error.code ?? '未知状态') + '），请查看安装失败详情。';
 }
 function installationDetails(error) {
   if (!error.cmd) return '';
@@ -87,10 +89,7 @@ async function handle(request, response, url) {
         const version = await catalog.match(ranges, semver, requested);
         if (process.platform === 'win32') {
           const root = store.root();
-          const result = await run(store.manager(), ['install', version], {
-            timeout: 300000, windowsHide: true, cwd: root,
-            env: { ...process.env, NVM_HOME: root },
-          });
+          const result = await require('./windows-install.cjs').installWindowsNode(store.manager(), root, version, run, process.env);
           // Some nvm-windows failures only print an error and exit successfully.
           if (!store.versions().some(item => item.source === 'nvm' && item.version === 'v' + version)) {
             console.error('[node-versions]', result.stderr || result.stdout || 'nvm did not install the requested version');

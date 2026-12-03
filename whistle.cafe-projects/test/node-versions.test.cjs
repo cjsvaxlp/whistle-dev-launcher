@@ -128,6 +128,7 @@ nvm() {
         if (name === '../projects/store.cjs') return { listProjects: () => ['store'] };
         if (name === '../projects/server.cjs') return { isProjectBusy: () => false };
         if (name === '../workspace/store.cjs') return { readWorkspace: () => '/workspace' };
+        if (name === './windows-install.cjs') return require('../features/node-versions/windows-install.cjs');
         if (name === './catalog.cjs') return { validateVersion: value => assert.equal(value, '20.19.0'), match: async () => '20.19.0' };
         if (name === './store.cjs') return { installed: () => true, versions: () => installed ? [{ version: 'v20.19.0', source: 'nvm' }] : [], manager: () => platform === 'win32' ? 'nvm.exe' : script,
           root: () => directory, selected: () => '', save: (project, version) => { assert.ok(installed); saved.push(version); } };
@@ -171,10 +172,41 @@ test('installation failures retain nvm stdout and distinguish configuration, per
   const message = context.module.exports.installationError;
   const details = context.module.exports.installationDetails({ cmd: 'nvm.exe install 20.19.0', code: 1, stdout: 'download failed https://user:secret@example.test/file', stderr: 'archive missing' });
   assert.match(details, /20.19.0/); assert.match(details, /退出码：1/); assert.match(details, /archive missing/); assert.ok(!details.includes('secret'));
-  assert.match(message({ cmd: 'nvm install', stdout: 'error installing 20.12.2: npm archive not found', code: 1 }), /npm archive not found/);
+  assert.match(message({ cmd: 'nvm install', stdout: 'error installing 20.12.2: npm archive not found', code: 1 }), /查看安装失败详情/);
+  assert.match(message({ cmd: 'nvm install', stdout: 'x509: certificate is valid for taobao.com, not npm.taobao.org', code: 1 }), /旧淘宝镜像的证书不匹配/);
   assert.match(message({ cmd: 'nvm install', stdout: 'open settings.txt: The system cannot find the file specified', code: 1 }), /配置文件 settings.txt 缺失/);
   assert.match(message({ cmd: 'nvm install', stderr: 'Access is denied', code: 1 }), /没有写入权限/);
   assert.match(message({ cmd: 'nvm install', killed: true }), /超时/);
   assert.match(message({ cmd: 'nvm install', code: 1 }), /退出（1）/);
   assert.ok(!message({ cmd: 'nvm install', stdout: 'download https://name:secret@example.test/archive failed' }).includes('secret'));
+});
+
+
+for (const fail of [false, true]) test(`Windows legacy mirror uses temporary settings and cleans up (failure=${fail})`, async t => {
+  const { installWindowsNode, compatibleSettings } = require('../features/node-versions/windows-install.cjs');
+  const root = fs.mkdtempSync(join(tmpdir(), 'cafe mirror test '));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const original = 'root: ' + (fail ? '%NVM_HOME%' : root) + '\r\nnode_mirror: https://npm.taobao.org/mirrors/node/\r\nnpm_mirror: http://npm.taobao.org/mirrors/npm/\r\nproxy: http://127.0.0.1:7890\r\narch: 64\r\n';
+  fs.writeFileSync(join(root, 'settings.txt'), original);
+  const custom = 'node_mirror: https://private.example/mirrors/node/\n';
+  assert.equal(compatibleSettings(custom), custom);
+  assert.equal(compatibleSettings('proxy: https://npm.taobao.org/mirrors/npm/'), 'proxy: https://npm.taobao.org/mirrors/npm/');
+  let home;
+  const install = installWindowsNode('D:\\NVM\\nvm.exe', root, '20.19.0', async (command, args, options) => {
+    home = options.env.NVM_HOME;
+    assert.notEqual(home, root);
+    assert.equal(options.windowsHide, true);
+    assert.equal(options.cwd, root);
+    assert.deepEqual(args, ['install', '20.19.0']);
+    const settings = fs.readFileSync(join(home, 'settings.txt'), 'utf8');
+    assert.match(settings, /https:\/\/npmmirror.com\/mirrors\/node\//);
+    assert.match(settings, /https:\/\/npmmirror.com\/mirrors\/npm\//);
+    assert.ok(settings.includes('root: ' + root));
+    assert.ok(settings.includes('proxy: http://127.0.0.1:7890'));
+    if (fail) throw new Error('download failed');
+    return { stdout: 'done', stderr: '' };
+  });
+  if (fail) await assert.rejects(install, /download failed/); else await install;
+  assert.equal(fs.readFileSync(join(root, 'settings.txt'), 'utf8'), original);
+  assert.equal(fs.existsSync(home), false);
 });

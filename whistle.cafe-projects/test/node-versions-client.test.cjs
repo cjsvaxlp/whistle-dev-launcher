@@ -34,6 +34,9 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   const update = () => events['cafe-projects-updated']({ detail: { workspace: '/clone', projects: [{ name: 'demo', installing: taskRunning }] } });
   update(); await tick();
   assert.equal(reads.length, 1);
+  assert.equal(document.querySelector('#node-dialog-project').textContent, 'cybercafe-demo');
+  assert.equal(document.querySelector('#node-dialog-version').textContent, 'v20.0.0');
+  assert.equal(document.querySelector('#node-dialog-requirements').textContent, '未声明');
   const panel = document.querySelector('#node-versions'); panel.open = true;
   panel.listeners.toggle(); await tick();
   assert.equal(reads.length, 1);
@@ -141,7 +144,7 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   document.querySelector('#node-version-input').value = '20.19.0';
   await document.querySelector('#node-version-install').listeners.click();
   assert.equal(document.querySelector('#node-install-error').hidden, false);
-  assert.equal(document.querySelector('#node-install-error').open, true);
+  assert.equal(document.querySelector('#node-install-error').open, false);
   assert.match(document.querySelector('#node-install-error-text').textContent, /20.19.0/);
   let copied = '';
   context.navigator = { clipboard: { writeText: async text => { copied = text; } } };
