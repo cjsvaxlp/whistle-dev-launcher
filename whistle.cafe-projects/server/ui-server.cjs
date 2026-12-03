@@ -93,7 +93,7 @@ async function handle(request, response) {
   if (request.method === 'GET') {
     if (panelAssets.has(path)) return servePanel(response, path);
     if (path === '/api/proxy-mode') return json(response, 200, modeSnapshot());
-    if (path === '/api/token') return json(response, 200, { token });
+    if (path === '/api/token') return json(response, 200, { token, desktopOwner: process.env.CAFE_DESKTOP_OWNER || null });
     if (path === '/api/workspaces') return json(response, 200, await workspaceOverview());
     if (path === '/api/projects') {
       try {

@@ -15,6 +15,7 @@ fn shell(script: &str) -> Result<Output, String> {
     let script =
         format!("[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); {script}");
     let output = Command::new("powershell.exe")
+        .env("CAFE_DESKTOP_OWNER", super::desktop_owner())
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
         .creation_flags(0x08000000)
         .output()
@@ -90,6 +91,11 @@ pub fn stop_owned() -> Result<(), String> { stop().map(|_| ()) }
 
 pub fn stop() -> Result<Status, String> {
     let mut owned = OWNED_PID.lock().map_err(|e| e.to_string())?;
+    if super::owns_current_whistle() {
+        let output = shell("(Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 8899 -State Listen -ErrorAction Stop | Select-Object -First 1).OwningProcess")?;
+        *owned = Some(String::from_utf8_lossy(&output.stdout).trim().parse::<u32>()
+            .map_err(|_| "无法确认本工具启动的 Whistle 进程".to_string())?);
+    }
     if let Some(pid) = *owned {
         shell(&format!("$ErrorActionPreference='Stop'; $p=Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 8899 -State Listen -ErrorAction SilentlyContinue; if($p.OwningProcess -contains {pid}){{& taskkill.exe /PID {pid} /T /F | Out-Null; if($LASTEXITCODE -ne 0){{throw 'Whistle 进程树未能停止，请重试'}}; $deadline=(Get-Date).AddSeconds(10); while(Get-Process -Id {pid} -ErrorAction SilentlyContinue){{if((Get-Date) -gt $deadline){{throw 'Whistle 尚未停止，请重试'}}; Start-Sleep -Milliseconds 100}}}}"))?;
         *owned = None;

@@ -3,6 +3,29 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 
+for (const isWindows of [false, true]) {
+  test(`${isWindows ? 'Windows' : 'macOS'} Whistle 重启保留桌面实例归属，不把新 PID 当成外部服务`, async () => {
+    const tasks = [], launches = [];
+    const context = vm.createContext({ module: { exports: {} }, console,
+      process: { execPath: '/node/bin/node', env: { CAFE_DESKTOP_OWNER: 'desktop-session', PATH: '/node/bin' } },
+      setTimeout: task => tasks.push(task),
+      require: name => {
+        if (name === 'node:child_process') return { spawn: (...args) => { launches.push(args); return { on() {}, unref() {} }; } };
+        if (name === 'node:fs') return { existsSync: () => true, mkdirSync() {}, openSync: () => 1, closeSync() {} };
+        if (name.endsWith('/config.cjs')) return { isWindows, logsDir: '/logs' };
+        if (name.endsWith('/http.cjs')) return { authorized: () => true, json() {} };
+        return require(name);
+      },
+    });
+    vm.runInContext(readFileSync(require.resolve('../features/whistle/server.cjs'), 'utf8'), context);
+    await context.module.exports.restartWhistle({}, {});
+    tasks[0]();
+    assert.equal(launches.length, 1);
+    assert.equal(launches[0][2].env.CAFE_DESKTOP_OWNER, 'desktop-session');
+    assert.equal(launches[0][1][1], 'restart');
+  });
+}
+
 for (const [label, rows, stopped] of [
   ['only zombies', '22 S\n123 Z\n123 Z+', true],
   ['group already removed', '22 S\n124 S', true],
@@ -228,7 +251,8 @@ test('manual cleanup uses the shared desktop policy and preserves configuration 
   assert.equal(empty.data.removed, 0);
 });
 
-test('losing plugin IPC stops a real service and its detached-output worker before removing logs markers', { timeout: 15000 }, async t => {
+for (const shutdown of ['disconnect', 'request']) {
+test(`${shutdown}: real log session stops its service and detached-output worker before removing markers`, { timeout: 15000 }, async t => {
   const { spawn, execFileSync } = require('node:child_process');
   const { once } = require('node:events');
   const { setTimeout: delay } = require('node:timers/promises');
@@ -262,8 +286,10 @@ test('losing plugin IPC stops a real service and its detached-output worker befo
   assert.ok(workerPid > 1);
   assert.equal(existsSync(file + '.pid'), true);
   const ended = once(session, 'exit');
-  session.disconnect();
+  if (shutdown === 'request') session.send({ type: 'shutdown' });
+  else session.disconnect();
   await ended;
   assert.equal(existsSync(file + '.pid'), false);
   for (const child of [pid, workerPid]) assert.throws(() => process.kill(child, 0), { code: 'ESRCH' });
 });
+}

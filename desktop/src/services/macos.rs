@@ -204,6 +204,7 @@ pub fn start() -> Result<Status, String> {
         ensure_plugin(&contents, &executable, &path)?;
     }
     let output = command
+        .env("CAFE_DESKTOP_OWNER", super::desktop_owner())
         .current_dir(working_directory)
         .env("PATH", path)
         .output()
@@ -238,6 +239,10 @@ pub fn stop_owned() -> Result<(), String> { stop_managed(true).map(|_| ()) }
 
 fn stop_managed(only_owned: bool) -> Result<Status, String> {
     let mut owned = OWNED_WHISTLE.lock().expect("Whistle lifecycle lock");
+    super::process_tree::finish_pending()?;
+    // A tool-requested restart inherits this session marker but gets a new PID.
+    // Never adopt an externally started daemon merely because it uses port 8899.
+    if super::owns_current_whistle() { *owned = listener_pid(); }
     let Some(pid) = *owned else {
         if only_owned { return Ok(status()); }
         return if status() == Status::Offline {
@@ -255,20 +260,9 @@ fn stop_managed(only_owned: bool) -> Result<Status, String> {
             Err("Whistle 实例已变更，请在原启动位置停止。".into())
         };
     }
-    let output = Command::new("/bin/kill")
-        .arg("-TERM")
-        .arg(pid.to_string())
-        .output()
-        .map_err(|error| format!("停止 Whistle 失败：{error}"))?;
-    error_output(output, "停止 Whistle 失败")?;
-    for _ in 0..20 {
-        if listener_pid() != Some(pid) {
-            *owned = None;
-            return Ok(status());
-        }
-        thread::sleep(Duration::from_millis(100));
-    }
-    Err("Whistle 尚未停止，请稍后重试。".into())
+    super::process_tree::stop(pid)?;
+    *owned = None;
+    Ok(status())
 }
 
 pub fn open_browser_url(url: &str) -> Result<(), String> {
