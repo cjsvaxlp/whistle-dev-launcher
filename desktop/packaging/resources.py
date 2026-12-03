@@ -60,6 +60,9 @@ def collect(destination, platform):
             subprocess.run(["node", "--check", str(output)], check=True)
         else:
             shutil.copy2(source, output)
+    icon = destination / "desktop/icons/icon.png"
+    icon.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(REPOSITORY / "desktop/icons/icon.png", icon)
     (destination / ".installed").touch()
     if platform == "macos":
         for relative in [

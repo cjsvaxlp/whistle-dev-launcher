@@ -85,7 +85,7 @@ http.createServer(async (request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1');
   if (url.pathname.startsWith('/api/')) return api(request, response, url);
   if (request.method !== 'GET') return json(response, 405, { message: '不支持此请求。' });
-  if (url.pathname === '/__preview/icon.png') {
+  if (url.pathname === '/__preview/icon.png' || url.pathname === '/shared/icons/logo.png') {
     try {
       const icon = readFileSync(resolve(__dirname, '../desktop/icons/icon.png'));
       response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
