@@ -199,7 +199,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 
 移动模块时同步检查引用、静态资源映射和打包入口。其他协作约定见 [AGENTS.md](AGENTS.md)。
 
-项目操作栏的 Node 按钮展开版本列表，当前选择以对勾标识，选择后自动保存并重新安装依赖；运行中会先确认停止。安装与管理使用弹窗，不再打开独立页面。`features/node-versions/` 集中管理版本选择、安装与运行环境检测。版本管理优先复用已安装 nvm 和本机兼容版本，不再强制安装 nvm。macOS 自动安装使用 nvm 官方安装程序（不写 shell profile）；Windows 使用 winget 安装与当前目录适配兼容的 nvm-windows 1.2.2 软件包，安装后需重新打开工具加载环境变量。缺少 winget 时请从 nvm-windows 官方仓库安装后重试。版本管理操作只在点击时执行；不自动卸载 Node、修改业务仓库声明、删除依赖或重启项目。
+项目操作栏的 Node 按钮展开版本列表，当前选择以对勾标识，选择后自动保存并重新安装依赖；运行中会先确认停止。安装与管理使用弹窗，不再打开独立页面。`features/node-versions/` 集中管理版本选择、安装与运行环境检测。版本管理优先复用已安装 nvm 和本机兼容版本，不再强制安装 nvm。macOS 自动安装使用 nvm 官方安装程序（不写 shell profile）；Windows 使用 winget 安装与当前目录适配兼容的 nvm-windows 1.2.2 软件包，安装后需重新打开工具加载环境变量。缺少 winget 时请从 nvm-windows 官方仓库安装后重试。安装失败时，弹窗保留可复制的命令、退出码和标准/错误输出，下载地址会隐去；Toast 仅作即时提示。版本管理操作只在点击时执行；不自动卸载 Node、修改业务仓库声明、删除依赖或重启项目。
 
 安装方式参考：[nvm 官方安装说明](https://github.com/nvm-sh/nvm#installing-and-updating)、[nvm-windows 1.2.2 官方包清单](https://github.com/microsoft/winget-pkgs/blob/master/manifests/c/CoreyButler/NVMforWindows/1.2.2/CoreyButler.NVMforWindows.installer.yaml)。
 

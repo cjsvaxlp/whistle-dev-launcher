@@ -4,6 +4,12 @@ import { showError, showInfo } from '../../shared/toast/toast.mjs';
 export function bindNodeVersions() {
   const panel = document.querySelector('#node-versions');
   const status = document.querySelector('#node-version-status');
+  const errorDetails = document.querySelector('#node-install-error');
+  const errorText = document.querySelector('#node-install-error-text');
+  document.querySelector('#node-install-error-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(errorText.textContent); showInfo('已复制安装失败详情。'); }
+    catch { showError('复制失败，请手动选择详情复制。'); }
+  });
   const select = document.querySelector('#node-version-select');
   const refresh = document.querySelector('#node-version-refresh');
   const projectRuntime = document.querySelector('#project-node-runtime');
@@ -80,6 +86,7 @@ export function bindNodeVersions() {
       projectBusy = Boolean(info?.installing || info?.launching || ['installing', 'starting', 'waiting'].includes(info?.startup?.stage));
       if (valid !== project || event.detail.workspace !== workspace) {
         project = valid; workspace = event.detail.workspace; revision++;
+        errorDetails.hidden = true; errorText.textContent = '';
         savedChoice = ''; managerInstalled = false; method.value = 'matched';
         projectRuntime.hidden = !project;
         projectRuntime.textContent = 'Node';
@@ -118,6 +125,7 @@ export function bindNodeVersions() {
     if (action && projectBusy) { showInfo('当前项目已有任务正在执行，请等待任务结束。'); return; }
     const startedAt = Date.now();
     busy = true; refreshing = !action; controls();
+    if (action) { errorDetails.hidden = true; errorText.textContent = ''; }
     try {
       if (action === 'save') {
         const target = project, targetWorkspace = workspace, choice = select.value;
@@ -150,7 +158,11 @@ export function bindNodeVersions() {
       const response = action ? await post(path(), new URLSearchParams({ action, version: action === 'install' ? document.querySelector('#node-version-input').value.trim() : select.value }))
         : await fetch(path(), { cache: 'no-store', signal: AbortSignal.timeout(10000) });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Node 版本操作失败。');
+      if (!response.ok) {
+        const error = new Error(data.message || 'Node 版本操作失败。');
+        error.details = data.details;
+        throw error;
+      }
       if (current !== revision) return;
       if (action) {
         if (action === 'save') savedChoice = select.value;
@@ -177,7 +189,7 @@ export function bindNodeVersions() {
         select.value = data.selected;
         status.textContent = data.installed ? '项目要求：' + (data.requirements.join(' 且 ') || '未声明') : '未检测到 nvm，仍可使用兼容的本机 Node；不会自动安装 nvm。';
       }
-    } catch (error) { if (isExpectedConnectionError(error)) return; if (current === revision) { status.textContent = '操作未完成，请重试。'; if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试。'; showError(error.message); } }
+    } catch (error) { if (isExpectedConnectionError(error)) return; if (current === revision) { status.textContent = error.message || '操作未完成，请重试。'; if (error.details) { errorText.textContent = error.details; errorDetails.hidden = false; errorDetails.open = true; } if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试。'; showError(error.message); } }
     finally {
       // Keep a fast local refresh visible for one rotation.
       if (animate) await new Promise(resolve => setTimeout(resolve, Math.max(0, 800 - (Date.now() - startedAt))));

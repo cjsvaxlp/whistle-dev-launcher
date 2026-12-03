@@ -10,6 +10,11 @@
         <div class="node-content">
           <p class="node-description">切换 Node 版本时重新安装依赖；项目运行中会先确认停止，安装完成后可手动启动。</p>
           <p id="node-version-status" role="status">选择项目后点击刷新。</p>
+          <details id="node-install-error" hidden>
+            <summary>安装失败详情</summary>
+            <pre id="node-install-error-text" tabindex="0"></pre>
+            <button class="secondary" id="node-install-error-copy" type="button">复制详情</button>
+          </details>
           <p class="node-hint" id="node-project-task" role="status" hidden>当前项目正在安装依赖或启动，任务完成后才能再次切换版本。可在项目面板查看进度。</p>
           <select id="node-version-select" hidden aria-hidden="true" tabindex="-1"><option value="">自动匹配</option></select>
           <details class="node-group node-install-group" id="node-install-panel">
