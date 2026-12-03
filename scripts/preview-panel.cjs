@@ -14,6 +14,14 @@ const projects = ['hub', 'inter', 'monitor', 'store', 'newcms'].map((name, i) =>
 }));
 const selections = new Map();
 const previewScript = `document.addEventListener('click', event => {
+  const toastPreview = event.target.closest('[data-preview-toast]');
+  if (toastPreview) {
+    import('/shared/toast/toast.mjs').then(m => {
+      if (toastPreview.dataset.previewToast === 'error') m.showError('演示错误：服务启动失败，请重试。');
+      else m.showInfo('演示提示：本地服务已就绪。');
+    });
+    return;
+  }
   if (!event.target.closest('#entry, #open')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
@@ -28,8 +36,14 @@ async function api(request, response, url) {
   const project = projects.find(item => item.name === name);
   const message = '预览操作已完成，未修改本机环境。';
   if (request.method === 'POST') {
-    // Keep the split-button progress visible without stopping any real service.
-    if (['start', 'install-and-start', 'restart-service'].includes(action)) await new Promise(resolve => setTimeout(resolve, 3000));
+    // Show the fast startup border before the shared CSS gradually slows it down.
+    if (project && ['start', 'install-and-start', 'restart-service'].includes(action)) {
+      project.active = project.canStop = false;
+      project.launching = true;
+      project.browser.confirmed = false;
+      await new Promise(resolve => setTimeout(resolve, 4000));
+      project.launching = false;
+    }
     if (action === 'restart') state.token = (state.token[0] === 'a' ? 'b' : 'a').repeat(64);
     if (action === 'workspace') {
       state.workspace = body.get('directory') || '/preview/another-workspace';
@@ -107,7 +121,7 @@ http.createServer(async (request, response) => {
       text = text.replaceAll('CAFE_CSRF', state.token);
       text = text.replace('</title>', '</title><link rel="icon" type="image/png" href="/__preview/icon.png">');
       text = text.replace(/<header\b/, '<script src="/__preview/demo.js" defer></script><header');
-      if (relative === 'panel/index.html') text = text.replace('<header class="toolbar">', '<aside style="flex:none;padding:8px 20px;background:var(--warning-bg);color:var(--warning);font:12px/1.5 -apple-system,sans-serif">交互预览 · 操作仅更新演示状态，不影响本机服务与代理。</aside><header class="toolbar">');
+      if (relative === 'panel/index.html') text = text.replace('<header class="toolbar">', '<aside style="flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:var(--warning-bg);color:var(--warning);font:12px/1.5 -apple-system,sans-serif"><span>交互预览 · 操作仅更新演示状态，不影响本机服务与代理。</span><button type="button" data-preview-toast="info">普通提示</button><button type="button" data-preview-toast="error">错误提示</button></aside><header class="toolbar">');
     }
     response.writeHead(200, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store' });
     response.end(text);
