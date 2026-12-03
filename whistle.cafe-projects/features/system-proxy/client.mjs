@@ -23,7 +23,7 @@ export async function bindProxyMode() {
   }
   async function readMode() {
     const response = await fetch('./api/proxy-mode', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
-    if (!response.ok) throw new Error('无法读取代理接入模式。');
+    if (!response.ok) throw new Error('无法读取代理接入模式');
     const data = await response.json();
     savedMode = data.mode;
     selectMode(savedMode);
@@ -31,14 +31,14 @@ export async function bindProxyMode() {
     browserOption.disabled = !window.cafeDesktop;
     control.hidden = !data.browserEnabled;
     document.querySelector('#system-proxy-mode').disabled = !data.supported;
-    if (!data.supported) browserTip.textContent = '当前平台不支持自动系统代理，请按下方说明配置扩展。';
+    if (!data.supported) browserTip.textContent = '当前平台不支持自动系统代理，请按下方说明配置扩展';
     supported = Boolean(window.cafeDesktop);
     control.disabled = !supported;
     if (!data.status?.pending && data.status?.error && data.status.error !== lastError) showError(data.status.error);
     lastError = data.status?.error || '';
     control.title = data.mode === 'system'
-      ? 'Whistle 代理：自动配置系统 PAC，退出恢复原设置。'
-      : '浏览器代理：扩展中启用 HTTP 127.0.0.1:8899 的测试域名规则，无需配置 PAC。详细说明见体检。';
+      ? 'Whistle 代理：自动配置系统 PAC，退出恢复原设置'
+      : '浏览器代理：扩展中启用 HTTP 127.0.0.1:8899 的测试域名规则，无需配置 PAC。详细说明见体检';
     const pending = data.status && (data.status.pending || data.status.mode !== data.mode) && !data.status.error;
     notifyPending(pending ? (data.status.message || '正在切换代理…') : '');
     if (data.status?.error) {
@@ -58,7 +58,7 @@ export async function bindProxyMode() {
     try {
       const response = await post('./api/browser-proxy-option/' + (enabled ? 'on' : 'off'));
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || '保存高级设置失败。');
+      if (!response.ok) throw new Error(data.message || '保存高级设置失败');
       if (!enabled && data.supported) requestedMode = 'system';
       await readMode();
       if (enabled) showInfo('已显示代理模式切换，请先配置浏览器扩展');
@@ -82,7 +82,7 @@ export async function bindProxyMode() {
     try {
       const response = await post('./api/proxy-mode/' + mode);
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || '切换代理模式失败。');
+      if (!response.ok) throw new Error(data.message || '切换代理模式失败');
       await readMode();
     } catch (error) {
       selectMode(savedMode);

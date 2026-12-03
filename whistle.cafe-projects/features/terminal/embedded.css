@@ -47,19 +47,6 @@
       #35d9ec 340deg,
       #c7fbff 350deg,
       var(--border) 360deg) border-box;
-  animation: terminal-border-flow 4s linear infinite;
-}
-@keyframes terminal-border-flow {
-  to { --terminal-border-angle: 360deg; }
-}
-.inline-terminal[data-motion="paused"] {
-  animation-play-state: paused;
-}
-.inline-terminal[hidden] {
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .inline-terminal:is([data-state="starting"], [data-state="running"]) { animation: none; }
 }
 @media (prefers-color-scheme: dark) {
   .inline-terminal[data-state="failed"] { border-color: #85504f; }

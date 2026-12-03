@@ -18,13 +18,13 @@ function handleReport(request, response) {
         ? readFileSync(join(__dirname, '../badge/timing.js'), 'utf8') + '\nwindow.__cafeBadgeStyles = ' + JSON.stringify(readFileSync(join(__dirname, '../badge/badge.css'), 'utf8')) + ';\n' + body : body);
     }
     if (url.origin !== 'https://cloudgametest2.migufun.com:18443' || url.pathname !== '/__cafe/confirm') {
-      return json(response, 404, { message: '接口不存在。' });
+      return json(response, 404, { message: '接口不存在' });
     }
-    if (request.method !== 'GET') return json(response, 405, { message: '请求方式不支持。' });
+    if (request.method !== 'GET') return json(response, 405, { message: '请求方式不支持' });
     const accepted = recordBrowserReport(readState(), url.searchParams, request.headers.referer);
     return json(response, accepted ? 200 : 409, { accepted });
   } catch {
-    return json(response, 400, { message: '回报参数无效。' });
+    return json(response, 400, { message: '回报参数无效' });
   }
 }
 exports.reportServer = server => server.on('request', handleReport);

@@ -3,7 +3,7 @@ use std::{io::{BufRead, BufReader, Write}, process::{Child, ChildStdin, Command,
 use serde_json::{json, Value};
 
 const AUTHORIZATION_TIMEOUT: Duration = Duration::from_secs(30);
-const TIMEOUT_ERROR: &str = "系统授权等待已超过 30 秒，本次授权已结束。";
+const TIMEOUT_ERROR: &str = "系统授权等待已超过 30 秒，本次授权已结束";
 const CONNECTION_ERROR: &str = "原生授权会话已断开";
 
 struct Session {
@@ -51,7 +51,7 @@ impl Session {
             .unwrap_or_else(|| if reason == CONNECTION_ERROR { "未收到授权响应".to_owned() } else { reason.to_owned() });
         let detail = self.diagnostics.lock().ok()
             .map(|text| text.trim().chars().take(400).collect::<String>()).unwrap_or_default();
-        format!("{CONNECTION_ERROR}（{status}）{}。请检查安装包的 macOS 兼容性及签名，原代理恢复备份已保留。",
+        format!("{CONNECTION_ERROR}（{status}）{}。请检查安装包的 macOS 兼容性及签名，原代理恢复备份已保留",
             if detail.is_empty() { String::new() } else { format!("：{detail}") })
     }
     fn request(&mut self, rows: &Value, restore: bool) -> Result<(), String> {
@@ -69,7 +69,7 @@ impl Session {
             }
         };
         if response["ok"] == true { Ok(()) }
-        else { Err(response["error"].as_str().unwrap_or("无法更新系统代理，请确认网络设置授权后重试。").into()) }
+        else { Err(response["error"].as_str().unwrap_or("无法更新系统代理，请确认网络设置授权后重试").into()) }
     }
 }
 fn receive_response(responses: &mpsc::Receiver<Result<Value, String>>, timeout: Duration) -> Result<Value, String> {
@@ -126,7 +126,7 @@ pub fn apply(rows: &Value, restore: bool) -> Result<(), String> {
     }, || {
         let result = rfd::MessageDialog::new()
             .set_title("系统授权已超时")
-            .set_description("30 秒内未完成系统授权，本次授权已结束。点击“重新授权”再次打开系统验证窗口，或取消后稍后重试。")
+            .set_description("30 秒内未完成系统授权，本次授权已结束。点击“重新授权”再次打开系统验证窗口，或取消后稍后重试")
             .set_level(rfd::MessageLevel::Warning)
             .set_buttons(rfd::MessageButtons::OkCancelCustom("重新授权".into(), "取消".into()))
             .show();

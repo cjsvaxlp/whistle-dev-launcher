@@ -44,6 +44,33 @@ function harness(file, extra = {}) {
   return { context, nodes, document, values };
 }
 
+test('终端流光减速复用同一动画，到最低速度后不切换或重置', () => {
+  let nextFrame, creations = 0;
+  const rates = [];
+  const flow = { playState: 'running', updatePlaybackRate(rate) { rates.push(rate); }, cancel() {}, pause() {}, play() {} };
+  const { context, nodes } = harness('../features/terminal/embedded.mjs', {
+    window: { matchMedia: () => ({ matches: false, addEventListener() {} }) },
+    requestAnimationFrame(callback) { nextFrame = callback; return 1; },
+    cancelAnimationFrame() { nextFrame = undefined; },
+  });
+  nodes.get('#project-page').hidden = false;
+  nodes.get('#inline-terminal').animate = () => { creations++; return flow; };
+  context.showTerminal('hub', true, 'starting');
+  context.showTerminal('hub', true, 'running');
+  for (const time of [0, 3000, 6000, 9000, 12000]) {
+    const callback = nextFrame;
+    nextFrame = undefined;
+    callback(time);
+  }
+  assert.equal(creations, 1);
+  assert.ok(Math.abs(rates.at(-1) - 1 / 3) < 1e-10);
+  assert.equal(nextFrame, undefined);
+  const count = rates.length;
+  context.showTerminal('hub', true, 'running');
+  assert.equal(creations, 1);
+  assert.equal(rates.length, count);
+});
+
 test('只看收藏的勾选和取消在重新打开面板后恢复', () => {
   const values = new Map();
   const localStorage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
@@ -180,6 +207,30 @@ test('停止失败后的重试沿用直接停止，不增加确认；安装后�
   vm.runInContext("retryAction = 'install-and-start';", context);
   await nodes.get('#issue-retry').click();
   assert.deepEqual(actions, ['stop', 'start']);
+});
+
+test('服务失败后刷新未返回也释放操作锁，隐藏重启按钮不阻止重试', async () => {
+  let finishRefresh;
+  const { context, nodes } = harness('../features/projects/client.mjs', {
+    post: async () => { throw new Error('停止超时'); },
+  });
+  context.refresh = () => new Promise(resolve => { finishRefresh = resolve; });
+  vm.runInContext("selected='hub'; snapshot={workspace:'/work'}; render=()=>{}; load=refresh;", context);
+  const action = context.projectAction('restart-service', '重启中');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(vm.runInContext('busy', context), false);
+  assert.equal(vm.runInContext('pendingAction', context), '');
+  finishRefresh();
+  await action;
+  const actions = [];
+  context.record = action => actions.push(action);
+  vm.runInContext("projectAction=action=>record(action); retryAction='restart-service';", context);
+  nodes.get('#restart-service').hidden = true;
+  await nodes.get('#issue-retry').click();
+  assert.deepEqual(actions, ['restart-service']);
+  nodes.get('#start').disabled = true;
+  await nodes.get('#issue-retry').click();
+  assert.equal(actions.length, 1);
 });
 
 test('并发体检复用请求，手动打开的体检不被自动关闭', async () => {
@@ -627,11 +678,11 @@ for (const outcome of ['cancel', 'error', 'select']) {
 
 test('项目列表失败展示接口具体原因', async () => {
   const { context, nodes } = harness('../features/projects/client.mjs', {
-    fetch: async () => ({ ok: false, json: async () => ({ workspace: 'D:/missing', message: '找不到项目工作区，请重新选择目录。' }) }),
+    fetch: async () => ({ ok: false, json: async () => ({ workspace: 'D:/missing', message: '找不到项目工作区，请重新选择目录' }) }),
   });
   await context.load();
   assert.equal(nodes.get('#issue-title').textContent, '项目列表读取失败');
-  assert.equal(nodes.get('#issue-detail').textContent, '找不到项目工作区，请重新选择目录。');
+  assert.equal(nodes.get('#issue-detail').textContent, '找不到项目工作区，请重新选择目录');
 });
 
 for (const platform of ['macos', 'windows']) {
@@ -645,7 +696,7 @@ for (const platform of ['macos', 'windows']) {
       fetch: async () => {
         if (mode === 'network') throw new Error('连接中断');
         return mode === 'missing' ? { ok: false, json: async () => ({ workspace: '/old/project', workspaceUnavailable: true,
-          message: '之前选择的项目目录已不存在或已移动。原路径：/old/project。请重新选择项目目录。' }) }
+          message: '之前选择的项目目录已不存在或已移动。原路径：/old/project。请重新选择项目目录' }) }
           : { ok: true, json: async () => ({ workspace: '/new/project', projects: [], proxyEnabled: false }) };
       },
     });
@@ -877,11 +928,11 @@ test('停止进度和成功只通过 Toast 提示，不占据终端上方状态�
   const notices = [];
   const { context, nodes } = harness('../features/projects/client.mjs', {
     showInfo: message => notices.push(message),
-    post: async () => ({ ok: true, json: async () => ({ message: '已停止本地服务。' }) }),
+    post: async () => ({ ok: true, json: async () => ({ message: '已停止本地服务' }) }),
   });
   vm.runInContext("selected='demo'; snapshot={workspace:'/work'}; render=()=>{}; load=async()=>{};", context);
   await context.projectAction('stop', '正在停止本地服务…');
-  assert.deepEqual(notices, ['正在停止本地服务…', '已停止本地服务。']);
+  assert.deepEqual(notices, ['正在停止本地服务…', '已停止本地服务']);
   assert.equal(nodes.get('#status').textContent, '');
 });
 
@@ -1102,12 +1153,12 @@ for (const ok of [true, false]) {
     const { context, nodes } = harness('../features/cleanup/client.mjs', {
       confirmAction: async () => true,
       showInfo: text => infos.push(text), showError: text => errors.push(text),
-      post: async () => ({ ok, json: async () => ({ message: ok ? '没有可清理的文件。' : '仍有服务运行。' }) }),
+      post: async () => ({ ok, json: async () => ({ message: ok ? '没有可清理的文件' : '仍有服务运行' }) }),
     });
     vm.runInContext('bindCleanup({load: async () => {}})', context);
     await nodes.get('#cleanup').click();
-    assert.deepEqual(infos, ok ? ['没有可清理的文件。'] : []);
-    assert.deepEqual(errors, ok ? [] : ['仍有服务运行。']);
+    assert.deepEqual(infos, ok ? ['没有可清理的文件'] : []);
+    assert.deepEqual(errors, ok ? [] : ['仍有服务运行']);
     assert.equal(nodes.get('#cleanup').disabled, false);
   });
 }

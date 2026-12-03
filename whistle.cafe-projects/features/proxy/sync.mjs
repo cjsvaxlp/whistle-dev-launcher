@@ -26,6 +26,7 @@ const POWERSHELL = join(process.env.SystemRoot || 'C:\\Windows',
 const LOGIN_TARGETS_JS = join(here, '../../shared/config/login-targets.js');
 const RETURN_HTML = join(here, '../navigation/return.html');
 const RETURN_JS = join(here, '../navigation/return.js');
+const CMS_SESSION_JS = join(here, '../navigation/cms-session.js');
 const CMS_LOGIN_REPLACEMENTS = join(here, '../navigation/cms-login-replacements.json');
 const PORTAL_HTML = join(here, '../navigation/portal.html');
 const PORTAL_JS = join(here, '../navigation/portal.js');
@@ -41,9 +42,9 @@ export function ruleUrl(protocol, file, platform = process.platform) {
 }
 
 export function listProjects(dir = readWorkspace()) {
-  if (!dir) throw new Error('请先在面板选择项目工作区。');
+  if (!dir) throw new Error('请先在面板选择项目工作区');
   if (!existsSync(dir)) {
-    throw new Error(`找不到项目工作区：${dir}，请在面板选择目录。`);
+    throw new Error(`找不到项目工作区：${dir}，请在面板选择目录`);
   }
   return readdirSync(dir, { withFileTypes: true })
     .filter(entry => entry.isDirectory() && PROJECT_RE.test(entry.name)
@@ -284,11 +285,12 @@ export function compatReplacements(project) {
 export function buildRule(projects, locals, compat = {}) {
   const lines = [
     MARKER,
-    '# 由 cafe-tools 自动同步，请勿手动编辑。',
+    '# 由 cafe-tools 自动同步，请勿手动编辑',
     `${HOST} enable://capture`,
     `${HOST}/__cafe/confirm cafe-projects://browser-report cache://no-store`,
     `${HOST}/__cafe/login-targets.js ${ruleUrl('file', LOGIN_TARGETS_JS)}`,
     `${HOST}/__cafe/return.js ${ruleUrl('file', RETURN_JS)}`,
+    `${HOST}/__cafe/cms-session.js ${ruleUrl('file', CMS_SESSION_JS)}`,
     `${HOST}/__cafe/portal.js ${ruleUrl('file', PORTAL_JS)}`,
     `${HOST}/__cafe/badge.js cafe-projects://badge-js`,
     `${HOST}/__cafe/badge.css cafe-projects://badge-css`,
@@ -392,9 +394,9 @@ export async function sync(workspace = readWorkspace()) {
   const body = buildRule(projects, locals, compat);
   const { inspectCompatibility, writeManagedRule } = require('../whistle/compatibility.cjs');
   const { rule: current, status, writeVerified } = await inspectCompatibility(whistleOrigin, RULE_NAME);
-  if (proxyEnabled && status.disabled) throw new Error('Whistle 已全局停用规则，请先启用规则后重试同步。');
+  if (proxyEnabled && status.disabled) throw new Error('Whistle 已全局停用规则，请先启用规则后重试同步');
   if (current && typeof current.value === 'string' && !current.value.startsWith(MARKER)) {
-    throw new Error(`Whistle 里已有同名规则「${RULE_NAME}」，但不是本工具生成的；请改名或删除后重试。`);
+    throw new Error(`Whistle 里已有同名规则「${RULE_NAME}」，但不是本工具生成的；请改名或删除后重试`);
   }
   if (proxyEnabled && (!current || current.value !== body || !current.selected || !writeVerified)) {
     await writeManagedRule(whistleOrigin, RULE_NAME, body, true, status);

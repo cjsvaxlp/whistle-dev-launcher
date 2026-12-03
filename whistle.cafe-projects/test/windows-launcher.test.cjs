@@ -15,10 +15,12 @@ function fixture(vite, paths, failStop = false) {
   child.disconnect = () => {
     child.connected = false;
     child.emit('disconnect');
-    process.nextTick(() => child.emit('close', 0));
+    // Process exit is sufficient even if IPC/stdio close notification lags.
+    process.nextTick(() => child.emit('exit', 0));
   };
   let launchId;
   child.send = (message, callback) => {
+    if (message.type === 'shutdown') { child.disconnect(); callback?.(); return; }
     launchId = message.id;
     calls.push({ ...message, args: message.args, options: message.options });
     process.nextTick(() => child.emit('message', { type: 'started', id: launchId, pid: 12345 }));

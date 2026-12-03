@@ -11,11 +11,11 @@ export function readDoctor() {
   if (!doctorRequest) doctorRequest = fetch('./api/doctor', { cache: 'no-store', signal: AbortSignal.timeout(30000) })
     .then(async response => {
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || '检查失败。');
+      if (!response.ok) throw new Error(data.message || '检查失败');
       return data;
     }).catch(error => {
-      if (/Load failed|Failed to fetch|fetch failed|NetworkError/i.test(error.message || '')) throw new Error('体检连接中断，请确认本机 Whistle 正在运行后重新体检。');
-      if (error.name === 'TimeoutError') throw new Error('体检超时，请稍后重新体检。');
+      if (/Load failed|Failed to fetch|fetch failed|NetworkError/i.test(error.message || '')) throw new Error('体检连接中断，请确认本机 Whistle 正在运行后重新体检');
+      if (error.name === 'TimeoutError') throw new Error('体检超时，请稍后重新体检');
       throw error;
     }).finally(() => { doctorRequest = null; });
   return doctorRequest;
@@ -78,7 +78,7 @@ export function bindDoctor({ load }) {
   async function requestFix(action) {
     const response = await post(`./api/fix/${action}`);
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || '操作失败。');
+    if (!response.ok) throw new Error(data.message || '操作失败');
     return data;
   }
 
@@ -92,7 +92,7 @@ export function bindDoctor({ load }) {
     try {
       const data = await requestFix(action);
       if (!doctorModal.hidden && action !== 'open-ca') await showDoctor();
-      doctorState.textContent = data.message || (action === 'system-proxy' ? '已请求恢复 Whistle 代理，请完成系统授权后重新检查。' : '操作已提交。');
+      doctorState.textContent = data.message || (action === 'system-proxy' ? '已请求恢复 Whistle 代理，请完成系统授权后重新检查' : '操作已提交');
       await load();
     } catch (error) {
       doctorState.textContent = error.message;
@@ -191,7 +191,7 @@ export function bindDoctor({ load }) {
       if (notify) {
         const counts = ['fail', 'warn', 'unknown'].map(status => data.checks.filter(check => check.status === status).length);
         const details = [counts[0] ? `${counts[0]} 项异常` : '', counts[1] ? `${counts[1]} 项需注意` : '', counts[2] ? `${counts[2]} 项待确认` : ''].filter(Boolean);
-        showInfo(`检查完成，${details.length ? details.join('，') : '全部正常'}。`);
+        showInfo(`检查完成，${details.length ? details.join('，') : '全部正常'}`);
       }
       if (auto && autoCloseAllowed && data.ok && !data.checks.some(check => check.id === 'proxy' && check.status === 'unknown')) {
         doctorModal.hidden = true;

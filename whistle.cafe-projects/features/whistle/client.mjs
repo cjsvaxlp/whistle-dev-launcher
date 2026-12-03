@@ -31,8 +31,8 @@ export function bindWhistleControls({ load, setStatus, shouldOpenDirectly }) {
           const data = await response.json();
           if (!response.ok) {
             throw new Error(response.status === 404 && !project
-              ? '请重启 Whistle 以加载浏览器入口。'
-              : data.message || '打开浏览器失败。');
+              ? '请重启 Whistle 以加载浏览器入口'
+              : data.message || '打开浏览器失败');
           }
           setStatus('');
         } catch (error) {
@@ -44,7 +44,7 @@ export function bindWhistleControls({ load, setStatus, shouldOpenDirectly }) {
 
   restart.addEventListener('click', async () => {
     if (restart.disabled) return;
-    if (!await confirmAction('代理连接会短暂断开，通常约 2 秒后恢复。', {
+    if (!await confirmAction('代理连接会短暂断开，通常约 2 秒后恢复', {
       title: '重启 Whistle',
       label: '重启',
     })) return;
@@ -55,7 +55,7 @@ export function bindWhistleControls({ load, setStatus, shouldOpenDirectly }) {
     try {
       const response = await post('./api/restart', undefined, { signal: AbortSignal.timeout(8000) });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || '重启失败。');
+      if (!response.ok) throw new Error(data.message || '重启失败');
     } catch (error) {
       // A restart can close the response pipe after accepting the command.
       // Keep probing its new token instead of treating that as a failed restart.
@@ -81,7 +81,7 @@ export function bindWhistleControls({ load, setStatus, shouldOpenDirectly }) {
       if ((tries === 10 && !sawDown) || tries >= 40) {
         setExpectedDisconnect(false);
         restart.disabled = false;
-        setStatus('未检测到 Whistle 重启，请查看 .cafe-tools/logs/whistle-restart.log 或执行 w2 restart。', 'error');
+        setStatus('未检测到 Whistle 重启，请查看 .cafe-tools/logs/whistle-restart.log 或执行 w2 restart', 'error');
         load();
         return;
       }
@@ -93,7 +93,7 @@ export function bindWhistleControls({ load, setStatus, shouldOpenDirectly }) {
   syncNow.addEventListener('click', async () => {
     try {
       await post('./api/sync');
-      setStatus('已触发同步，稍后刷新状态。', 'busy');
+      setStatus('已触发同步，稍后刷新状态', 'busy');
       setTimeout(load, 1200);
     } catch (error) {
       setStatus(error.message, 'error');

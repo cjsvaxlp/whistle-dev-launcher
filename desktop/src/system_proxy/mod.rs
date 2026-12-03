@@ -24,7 +24,7 @@ fn field(text: &str, name: &str) -> String {
 fn restore_file(path: &PathBuf) -> Result<(), String> {
     if !path.exists() { return Ok(()); }
     let rows: Value = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    if !rows.is_array() { return Err("系统代理备份无效。".into()); }
+    if !rows.is_array() { return Err("系统代理备份无效".into()); }
     session::apply(&rows, true)?;
     fs::remove_file(path).map_err(|e| e.to_string())
 }
@@ -57,20 +57,20 @@ pub fn enable() -> Result<(), String> {
     let path = backup_path()?;
     if ACTIVE.load(Ordering::Acquire) {
         let output = Command::new("/usr/sbin/scutil").arg("--proxy").output().map_err(|e| e.to_string())?;
-        if !output.status.success() { return Err("无法检查当前系统代理配置。".into()); }
+        if !output.status.success() { return Err("无法检查当前系统代理配置".into()); }
         if system_proxy_matches(&String::from_utf8_lossy(&output.stdout)) { return Ok(()); }
         ACTIVE.store(false, Ordering::Release);
-        return Err("系统代理已被其他软件或网络切换更改，Whistle 接管已失效。请点击「恢复 Whistle 代理」；使用 TUN 时还需检查其路由与 DNS。".into());
+        return Err("系统代理已被其他软件或网络切换更改，Whistle 接管已失效。请点击「恢复 Whistle 代理」；使用 TUN 时还需检查其路由与 DNS".into());
     }
     // Carry the original settings forward when an interrupted session still
     // owns the PAC. Restoring and re-enabling separately would prompt twice.
     let previous = if path.exists() {
         let value: Value = serde_json::from_slice(&fs::read(&path).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
-        let rows = value.as_array().ok_or("系统代理备份无效。")?;
+        let rows = value.as_array().ok_or("系统代理备份无效")?;
         if rows.iter().any(|row| !row["service"].is_string() || !row["url"].is_string()
             || ["pac", "web", "secureweb", "discovery"].iter().any(|key| !row[*key].is_boolean())) {
-            return Err("系统代理备份字段无效。".into());
+            return Err("系统代理备份字段无效".into());
         }
         rows.clone()
     } else { Vec::new() };

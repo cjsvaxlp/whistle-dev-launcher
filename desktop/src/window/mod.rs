@@ -19,7 +19,7 @@ pub fn confirm_native_exit(app: &AppHandle) {
     if crate::lifecycle::is_exiting() { return; }
     let result = rfd::MessageDialog::new()
         .set_title("退出 Cybercafe？")
-        .set_description("将停止所有托管项目服务和本工具启动的 Whistle，恢复代理配置后退出。")
+        .set_description("将停止所有托管项目服务和本工具启动的 Whistle，恢复代理配置后退出")
         .set_level(rfd::MessageLevel::Info)
         .set_buttons(rfd::MessageButtons::OkCancelCustom("退出".into(), "取消".into()))
         .show();
@@ -42,8 +42,16 @@ fn is_rules_page(url: &Url) -> bool {
 
 const TERMINAL_PATH: &str = "/plugin.cafe-projects/terminal.html";
 
+fn is_plugin_page(url: &Url) -> bool {
+    // Whistle opens plugin tabs relative to its /whistle/ management page.
+    is_local(url)
+        && matches!(url.path(), "/plugin.cafe-projects/" | "/whistle/plugin.cafe-projects/")
+}
+
 fn terminal_project(url: &Url) -> Option<String> {
-    if !is_local(url) || url.path() != TERMINAL_PATH {
+    if !is_local(url)
+        || !matches!(url.path(), TERMINAL_PATH | "/whistle/plugin.cafe-projects/terminal.html")
+    {
         return None;
     }
     let project = url
@@ -126,7 +134,7 @@ fn open_panel(app: &AppHandle) -> tauri::Result<()> {
             if terminal_project(url).is_some() {
                 return true;
             }
-            (is_local(url) && url.path() == "/plugin.cafe-projects/")
+            is_plugin_page(url)
                 || is_rules_page(url)
                 || is_log_download(url)
         })
@@ -216,6 +224,25 @@ pub fn show_window(app: &AppHandle, status: &Status) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plugin_tabs_accept_whistles_relative_entry_without_allowing_other_pages() {
+        for (url, allowed) in [
+            ("http://127.0.0.1:8899/plugin.cafe-projects/", true),
+            ("http://127.0.0.1:8899/whistle/plugin.cafe-projects/", true),
+            ("http://127.0.0.1:8899/whistle/plugin.other/", false),
+            ("http://127.0.0.1:8899/whistle/plugin.cafe-projects/other.html", false),
+            ("http://127.0.0.1:8898/whistle/plugin.cafe-projects/", false),
+            ("https://example.com/whistle/plugin.cafe-projects/", false),
+        ] {
+            assert_eq!(is_plugin_page(&url.parse().unwrap()), allowed, "{url}");
+        }
+        assert_eq!(
+            terminal_project(&"http://127.0.0.1:8899/whistle/plugin.cafe-projects/terminal.html?project=store".parse().unwrap()).as_deref(),
+            Some("store")
+        );
+        assert!(terminal_project(&"http://127.0.0.1:8899/whistle/plugin.cafe-projects/terminal.html?project=../etc".parse().unwrap()).is_none());
+    }
 
     #[test]
     fn connection_page_accepts_platform_home_urls_and_rejects_other_pages() {

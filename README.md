@@ -88,13 +88,15 @@ cargo fmt --manifest-path desktop/Cargo.toml --check
 cargo test --locked --manifest-path desktop/Cargo.toml
 ```
 
+分享文档位于 `docs/Cybercafe开发助手分享.md`，配图集中在 `docs/images/`；原理流程图统一使用 Mermaid。
+
 登录后落地页统一配置在 `whistle.cafe-projects/shared/config/login-targets.js`，例如：
 
 ```js
 store: '/cybercafe-store/#/merchant/store/list',
 ```
 
-登录回跳适配只在工具侧注入，保留业务校验与权限流程。
+登录回跳适配只在工具侧注入，保留业务校验与权限流程。每次工具入口只自动返回最终业务目标一次，目标被拒绝后不反复拉回；登录和初始化跳转累计最多 6 次，计数跨页面刷新保留，达到上限后停止工具回跳，不清理业务登录数据。重新点击“打开项目页面”会创建新的回跳任务；原生登录接口确认重新登录成功后，也可继续原目标，累计次数上限不重置。CMS 和 NewCMS 的工具入口可复用同一测试域名下的登录：一端登录后，新打开或刷新的另一端页面在业务脚本启动前读取完整 CMS 凭证；已停留在工具登录页的标签页切回前台时，可通过原目标地址重新载入并复用登录，正在使用的业务页面和原生 Ticket 交换页不主动跳转；NewCMS 仍经过原有 `/noPower` 初始化与权限路由。`features/navigation/cms-session.js` 只处理这两个项目，以独立 localStorage 键短暂共享 token 和原始用户权限资料（15 分钟，不因读取续期），保留 CMS 原生 MenuList；缺少菜单时，仅由 CMS 原权限过滤函数按原始 oldRouteIds 生成，不复制 NewCMS 菜单、不合成权限、不修改接口结果、不操作已运行的 Vuex/Pinia；退出或业务清理登录态时撤销共享，防止旧标签页回写旧 token。普通业务标签页、其他域名与项目不启用这项适配。
 
 ### 安装包
 
@@ -153,12 +155,12 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/proxy/` | 服务检测、规则同步和浏览器访问确认；`whistle-api.cjs` 统一兼容单条规则与规则列表读取接口，仅访问工具托管规则。 |
 | `features/startup/` | 启动进度、失败原因和超时。 |
 | `features/dependencies/` | 依赖安装、安装确认弹框 `dialog.html`、任务状态、安装后启动，以及 `remove.cjs` 中仅删除当前项目 node_modules 的能力。 |
-| `features/node-versions/` | 项目 Node 版本菜单、安装弹窗 `dialog.html` 与专属样式 `dialog.css`、nvm 检测、用户确认后的安装、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
+| `features/node-versions/` | 项目 Node 版本菜单、安装弹窗 `dialog.html` 与专属样式 `dialog.css`、nvm 检测、用户确认后的安装与删除、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
 | `features/runtime/` | 按项目约束选择 Node 和包管理器。 |
-| `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求，全部停止时回收空闲日志会话，插件断连时停止托管服务；`run-log.cjs` 保留日志写入能力及旧包装入口。 |
+| `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求，全部停止时回收空闲日志会话，插件断连时停止托管服务；`run-log.cjs` 仅提供日志写入与大小限制。 |
 | `features/cleanup/` | 手动清理生成文件、临时状态和日志；`generated.json` 是桌面退出与手动清理共用的白名单。 |
 | `features/browser/` | 默认浏览器打开入口。 |
-| `features/navigation/` | 仅测试域名的工具入口加载登录脚本，保留同标签页回跳；CMS 未登录进入 `/testLogin`，New CMS 复用 CMS 登录后先经过自身 `/noPower` 初始化登录态与权限，再进入目标页面。`cms-login-replacements.json` 仅适配 CMS / New CMS JavaScript 内的默认登录地址，工具标签页登录失效后仍执行业务退出清理，再进入 CMS 测试登录；CMS 仅在登录态已清理后适配 Ticket 分支，登录态仍有效时的权限跳转、普通标签页 SSO、其他项目和接口响应均不改变。门户监听收敛到门户节点，profile 补查仅在 power 登录入口执行，最多 40 次，成功、离开或页面关闭即停止。 |
+| `features/navigation/` | 仅测试域名的工具入口加载登录脚本，保留同标签页回跳；`cms-session.js` 在业务脚本执行前复用 CMS / NewCMS 的完整原生凭证，支持工具入口跨标签页共享及撤销；CMS 未登录进入 `/testLogin`，New CMS 复用 CMS 登录后先经过自身 `/noPower` 初始化登录态与权限，再进入目标页面。`cms-login-replacements.json` 适配 CMS / New CMS JavaScript 内的默认登录地址，并为工具范围内的 CMS 原权限过滤函数注册缺失菜单的生成入口；工具标签页登录失效后仍执行业务退出清理，再进入 CMS 测试登录；CMS 仅在登录态已清理后适配 Ticket 分支，登录态仍有效时的权限跳转、普通标签页 SSO、其他项目和接口响应均不改变。门户监听收敛到门户节点，profile 补查仅在 power 登录入口执行，最多 40 次，成功、离开或页面关闭即停止。 |
 | `shared/icons/` | 系统与公共图标，一图一 SVG；窗口状态切换引用对应素材，不在客户端拼写路径；功能专属素材放在对应功能的 `assets/`，Node 官方图标位于 `features/node-versions/assets/`。 |
 | `shared/dialog/` | 公共弹框外观、标题栏、按钮区、遮罩、容器焦点与关闭按钮动画；功能专属样式留在各功能模块。 |
 | `shared/toast/` | 公共胶囊提示，错误显示 2 秒，持续错误去重。 |
@@ -199,7 +201,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 
 移动模块时同步检查引用、静态资源映射和打包入口。其他协作约定见 [AGENTS.md](AGENTS.md)。
 
-项目操作栏的 Node 按钮展开版本列表，当前选择以对勾标识，选择后自动保存并重新安装依赖；运行中会先确认停止。安装与管理使用弹窗，不再打开独立页面。`features/node-versions/` 集中管理版本选择、安装与运行环境检测。版本管理优先复用已安装 nvm 和本机兼容版本，不再强制安装 nvm。macOS 自动安装使用 nvm 官方安装程序（不写 shell profile）；Windows 使用 winget 安装与当前目录适配兼容的 nvm-windows 1.2.2 软件包，安装后需重新打开工具加载环境变量。缺少 winget 时请从 nvm-windows 官方仓库安装后重试。版本管理操作只在点击时执行；不自动卸载 Node、修改业务仓库声明、删除依赖或重启项目。
+项目操作栏的 Node 按钮展开版本列表，当前选择以对勾标识，选择后自动保存并重新安装依赖；运行中会先确认停止。安装与管理使用弹窗，不再打开独立页面。`features/node-versions/` 集中管理版本选择、安装与运行环境检测。版本管理优先复用已安装 nvm 和本机兼容版本，不再强制安装 nvm。macOS 自动安装使用 nvm 官方安装程序（不写 shell profile）；Windows 使用 winget 安装与当前目录适配兼容的 nvm-windows 1.2.2 软件包，安装后需重新打开工具加载环境变量。缺少 winget 时请从 nvm-windows 官方仓库安装后重试。Windows 的 `features/node-versions/windows-install.cjs` 仅为当前安装生成临时 nvm 配置，将旧 `npm.taobao.org/mirrors/node` 和 `/mirrors/npm` 地址映射到 HTTPS npmmirror；不修改全局 settings.txt、其他镜像、代理和 Node 链接，完成后删除临时配置。安装失败时，弹窗保留可复制的命令、退出码和标准/错误输出，下载地址会隐去；Toast 仅作即时提示。版本管理操作只在点击时执行；不自动卸载 Node、修改业务仓库声明、删除依赖或重启项目。
 
 安装方式参考：[nvm 官方安装说明](https://github.com/nvm-sh/nvm#installing-and-updating)、[nvm-windows 1.2.2 官方包清单](https://github.com/microsoft/winget-pkgs/blob/master/manifests/c/CoreyButler/NVMforWindows/1.2.2/CoreyButler.NVMforWindows.installer.yaml)。
 

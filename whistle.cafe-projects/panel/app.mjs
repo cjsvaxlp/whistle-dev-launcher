@@ -56,7 +56,7 @@ function showBootFailure(error) {
   card.style.cssText = 'width:min(520px,100%);padding:24px;border:1px solid #e4e9ef;border-radius:14px;background:#fff;box-shadow:0 12px 30px rgba(16,24,40,.12)';
   card.innerHTML = [
     '<h2 style="margin:0 0 8px;font-size:18px">面板代码没有加载完成</h2>',
-    '<p style="margin:0 0 12px;color:#667085">通常是更新后 Whistle 还在运行旧插件。重启一次 Whistle 即可。</p>',
+    '<p style="margin:0 0 12px;color:#667085">通常是更新后 Whistle 还在运行旧插件。重启一次 Whistle 即可</p>',
     '<p id="boot-error" style="margin:0 0 16px;color:#b42318;font-size:12px;overflow-wrap:anywhere"></p>',
     '<button id="boot-restart" type="button" style="margin-right:8px;padding:7px 14px;border:0;border-radius:7px;background:#0066cc;color:#fff;font:inherit;cursor:pointer">重启 Whistle</button>',
     '<button id="boot-close" type="button" style="padding:7px 14px;border:1px solid #d0d7de;border-radius:7px;background:#fff;color:inherit;font:inherit;cursor:pointer">关闭提示</button>',
@@ -80,8 +80,8 @@ function showBootFailure(error) {
       });
       if (!response.ok) {
         throw new Error(response.status === 404
-          ? '当前插件没有重启接口，请在终端执行 w2 restart。'
-          : '重启失败，请在终端执行 w2 restart。');
+          ? '当前插件没有重启接口，请在终端执行 w2 restart'
+          : '重启失败，请在终端执行 w2 restart');
       }
       let tries = 0;
       async function pollRestart() {
@@ -100,7 +100,7 @@ function showBootFailure(error) {
         if (tries >= 30) {
           button.disabled = false;
           button.textContent = '重启 Whistle';
-          detail.textContent = '重启后仍未连上，请在终端执行 w2 restart。';
+          detail.textContent = '重启后仍未连上，请在终端执行 w2 restart';
           return;
         }
         setTimeout(pollRestart, 1000);

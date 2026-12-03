@@ -25,7 +25,7 @@ function whistleCli() {
 
 async function prepareProxyShutdown() {
   const cli = whistleCli();
-  if (!cli) throw new Error('找不到 Whistle CLI，无法自动停止代理。');
+  if (!cli) throw new Error('找不到 Whistle CLI，无法自动停止代理');
   const log = join(logsDir, 'whistle-stop.log');
   mkdirSync(logsDir, { recursive: true });
   return () => {
@@ -51,18 +51,18 @@ async function getRule(response) {
       selected: Boolean(rule && rule.selected),
     });
   } catch (error) {
-    json(response, 503, { message: error.message || '无法读取 Whistle 规则。' });
+    json(response, 503, { message: error.message || '无法读取 Whistle 规则' });
   }
 }
 
 async function restartWhistle(request, response) {
   if (!authorized(request)) {
-    json(response, 403, { message: '请从本机 Whistle 面板操作。' });
+    json(response, 403, { message: '请从本机 Whistle 面板操作' });
     return;
   }
   const cliPath = whistleCli();
   if (!cliPath) {
-    json(response, 503, { message: '找不到 Whistle CLI，请手动执行 w2 restart。' });
+    json(response, 503, { message: '找不到 Whistle CLI，请手动执行 w2 restart' });
     return;
   }
   json(response, 200, { message: '正在重启 Whistle…' });

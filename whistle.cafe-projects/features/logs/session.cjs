@@ -65,7 +65,10 @@ function start({ id, file, command, args, options }) {
     send({ type: 'error', id, message: error.message });
   }
 }
-process.on('message', message => { if (message.type === 'start') start(message); });
+process.on('message', message => {
+  if (message.type === 'start') start(message);
+  else if (message.type === 'shutdown' && process.connected) process.disconnect();
+});
 process.on('disconnect', () => {
   connected = false;
   if (!writers.size) return process.exit();

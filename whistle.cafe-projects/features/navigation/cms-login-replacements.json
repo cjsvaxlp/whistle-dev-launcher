@@ -1,3 +1,5 @@
 {
-  "/([\"'`])http:\\/\\/172\\.25\\.45\\.215:19090\\/amsportal\\/page\\/mg\\/newportal\\/main_frame\\.jsp\\1/g": "(window.__cafeReturn && window.__cafeReturn.loginURL ? window.__cafeReturn.loginURL(\"http://172.25.45.215:19090/amsportal/page/mg/newportal/main_frame.jsp\") : \"http://172.25.45.215:19090/amsportal/page/mg/newportal/main_frame.jsp\")"
+  "/([\"'`])((?:http:\\/\\/172\\.25\\.45\\.(?:215|217):19090|https:\\/\\/172\\.25\\.45\\.(?:215|217):8443)\\/amsportal\\/page\\/mg\\/newportal\\/main_frame\\.jsp)\\1/g": "(window.__cafeReturn && window.__cafeReturn.loginURL ? window.__cafeReturn.loginURL($1$2$1) : $1$2$1)",
+  "/function filterRouterNew\\(\\s*(\\w+)\\s*,\\s*(\\w+)\\s*\\)\\s*\\{/g": "function filterRouterNew($1, $2) { window.__cafeCmsSession && window.__cafeCmsSession.captureMenus && window.__cafeCmsSession.captureMenus($1, $2, filterRouterNew);",
+  "/function ([\\w$]+)\\(([\\w$]+),([\\w$]+)\\)\\{(?=return \\2\\.filter\\([^]{0,300}routeId[^]{0,100}authIgnore)/g": "function $1($2,$3){window.__cafeCmsSession && window.__cafeCmsSession.captureMenus && window.__cafeCmsSession.captureMenus($2,$3,$1);"
 }

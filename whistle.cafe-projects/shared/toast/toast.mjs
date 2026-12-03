@@ -11,6 +11,7 @@ function positionToast() {
 }
 
 function showToast(message, kind) {
+  message = String(message || '').replace(/[。.]+$/, '');
   if (!toast) {
     toast = document.createElement('div');
     toast.className = 'error-toast';

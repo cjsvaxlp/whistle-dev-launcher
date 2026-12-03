@@ -52,9 +52,9 @@ export function bindRules() {
     try {
       const response = await fetch('./api/rule', { cache: 'no-store' });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || '读取失败。');
+      if (!response.ok) throw new Error(data.message || '读取失败');
       if (data.value === null) {
-        ruleText.textContent = `Whistle 里暂时没有「${data.name}」规则。`;
+        ruleText.textContent = `Whistle 里暂时没有「${data.name}」规则`;
         return;
       }
       ruleText.textContent = data.value;
@@ -68,9 +68,9 @@ export function bindRules() {
   document.querySelector('#copy-rule').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(ruleText.textContent);
-      ruleNotice.textContent = '已复制到剪贴板。';
+      ruleNotice.textContent = '已复制到剪贴板';
     } catch {
-      showError('复制失败，请手动选择规则内容。');
+      showError('复制失败，请手动选择规则内容');
     }
   });
 

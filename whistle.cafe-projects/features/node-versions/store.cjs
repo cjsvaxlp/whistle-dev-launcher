@@ -44,25 +44,32 @@ function versions() {
         node: join(base, version, ...(win ? ['node.exe'] : ['bin/node'])) })).filter(item => fs.existsSync(item.node)));
     } catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
-  for (const item of localVersions()) if (!items.some(existing => existing.version === item.version)) items.push(item);
+  for (const item of localVersions()) if (fs.existsSync(item.node) && !items.some(existing => existing.version === item.version)) items.push(item);
   return items;
 }
 function prefs() { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return {}; throw e; } }
 function key(directory) { return JSON.stringify([readWorkspace(), resolve(directory)]); }
 function selected(directory) { return prefs()[key(directory)] || ''; }
 function save(directory, version) {
-  if (version && !versions().some(item => item.version === version)) throw new Error('所选 Node 已不存在，请刷新版本列表。');
+  if (version && !versions().some(item => item.version === version)) throw new Error('所选 Node 已不存在，请刷新版本列表');
   const data = prefs(); data[key(directory)] = version;
   fs.mkdirSync(stateDir, { recursive: true });
   const temp = file + '.' + process.pid + '.tmp';
   fs.writeFileSync(temp, JSON.stringify(data), { mode: 0o600 }); fs.renameSync(temp, file);
+}
+function deletionReason(version) {
+  if (!/^v\d+\.\d+\.\d+$/.test(version)) return 'Node 版本号无效';
+  if (!versions().some(item => item.version === version && item.source === 'nvm')) return '只能删除 nvm 管理的版本';
+  if (version === process.version) return 'Whistle 正在使用此版本，不能删除';
+  if (Object.values(prefs()).includes(version)) return '已有项目选择此版本，请先切换项目版本';
+  return '';
 }
 function choose(directory, ranges, semver, wanted = selected(directory)) {
   const all = versions();
   const matches = item => ranges.every(range => semver.satisfies(item.version, range));
   if (wanted) {
     const item = all.find(item => item.version === wanted);
-    if (!item) throw new Error('所选 Node 已被删除，请重新选择。');
+    if (!item) throw new Error('所选 Node 已被删除，请重新选择');
     if (!matches(item)) throw new Error('所选 Node ' + wanted + ' 不符合项目要求：' + ranges.join(' 且 '));
     return item;
   }
@@ -73,4 +80,4 @@ function choose(directory, ranges, semver, wanted = selected(directory)) {
   });
   return current || compatible[0];
 }
-module.exports = { root, manager, installed, versions, selected, save, choose };
+module.exports = { root, manager, installed, versions, selected, save, choose, deletionReason };

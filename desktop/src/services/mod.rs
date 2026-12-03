@@ -7,9 +7,21 @@ mod platform;
 mod platform;
 
 use std::{net::TcpStream, thread, time::Duration};
+use std::sync::OnceLock;
+#[cfg(target_os = "macos")]
+mod process_tree;
 pub use platform::{open_browser_url, state_directory, stop, stop_owned, stop_project_services};
 
 pub const PANEL_URL: &str = "http://127.0.0.1:8899/plugin.cafe-projects/";
+static DESKTOP_OWNER: OnceLock<String> = OnceLock::new();
+pub(super) fn desktop_owner() -> &'static str {
+    DESKTOP_OWNER.get_or_init(|| format!("{}-{}", std::process::id(),
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()))
+}
+pub(super) fn owns_current_whistle() -> bool {
+    platform::request("api/token", false).ok()
+        .is_some_and(|data| data["desktopOwner"].as_str() == Some(desktop_owner()))
+}
 const TEST_URL: &str = "https://cloudgametest2.migufun.com:18443/cybercafe-power/#/amsportal";
 
 #[derive(PartialEq, Debug)]
@@ -51,7 +63,7 @@ pub fn stop_for_exit() -> Result<(), String> {
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     while live_log_writers()? {
         if std::time::Instant::now() >= deadline {
-            return Err("项目日志进程尚未结束，已保留应用，请稍后重试退出。".into());
+            return Err("项目日志进程尚未结束，已保留应用，请稍后重试退出".into());
         }
         thread::sleep(Duration::from_millis(200));
     }
@@ -123,7 +135,7 @@ pub fn resume_proxy() -> Result<Status, String> {
 }
 
 pub fn open_test() -> Result<(), String> {
-    if status() != Status::Ready { return Err("请先启动 Whistle 并确认面板已连接。".into()); }
+    if status() != Status::Ready { return Err("请先启动 Whistle 并确认面板已连接".into()); }
     open_browser_url(TEST_URL)
 }
 

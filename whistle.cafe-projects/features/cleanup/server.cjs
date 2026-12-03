@@ -9,16 +9,16 @@ const { snapshot, jobs, isProjectBusy, runSync, isChangingWorkspace, isStoppingS
 let cleaning = false;
 
 async function cleanGeneratedFiles(request, response) {
-  if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作。' });
-  if (isChangingWorkspace() || isStoppingServices()) return json(response, 409, { message: '正在退出或切换工作区，请稍后清理。' });
-  if (cleaning) return json(response, 409, { message: '正在清理，请稍候。' });
+  if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作' });
+  if (isChangingWorkspace() || isStoppingServices()) return json(response, 409, { message: '正在退出或切换工作区，请稍后清理' });
+  if (cleaning) return json(response, 409, { message: '正在清理，请稍候' });
   cleaning = true;
   try {
     let directory;
     try { directory = await lstat(stateDir); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
-    if (!directory) return json(response, 200, { removed: 0, message: '没有可清理的文件。' });
-    if (directory.isSymbolicLink()) throw new Error('应用数据目录是符号链接，已取消清理。');
+    if (!directory) return json(response, 200, { removed: 0, message: '没有可清理的文件' });
+    if (directory.isSymbolicLink()) throw new Error('应用数据目录是符号链接，已取消清理');
     await runSync();
     let state;
     try { state = snapshot(); }
@@ -41,7 +41,7 @@ async function cleanGeneratedFiles(request, response) {
       reasons.push('项目任务尚未结束，请等待任务完成');
     }
     if (state.syncError) reasons.push(`无法确认项目运行状态，请重新检查（${state.syncError}）`);
-    if (reasons.length) return json(response, 409, { message: `${reasons.join('；')}后再清理。` });
+    if (reasons.length) return json(response, 409, { message: `${reasons.join('；')}后再清理` });
 
     const files = [];
     let entries = [];
@@ -74,8 +74,8 @@ async function cleanGeneratedFiles(request, response) {
     return json(response, errors.length ? 503 : 200, {
       removed,
       message: errors.length ? '部分文件清理失败：' + errors.join('；')
-        : removed ? '已清理日志、临时文件和生成的代理文件。同步状态会在后续同步时重新生成。'
-          : '没有可清理的文件。',
+        : removed ? '已清理日志、临时文件和生成的代理文件。同步状态会在后续同步时重新生成'
+          : '没有可清理的文件',
     });
   } catch (error) {
     return json(response, 500, { message: error.message });

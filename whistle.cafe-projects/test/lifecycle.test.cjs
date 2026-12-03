@@ -43,6 +43,7 @@ test('panel lifecycle, install guard, and project log cleanup', {
     CAFE_STATE_DIR: stateDir,
     CAFE_TOOLS_DIR: fixture,
     CAFE_WHISTLE_ORIGIN: 'http://127.0.0.1:1',
+    CAFE_DESKTOP_OWNER: 'fixture-desktop-session',
   });
   write(join(fixture, 'nvm/nvm.sh'), '');
   const currentBin = join(fixture, 'nvm/versions/node', process.version, 'bin');
@@ -71,6 +72,7 @@ test('panel lifecycle, install guard, and project log cleanup', {
       const session = originalSpawn(process.execPath, ['-e', "process.on('disconnect',()=>process.exit());setInterval(()=>{},1000)"], options);
       children.push(session);
       session.send = (message, callback) => {
+        if (message.type === 'shutdown') { session.disconnect(); callback?.(); return; }
         assert.ok(message.options.env.CAFE_LAUNCH_ID);
         terminalLaunches.push(message.options.env);
         const child = originalSpawn(process.execPath, ['-e', ''], { ...message.options, detached: true, stdio: 'ignore' });
@@ -103,7 +105,8 @@ test('panel lifecycle, install guard, and project log cleanup', {
 
   const base = 'http://127.0.0.1:' + server.address().port;
   const get = path => fetch(base + path);
-  const { token } = await (await get('/api/token')).json();
+  const { token, desktopOwner } = await (await get('/api/token')).json();
+  assert.equal(desktopOwner, 'fixture-desktop-session');
   const post = (path, key = token) => fetch(base + path, { method: 'POST', headers: { 'X-Cafe-Token': key } });
   const project = async name => (await (await get('/api/projects')).json()).projects.find(item => item.name === name);
 

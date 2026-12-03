@@ -14,7 +14,7 @@ use tauri::RunEvent;
 
 #[tauri::command]
 fn exit_application(app: tauri::AppHandle, window: tauri::WebviewWindow, native_confirmation: Option<bool>) -> Result<(), String> {
-    if window.label() != "panel" { return Err("请从主面板退出。".into()); }
+    if window.label() != "panel" { return Err("请从主面板退出".into()); }
     if native_confirmation == Some(true) {
         window::confirm_native_exit(&app);
     } else {
@@ -46,6 +46,8 @@ fn main() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![select_project_folder, exit_application])
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            lifecycle::install_system_quit(app.handle())?;
             menu::setup(app)?;
             menu::run_action(
                 app.handle(),
