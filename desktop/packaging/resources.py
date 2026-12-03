@@ -20,11 +20,26 @@ def version():
     return value
 
 
+def resolve_terser():
+    executable = os.environ.get("TERSER_CLI") or shutil.which("terser")
+    if not executable:
+        return None
+    entry = Path(executable)
+    if entry.suffix.lower() in {".cmd", ".bat", ".ps1"}:
+        # npm global shims live beside node_modules; local shims in node_modules/.bin.
+        for candidate in [entry.parent / "node_modules/terser/bin/terser",
+                          entry.parent.parent / "terser/bin/terser"]:
+            if candidate.is_file():
+                return str(candidate)
+        raise FileNotFoundError(f"无法找到 Terser JavaScript 入口，请重新安装 terser：{entry}")
+    return str(entry)
+
+
 def collect(destination, platform):
     plugin = REPOSITORY / "whistle.cafe-projects"
     target = destination / plugin.name
     target.mkdir(parents=True, exist_ok=True)
-    terser = os.environ.get("TERSER_CLI") or shutil.which("terser")
+    terser = resolve_terser()
     for source in sorted(plugin.rglob("*")):
         relative = source.relative_to(plugin)
         if not source.is_file() or any(part in {"test", "node_modules"} for part in relative.parts):

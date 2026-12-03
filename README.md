@@ -1,6 +1,6 @@
 # whistle-dev-launcher
 
-[官网部署说明](#项目官网) · [下载安装包](https://github.com/cjsvaxlp/whistle-dev-launcher/releases) · [使用说明](使用说明.md)
+[官网部署说明](#项目官网) · [下载安装包](https://github.com/cjsvaxlp/whistle-dev-launcher/releases) · [使用说明](使用说明.md) · [团队分享](docs/Cybercafe开发助手分享.md)
 
 Cybercafe 本地调试工具：通过 Whistle 将测试环境的 `cybercafe-*` 子应用接到本机服务，保留入口、路径和登录流程，不修改业务仓库。
 

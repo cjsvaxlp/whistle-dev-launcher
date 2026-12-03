@@ -735,3 +735,43 @@ test('CMS login adaptation does not change authenticated permission/portal decis
   assert.equal(page.window.__cafeReturn.read(), null);
   assert.deepEqual(page.redirects, []);
 });
+
+test('resource packaging resolves npm Windows shims to JavaScript without executing shell wrappers', t => {
+  const directory = fs.mkdtempSync(join(tmpdir(), 'cafe terser shims '));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const { spawnSync } = require('node:child_process');
+  const code = `
+import importlib.util, os, pathlib, subprocess, sys
+spec = importlib.util.spec_from_file_location('resources', sys.argv[1])
+r = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(r)
+root = pathlib.Path(sys.argv[2])
+for local in (False, True):
+    prefix = root / ('local/node_modules' if local else 'global')
+    shim = prefix / ('.bin/terser.CMD' if local else 'terser.CMD')
+    cli = prefix / ('terser/bin/terser' if local else 'node_modules/terser/bin/terser')
+    shim.parent.mkdir(parents=True, exist_ok=True)
+    cli.parent.mkdir(parents=True, exist_ok=True)
+    shim.write_text('@ECHO off\\ninvalid JavaScript')
+    cli.write_text('console.log("resolved CLI")')
+    for explicit in (False, True):
+        os.environ.pop('TERSER_CLI', None)
+        r.shutil.which = lambda name: str(shim)
+        if explicit: os.environ['TERSER_CLI'] = str(shim)
+        resolved = r.resolve_terser()
+        assert pathlib.Path(resolved) == cli
+        assert subprocess.check_output(['node', resolved], text=True).strip() == 'resolved CLI'
+    cli.unlink()
+    try: r.resolve_terser()
+    except FileNotFoundError: pass
+    else: raise AssertionError('broken shim must fail clearly')
+os.environ['TERSER_CLI'] = str(root / 'plain-cli.js')
+assert r.resolve_terser() == os.environ['TERSER_CLI']
+os.environ.pop('TERSER_CLI', None)
+r.shutil.which = lambda name: None
+assert r.resolve_terser() is None
+`;
+  const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', code,
+    join(__dirname, '../../desktop/packaging/resources.py'), directory], { encoding: 'utf8', timeout: 15000 });
+  assert.equal(result.status, 0, result.stderr);
+});
