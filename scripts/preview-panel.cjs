@@ -4,6 +4,7 @@ const { readFileSync } = require('node:fs');
 const { resolve, sep } = require('node:path');
 const root = resolve(__dirname, '../whistle.cafe-projects');
 const port = Number(process.env.CAFE_PREVIEW_PORT || 18997);
+const { renderHtml } = require('../whistle.cafe-projects/server/templates.cjs');
 // All APIs below are in-memory fixtures. Never forward mutations to Whistle.
 const state = { workspace: '/preview/cybercafe-front', mode: 'system', browserEnabled: true, proxyEnabled: true, token: 'a'.repeat(64) };
 const projects = ['hub', 'inter', 'monitor', 'store', 'newcms'].map((name, i) => ({
@@ -102,6 +103,7 @@ http.createServer(async (request, response) => {
     const type = /\.(?:mjs|js)$/.test(file) ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
     let text = readFileSync(file, 'utf8');
     if (type === 'text/html') {
+      text = renderHtml(text, name => readFileSync(resolve(root, name), 'utf8'));
       text = text.replaceAll('CAFE_CSRF', state.token);
       text = text.replace('</title>', '</title><link rel="icon" type="image/png" href="/__preview/icon.png">');
       text = text.replace(/<header\b/, '<script src="/__preview/demo.js" defer></script><header');

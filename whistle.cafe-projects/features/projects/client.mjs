@@ -239,7 +239,7 @@ function render() {
     : installing
       ? '安装中…'
       : launching
-        ? '等待服务就绪…'
+        ? '启动中…'
         : '启动服务';
 
   install.hidden = !info || info.deps.status === 'ready' || installing || active || unmatched;
@@ -266,10 +266,11 @@ function render() {
   }
   takeover.hidden = !info || !(unmatched || info.compat);
   restartService.hidden = !info?.canStop || !active;
-  serviceMenu.hidden = restartService.hidden;
-  serviceMenu.querySelector('summary').setAttribute('aria-disabled', String(start.disabled));
-  if (serviceMenu.hidden || start.disabled) serviceMenu.open = false;
   for (const button of [install, takeover, restartService]) button.disabled = busy || installing || launching;
+  restartService.disabled ||= restartService.hidden;
+  serviceMenu.hidden = false;
+  serviceMenu.querySelector('summary').setAttribute('aria-disabled', String(restartService.disabled));
+  if (restartService.disabled) serviceMenu.open = false;
   const terminalState = active ? 'running'
     : installing || launching || ['starting', 'installing', 'waiting'].includes(startup?.stage) ? 'starting'
     : startup?.stage === 'failed' || info?.installStatus === 'failed' ? 'failed' : 'stopped';
@@ -455,7 +456,7 @@ restartService.addEventListener('click', () => {
   return projectAction('restart-service', '正在重启本地服务…');
 });
 serviceMenu.querySelector('summary').addEventListener('click', event => {
-  if (start.disabled) event.preventDefault();
+  if (restartService.disabled) event.preventDefault();
 });
 document.addEventListener('click', event => {
   if (!serviceMenu.contains(event.target)) serviceMenu.open = false;

@@ -1,0 +1,144 @@
+.checks {
+  list-style: none;
+  margin: 0;
+  padding: 6px 12px 12px;
+  overflow: auto;
+}
+
+/* Keep inspection/loading/error states in the same viewport-sized shell. */
+#doctor-modal .modal-box { height: min(680px, 84vh); }
+
+#doctor-modal .checks { flex: 1; min-height: 0; scrollbar-gutter: stable; }
+
+#doctor-modal :is(.modal-head, .modal-foot, .doctor-workspace, .doctor-advanced) { flex-shrink: 0; }
+
+.checks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--disabled-bg);
+}
+
+.checks li:last-child {
+  border-bottom: 0;
+}
+
+.badge {
+  flex: none;
+  width: 52px;
+  text-align: center;
+  padding: 1px 0;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.badge.ok {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.badge.warn {
+  color: var(--warning);
+  background: var(--warning-bg);
+}
+
+.badge.fail {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.badge.unknown {
+  color: var(--muted);
+  background: var(--disabled-bg);
+}
+
+.check-text {
+  min-width: 0;
+}
+
+.check-text b {
+  display: block;
+  font-weight: 600;
+}
+
+.check-text span {
+  display: block;
+  color: var(--secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.check-action {
+  color: var(--link);
+  font-size: 12px;
+}
+
+.doctor-workspace {
+  padding: 0 16px 8px;
+}
+
+.doctor-advanced {
+  margin: 0 16px 12px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.doctor-advanced summary { cursor: pointer; color: var(--secondary); }
+
+.browser-option-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-inline-start: 16px; }
+
+.browser-option-row label { display: inline-flex; align-items: center; flex: none; gap: 8px; line-height: 20px; white-space: nowrap; }
+
+.browser-option-row input { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+
+.browser-option-tip { flex: 1 1 240px; min-width: 0; color: var(--secondary); font-size: 12px; line-height: 20px; }
+
+@media (max-width: 640px) { .browser-option-tip { flex-basis: 100%; margin-inline-start: 22px; } }
+
+.browser-proxy-guide { margin: 12px 0 0; padding-left: 16px; color: var(--secondary); }
+
+.browser-proxy-guide li + li { margin-top: 8px; }
+
+.browser-proxy-guide code { overflow-wrap: anywhere; user-select: text; }
+
+.browser-proxy-guide a { color: var(--link); }
+
+.browser-help-button {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--secondary);
+  font: 17px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.browser-help-button:hover { background: var(--hover); color: var(--accent); }
+
+.browser-help-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.browser-proxy-help {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+  font: 13px/1.6 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+.browser-proxy-help::backdrop { background: transparent; }

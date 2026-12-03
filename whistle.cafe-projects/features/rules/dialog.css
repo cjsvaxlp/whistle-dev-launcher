@@ -1,19 +1,13 @@
 #rule-dialog {
-  padding: 0;
   width: min(960px, calc(100vw - 32px));
   max-width: none;
   height: min(700px, 85dvh);
   max-height: 85dvh;
-  border: 1px solid var(--border);
   border-radius: 18px;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 22%);
   overflow: hidden;
 }
 #rule-dialog[open] { display: flex; flex-direction: column; }
 #rule-dialog::backdrop { background: rgb(0 0 0 / 30%); backdrop-filter: blur(4px); }
-#rule-title { margin: 0; font-size: 17px; }
 #rule-dialog [hidden] { display: none; }
 #rule-text {
   flex: 1;
