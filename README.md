@@ -94,7 +94,7 @@ cargo test --locked --manifest-path desktop/Cargo.toml
 store: '/cybercafe-store/#/merchant/store/list',
 ```
 
-登录回跳适配只在工具侧注入，保留业务校验与权限流程。
+登录回跳适配只在工具侧注入，保留业务校验与权限流程。CMS 和 NewCMS 的工具入口可复用同一测试域名下的登录：一端登录后，新打开或刷新的另一端页面在业务脚本启动前读取完整 CMS 凭证；已停留在工具登录页的标签页切回前台时，可通过原目标地址重新载入并复用登录，正在使用的业务页面和原生 Ticket 交换页不主动跳转；NewCMS 仍经过原有 `/noPower` 初始化与权限路由。`features/navigation/cms-session.js` 只处理这两个项目，以独立 localStorage 键短暂共享 token 和原始用户权限资料（15 分钟，不因读取续期），保留 CMS 原生 MenuList；缺少菜单时，仅由 CMS 原权限过滤函数按原始 oldRouteIds 生成，不复制 NewCMS 菜单、不合成权限、不修改接口结果、不操作已运行的 Vuex/Pinia；退出或业务清理登录态时撤销共享，防止旧标签页回写旧 token。普通业务标签页、其他域名与项目不启用这项适配。
 
 ### 安装包
 
@@ -158,7 +158,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求，全部停止时回收空闲日志会话，插件断连时停止托管服务；`run-log.cjs` 保留日志写入能力及旧包装入口。 |
 | `features/cleanup/` | 手动清理生成文件、临时状态和日志；`generated.json` 是桌面退出与手动清理共用的白名单。 |
 | `features/browser/` | 默认浏览器打开入口。 |
-| `features/navigation/` | 仅测试域名的工具入口加载登录脚本，保留同标签页回跳；CMS 未登录进入 `/testLogin`，New CMS 复用 CMS 登录后先经过自身 `/noPower` 初始化登录态与权限，再进入目标页面。`cms-login-replacements.json` 仅适配 CMS / New CMS JavaScript 内的默认登录地址，工具标签页登录失效后仍执行业务退出清理，再进入 CMS 测试登录；CMS 仅在登录态已清理后适配 Ticket 分支，登录态仍有效时的权限跳转、普通标签页 SSO、其他项目和接口响应均不改变。门户监听收敛到门户节点，profile 补查仅在 power 登录入口执行，最多 40 次，成功、离开或页面关闭即停止。 |
+| `features/navigation/` | 仅测试域名的工具入口加载登录脚本，保留同标签页回跳；`cms-session.js` 在业务脚本执行前复用 CMS / NewCMS 的完整原生凭证，支持工具入口跨标签页共享及撤销；CMS 未登录进入 `/testLogin`，New CMS 复用 CMS 登录后先经过自身 `/noPower` 初始化登录态与权限，再进入目标页面。`cms-login-replacements.json` 适配 CMS / New CMS JavaScript 内的默认登录地址，并为工具范围内的 CMS 原权限过滤函数注册缺失菜单的生成入口；工具标签页登录失效后仍执行业务退出清理，再进入 CMS 测试登录；CMS 仅在登录态已清理后适配 Ticket 分支，登录态仍有效时的权限跳转、普通标签页 SSO、其他项目和接口响应均不改变。门户监听收敛到门户节点，profile 补查仅在 power 登录入口执行，最多 40 次，成功、离开或页面关闭即停止。 |
 | `shared/icons/` | 系统与公共图标，一图一 SVG；窗口状态切换引用对应素材，不在客户端拼写路径；功能专属素材放在对应功能的 `assets/`，Node 官方图标位于 `features/node-versions/assets/`。 |
 | `shared/dialog/` | 公共弹框外观、标题栏、按钮区、遮罩、容器焦点与关闭按钮动画；功能专属样式留在各功能模块。 |
 | `shared/toast/` | 公共胶囊提示，错误显示 2 秒，持续错误去重。 |

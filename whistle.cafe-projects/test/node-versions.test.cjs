@@ -93,3 +93,69 @@ test('Windows nvm installer uses a hidden direct winget process and silent flags
   assert.equal(blocked.status, 409);
   assert.equal(calls.length, 1, '项目安装中不得再启动安装命令');
 });
+
+for (const platform of ['darwin', 'win32']) for (const action of ['install', 'install-matched']) for (const incomplete of (platform === 'win32' ? [false, true] : [false])) {
+  test(`${platform}: ${action} validates nvm installation without switching services (incomplete=${incomplete})`, { skip: platform === 'darwin' && process.platform === 'win32' }, async () => {
+    const directory = fs.mkdtempSync(join(tmpdir(), 'cafe nvm install '));
+    const script = join(directory, 'nvm.sh');
+    fs.writeFileSync(script, `
+[ "$1" = '--no-use' ] || return 41
+nvm() {
+  [ "$#" = 2 ] && [ "$1" = install ] && [ "$2" = 20.19.0 ] || return 42
+  printf '%s' "$2" > "$NVM_DIR/installed"
+}
+`);
+    const calls = [], saved = [];
+    let installed = false;
+    const context = vm.createContext({ module: { exports: {} }, process: { platform, env: { PATH: process.env.PATH, NVM_HOME: 'stale-nvm-home', NVM_SYMLINK: 'keep-global-node-link' } }, console: { error() {} }, URLSearchParams,
+      require: name => {
+        if (name === 'node:child_process') return { execFile(command, args, options, callback) {
+          calls.push({ command, args, options });
+          if (platform === 'win32') {
+            assert.equal(options.env.NVM_HOME, directory);
+            assert.equal(options.cwd, directory);
+            assert.equal(options.env.NVM_SYMLINK, 'keep-global-node-link');
+            assert.equal(options.env.PATH, process.env.PATH);
+            installed = !incomplete;
+            return callback(null, incomplete ? 'Download failed' : 'Installation complete', '');
+          }
+          require('node:child_process').execFile(command, args, options, (error, stdout, stderr) => {
+            installed = !error && fs.readFileSync(join(directory, 'installed'), 'utf8') === '20.19.0';
+            callback(error, stdout, stderr);
+          });
+        } };
+        if (name.endsWith('/http.cjs')) return { authorized: () => true, json: (res, status, data) => Object.assign(res, { status, data }) };
+        if (name === '../projects/store.cjs') return { listProjects: () => ['store'] };
+        if (name === '../projects/server.cjs') return { isProjectBusy: () => false };
+        if (name === '../workspace/store.cjs') return { readWorkspace: () => '/workspace' };
+        if (name === './catalog.cjs') return { validateVersion: value => assert.equal(value, '20.19.0'), match: async () => '20.19.0' };
+        if (name === './store.cjs') return { installed: () => true, versions: () => installed ? [{ version: 'v20.19.0', source: 'nvm' }] : [], manager: () => platform === 'win32' ? 'nvm.exe' : script,
+          root: () => directory, selected: () => '', save: (project, version) => { assert.ok(installed); saved.push(version); } };
+        if (name === '../runtime/runtime.cjs') return { nodeRequirements: () => ({ ranges: [], semver: {} }) };
+        return require(name);
+      },
+    });
+    try {
+      vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/server.cjs'), 'utf8'), context);
+      const response = {};
+      await context.module.exports.handle({ method: 'POST', async *[Symbol.asyncIterator]() { yield 'action=' + action + '&version=20.19.0'; } }, response,
+        new URL('http://localhost/api/node-versions?project=store'));
+      if (incomplete) {
+        assert.equal(response.status, 400);
+        assert.match(response.data.message, /未检测到安装完成.*未修改项目版本/);
+        assert.deepEqual(saved, []);
+      } else {
+        assert.equal(response.status, 200, JSON.stringify(response.data));
+        assert.deepEqual(saved, ['v20.19.0']);
+      }
+      const state = {};
+      await context.module.exports.handle({ method: 'GET' }, state, new URL('http://localhost/api/node-versions?project=store'));
+      assert.equal(state.data.installing, false, '安装成功或失败后都要释放安装锁');
+      assert.equal(calls.length, 1, '只安装 Node，不调用停止或重启服务');
+      if (platform === 'win32') {
+        assert.deepEqual(Array.from(calls[0].args), ['install', '20.19.0']);
+        assert.equal(calls[0].options.windowsHide, true);
+      }
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+}

@@ -681,6 +681,7 @@ test('desktop resource collection includes the CMS login adapter for installed a
   assert.equal(result.status, 0, result.stderr);
   const copied = fs.readFileSync(join(directory, 'whistle.cafe-projects/features/navigation/cms-login-replacements.json'), 'utf8');
   assert.deepEqual(JSON.parse(copied), require('../features/navigation/cms-login-replacements.json'));
+  assert.ok(fs.existsSync(join(directory, 'whistle.cafe-projects/features/navigation/cms-session.js')), '安装包必须包含 CMS 登录共享脚本');
 });
 
 for (const toolEntry of [true, false]) for (const ticket of [true, false]) {

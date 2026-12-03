@@ -61,8 +61,21 @@ async function handle(request, response, url) {
       installing = true;
       try {
         const version = await catalog.match(ranges, semver, requested);
-        if (process.platform === 'win32') await run(store.manager(), ['install', version], { timeout: 300000, windowsHide: true });
-        else await run('/bin/bash', ['-c', '. "$1" --no-use; nvm install --no-use "$2"', 'cafe-nvm', store.manager(), version], { timeout: 300000, env: { ...process.env, NVM_DIR: store.root() } });
+        if (process.platform === 'win32') {
+          const root = store.root();
+          const result = await run(store.manager(), ['install', version], {
+            timeout: 300000, windowsHide: true, cwd: root,
+            env: { ...process.env, NVM_HOME: root },
+          });
+          // Some nvm-windows failures only print an error and exit successfully.
+          if (!store.versions().some(item => item.source === 'nvm' && item.version === 'v' + version)) {
+            console.error('[node-versions]', result.stderr || result.stdout || 'nvm did not install the requested version');
+            throw new Error('未检测到安装完成的 Node v' + version + '，未修改项目版本。请检查 nvm 配置、下载网络和安装权限后重试。');
+          }
+        }
+        // --no-use belongs to loading nvm.sh, not to `nvm install`.
+        // Installation runs in its own shell, so its PATH cannot switch running services.
+        else await run('/bin/bash', ['-c', '. "$1" --no-use && nvm install "$2"', 'cafe-nvm', store.manager(), version], { timeout: 300000, env: { ...process.env, NVM_DIR: store.root() } });
         if (workspace === readWorkspace()) {
           if (require('../projects/server.cjs').isProjectBusy(project)) throw new Error('Node 已安装，但当前项目正在执行任务；未修改项目选择，请稍后重试。');
           store.save(directory, 'v' + version);
