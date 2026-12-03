@@ -115,7 +115,18 @@ test('panel lifecycle, install guard, and project log cleanup', {
     assert.match(response.headers.get('content-type'), /^image\/svg\+xml/);
     assert.match(await response.text(), /<svg/);
   }
-  assert.match((await get('/')).headers.get('content-security-policy'), /img-src 'self'/);
+  const panelResponse = await get('/');
+  assert.match(panelResponse.headers.get('content-security-policy'), /img-src 'self'/);
+  const panelHtml = await panelResponse.text();
+  for (const [, asset] of panelHtml.matchAll(/<link rel="stylesheet" href="\.([^"]+)"/g)) {
+    const css = await get(asset);
+    assert.equal(css.status, 200, asset);
+    assert.match(css.headers.get('content-type'), /^text\/css/);
+  }
+  assert.doesNotMatch(panelHtml, /<!-- include:/);
+  for (const id of ['node-version-dialog', 'rule-dialog', 'doctor-modal', 'confirm-action', 'install-prompt']) {
+    assert.equal(panelHtml.split(`id="${id}"`).length - 1, 1, `${id} 模板应完整拼装且不重复`);
+  }
   const nodePath = '/api/node-versions?' + new URLSearchParams({ project: 'demo', workspace });
   const nodeResponse = await get(nodePath);
   assert.equal(nodeResponse.status, 200);

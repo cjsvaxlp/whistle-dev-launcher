@@ -1,0 +1,34 @@
+<dialog class="dialog-surface" autofocus id="node-version-dialog" aria-labelledby="node-page-title">
+  <header class="modal-head"><h2 id="node-page-title">Node 环境</h2><button class="dialog-close" id="close-node-versions" type="button" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button></header>
+      <details id="node-versions" open>
+        <summary>
+          <span class="node-heading">项目运行环境</span>
+          <button class="secondary" id="node-version-refresh" type="button" aria-label="刷新 Node 版本" title="刷新 Node 版本">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/refresh.svg#icon"/></svg>
+          </button>
+        </summary>
+        <div class="node-content">
+          <p class="node-description">切换 Node 版本时重新安装依赖；项目运行中会先确认停止，安装完成后可手动启动。</p>
+          <p id="node-version-status" role="status">选择项目后点击刷新。</p>
+          <p class="node-hint" id="node-project-task" role="status" hidden>当前项目正在安装依赖或启动，任务完成后才能再次切换版本。可在项目面板查看进度。</p>
+          <select id="node-version-select" hidden aria-hidden="true" tabindex="-1"><option value="">自动匹配</option></select>
+          <details class="node-group node-install-group" id="node-install-panel">
+            <summary><svg class="node-install-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-right.svg#icon"/></svg><span>需要其他版本？</span></summary>
+            <div id="node-manager-required" hidden>
+              <p>安装其他版本需要 nvm；当前本机版本仍可继续使用。</p>
+              <button class="secondary" id="node-manager-install" type="button">安装 nvm</button>
+            </div>
+            <div id="node-install-options" hidden>
+              <label for="node-install-method">安装方式</label>
+              <div class="node-controls node-install-controls">
+                <span class="node-install-select"><select id="node-install-method"><option value="matched">按项目要求匹配</option><option value="exact">指定版本号</option></select><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-down.svg#icon"/></svg></span>
+                <input id="node-version-input" maxlength="25" placeholder="版本号，如 22.14.0" aria-label="安装 Node 版本" inputmode="decimal" autocomplete="off" spellcheck="false" hidden>
+                <button class="secondary" id="node-version-install" type="button" hidden>安装指定版本</button>
+                <button class="secondary" id="node-version-match" type="button">匹配并安装</button>
+              </div>
+              <p class="node-hint">先使用本机兼容版本，缺少时才下载。</p>
+            </div>
+          </details>
+        </div>
+      </details>
+</dialog>

@@ -7,9 +7,11 @@
 <link rel="stylesheet" href="./shared/toast/toast.css">
 <link rel="stylesheet" href="./panel/panel.css">
 <link rel="stylesheet" href="./features/terminal/embedded.css">
+<link rel="stylesheet" href="./features/doctor/dialog.css">
 <link rel="stylesheet" href="./features/rules/dialog.css">
 <link rel="stylesheet" href="./features/node-versions/style.css">
-<link rel="stylesheet" href="./shared/icons/icons.css">
+<link rel="stylesheet" href="./features/node-versions/dialog.css">
+<link rel="stylesheet" href="./shared/dialog/style.css">
 <header class="toolbar">
   <span class="brand">Cybercafe 开发助手</span>
   <div class="proxy-control">
@@ -79,10 +81,7 @@
         <div class="service-actions" role="group" aria-label="服务操作">
           <div class="service-split">
             <button class="start" id="start" type="button" disabled>启动服务</button>
-            <details id="service-menu" hidden>
-              <summary aria-label="更多服务操作"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-down.svg#icon"/></svg></summary>
-              <div class="service-dropdown"><button id="restart-service" type="button" hidden><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/refresh.svg#icon"/></svg><span>重启服务</span></button></div>
-            </details>
+            <button id="restart-service" type="button" aria-label="重启服务" title="重启服务" hidden><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/refresh.svg#icon"/></svg></button>
           </div>
           <span class="action-divider" aria-hidden="true"></span>
         </div>
@@ -112,118 +111,13 @@
     </section>
   </div>
 </main>
-<dialog autofocus id="node-version-dialog" aria-labelledby="node-page-title">
-  <header class="modal-head"><h2 id="node-page-title">Node 环境</h2><button class="dialog-close" id="close-node-versions" type="button" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button></header>
-      <details id="node-versions" open>
-        <summary>
-          <span class="node-heading">项目运行环境</span>
-          <button class="secondary" id="node-version-refresh" type="button" aria-label="刷新 Node 版本" title="刷新 Node 版本">
-            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/refresh.svg#icon"/></svg>
-          </button>
-        </summary>
-        <div class="node-content">
-          <p class="node-description">切换 Node 版本时重新安装依赖；项目运行中会先确认停止，安装完成后可手动启动。</p>
-          <p id="node-version-status" role="status">选择项目后点击刷新。</p>
-          <p class="node-hint" id="node-project-task" role="status" hidden>当前项目正在安装依赖或启动，任务完成后才能再次切换版本。可在项目面板查看进度。</p>
-          <select id="node-version-select" hidden aria-hidden="true" tabindex="-1"><option value="">自动匹配</option></select>
-          <details class="node-group node-install-group" id="node-install-panel">
-            <summary><svg class="node-install-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-right.svg#icon"/></svg><span>需要其他版本？</span></summary>
-            <div id="node-manager-required" hidden>
-              <p>安装其他版本需要 nvm；当前本机版本仍可继续使用。</p>
-              <button class="secondary" id="node-manager-install" type="button">安装 nvm</button>
-            </div>
-            <div id="node-install-options" hidden>
-              <label for="node-install-method">安装方式</label>
-              <div class="node-controls node-install-controls">
-                <span class="node-install-select"><select id="node-install-method"><option value="matched">按项目要求匹配</option><option value="exact">指定版本号</option></select><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-down.svg#icon"/></svg></span>
-                <input id="node-version-input" maxlength="25" placeholder="版本号，如 22.14.0" aria-label="安装 Node 版本" inputmode="decimal" autocomplete="off" spellcheck="false" hidden>
-                <button class="secondary" id="node-version-install" type="button" hidden>安装指定版本</button>
-                <button class="secondary" id="node-version-match" type="button">匹配并安装</button>
-              </div>
-              <p class="node-hint">先使用本机兼容版本，缺少时才下载。</p>
-            </div>
-          </details>
-        </div>
-      </details>
-</dialog>
-<dialog autofocus id="rule-dialog" aria-labelledby="rule-title">
-  <header class="modal-head">
-    <h2 id="rule-title">Cafe 自动代理</h2>
-    <span class="modal-state" id="rule-state"></span>
-    <button class="dialog-close" id="close-rule" type="button" aria-label="关闭规则"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
-  </header>
-  <pre id="rule-text">正在读取…</pre>
-  <div id="rule-editor" hidden></div>
-  <footer class="modal-foot">
-    <button class="secondary" id="edit-rule" type="button">在 Whistle 中打开</button>
-    <button class="secondary" id="preview-rule" type="button" hidden>返回规则预览</button>
-    <button class="secondary" id="copy-rule" type="button">复制规则</button>
-    <span class="status" id="rule-notice" role="status"></span>
-  </footer>
-</dialog>
+<!-- include: features/node-versions/dialog.html -->
+<!-- include: features/rules/dialog.html -->
 
 
-<div class="modal" id="doctor-modal" hidden>
-  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="doctor-title">
-    <header class="modal-head">
-      <span id="doctor-title">环境体检</span>
-      <span class="modal-state" id="doctor-state"></span>
-      <button class="dialog-close" id="close-doctor" type="button" aria-label="关闭" title="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
-    </header>
-    <ul class="checks" id="doctor-list"></ul>
-    <div class="doctor-workspace">
-      <span class="sync" id="sync" role="status">正在检查同步状态…</span>
-    </div>
-    <details class="doctor-advanced">
-      <summary>Advanced</summary>
-      <div class="browser-option-row">
-        <label><input id="enable-browser-proxy" type="checkbox" disabled><span>启用浏览器代理模式</span></label>
-        <span class="browser-help-button" id="browser-help-button" role="button" tabindex="0" aria-controls="browser-proxy-help" aria-expanded="false" aria-label="浏览器代理配置说明" title="浏览器代理配置说明"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><use href="./shared/icons/info.svg#icon"/></svg></span>
-        <span class="browser-option-tip" id="browser-option-tip">仅让开发浏览器走 Whistle；需配置扩展，共用 VPN 时还需检查分流规则。</span>
-      </div>
-      <div id="browser-proxy-help" class="browser-proxy-help" popover="auto" role="dialog" aria-label="浏览器代理配置说明">
-      <strong>配置浏览器代理</strong>
-      <ol class="browser-proxy-guide">
-        <li>在 Chrome / Edge 安装 <a href="https://github.com/zero-peak/ZeroOmega#installation" target="_blank" rel="noreferrer">ZeroOmega（安装入口）</a>。</li>
-        <li>新建“Whistle”代理：HTTP，<code>127.0.0.1:8899</code>，无需账号密码。</li>
-        <li>新建“自动切换”，添加“网址正则”规则，选择 Whistle：<code>^https?://cloudgametest2\.migufun\.com:18443/</code>。其他地址保持直连；如依赖公司代理，请配置为原代理，勿选全局 Whistle。</li>
-        <li>在扩展里启用“自动切换”，再到主面板选择“浏览器代理”并刷新测试页。停止 Whistle 或退出应用后，扩展切回“系统代理”。</li>
-        <li>与 VPN 共用时，需确认其分流规则不会绕过 Whistle 或形成代理循环；需要公司 VPN 的测试地址仍须保留对应路由。</li>
-      </ol>
-      </div>
-    </details>
-    <footer class="modal-foot">
-      <button class="secondary" id="sync-now" type="button" hidden>重试同步</button>
-      <button class="secondary danger" id="cleanup" type="button">清理生成文件</button>
-      <button class="secondary" id="rerun-doctor" type="button">重新检查</button>
-    </footer>
-  </div>
-</div>
+<!-- include: features/doctor/dialog.html -->
 
-<dialog autofocus class="action-dialog" id="confirm-action" aria-labelledby="confirm-title" aria-describedby="confirm-message">
-  <form method="dialog">
-    <header class="action-dialog-head">
-      <h2 id="confirm-title">确认操作</h2>
-      <button class="dialog-close" value="cancel" aria-label="取消并关闭" title="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
-    </header>
-    <p id="confirm-message"></p>
-    <footer class="action-dialog-buttons">
-      <button class="secondary" value="cancel">取消</button>
-      <button class="start" value="confirm">继续</button>
-    </footer>
-  </form>
-</dialog>
-<dialog autofocus class="action-dialog" id="install-prompt" aria-labelledby="install-title" aria-describedby="install-message">
-  <form method="dialog">
-    <header class="action-dialog-head">
-      <h2 id="install-title">安装项目依赖</h2>
-      <button class="dialog-close" value="cancel" aria-label="取消并关闭" title="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
-    </header>
-    <p id="install-message">当前项目缺少开发依赖。安装完成后会自动启动本地服务。</p>
-    <footer class="action-dialog-buttons">
-      <button class="start" value="install">安装并启动</button>
-    </footer>
-  </form>
-</dialog>
+<!-- include: shared/http/confirm.html -->
+<!-- include: features/dependencies/dialog.html -->
 <script type="module" src="./panel/app.mjs"></script>
 </html>

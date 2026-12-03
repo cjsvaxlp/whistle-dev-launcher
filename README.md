@@ -144,27 +144,28 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/projects/` | 项目列表、收藏、启停、状态和操作编排；日志不可读不阻断项目列表，列表失败保留具体原因；准备中每 3 秒刷新，空闲每 15 秒刷新，失败时逐步退避至 120 秒，恢复后重置，隐藏时暂停。 |
 | `features/workspace/` | 目录选择、最近记录、分支、切换与持久化；macOS 和 Windows 均将已删除或移动的目录显示为失效状态，保留原路径并提供重新选择入口，持续失效不重复弹出错误；Windows 统一使用 PowerShell STA + Windows Forms 系统目录选择器，不依赖 WebView IPC；取消不保存。 |
 | `features/terminal/` | 后台启动服务、内嵌终端和输出展示。 |
-| `features/doctor/` | 环境、证书、代理检查与修复。 |
+| `features/doctor/` | 环境、证书、代理检查与修复；`dialog.html` 和 `dialog.css` 为体检弹框及专属样式。 |
 | `features/system-proxy/` | 代理模式、Advanced 选项和 PAC；系统代理失效时，在体检确认配置不匹配后提供「恢复 Whistle 代理」，顶部不常驻恢复按钮，不后台争抢设置。`readiness.cjs` 在恢复前同步并确认托管规则启用、Whistle 规则总开关开启，通过后才提交系统接管请求。规则同步异常单独提供重试同步。 |
-| `features/rules/` | 规则预览、复制和内嵌编辑器。 |
+| `features/rules/` | 规则预览、复制和内嵌编辑器；`dialog.html` 和 `dialog.css` 为规则弹框及专属样式。 |
 | `features/whistle/` | Whistle 重启、规则查询与代理关闭清理；`compatibility.cjs` 启动时检查规则读取、运行状态与本工具插件，托管规则同步时验证写入及启用并读回确认，兼容分离的写入/启停接口。缺少能力时体检显示具体原因，不自动升级全局 Whistle，不覆盖用户规则；单选模式已有用户规则启用时暂停同步，提示用户自行开启规则多选。 |
 | `features/window-controls/` | 桌面工具栏拖动和 Windows 窗口按钮。 |
 | `features/badge/` | 测试页环境徽标；`timing.js` 统一刷新周期和确认有效期，页面隐藏时暂停轮询，从前进后退缓存恢复时重启。 |
 | `features/proxy/` | 服务检测、规则同步和浏览器访问确认；`whistle-api.cjs` 统一兼容单条规则与规则列表读取接口，仅访问工具托管规则。 |
 | `features/startup/` | 启动进度、失败原因和超时。 |
-| `features/dependencies/` | 依赖安装、任务状态、安装后启动，以及 `remove.cjs` 中仅删除当前项目 node_modules 的能力。 |
-| `features/node-versions/` | 项目 Node 版本菜单、安装弹窗、nvm 检测、用户确认后的安装、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
+| `features/dependencies/` | 依赖安装、安装确认弹框 `dialog.html`、任务状态、安装后启动，以及 `remove.cjs` 中仅删除当前项目 node_modules 的能力。 |
+| `features/node-versions/` | 项目 Node 版本菜单、安装弹窗 `dialog.html` 与专属样式 `dialog.css`、nvm 检测、用户确认后的安装、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
 | `features/runtime/` | 按项目约束选择 Node 和包管理器。 |
 | `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求，全部停止时回收空闲日志会话，插件断连时停止托管服务；`run-log.cjs` 保留日志写入能力及旧包装入口。 |
 | `features/cleanup/` | 手动清理生成文件、临时状态和日志；`generated.json` 是桌面退出与手动清理共用的白名单。 |
 | `features/browser/` | 默认浏览器打开入口。 |
 | `features/navigation/` | 仅测试域名的工具入口加载登录脚本，保留同标签页回跳；CMS 未登录进入 `/testLogin`，New CMS 复用 CMS 登录后先经过自身 `/noPower` 初始化登录态与权限，再进入目标页面。`cms-login-replacements.json` 仅适配 CMS / New CMS JavaScript 内的默认登录地址，工具标签页登录失效后仍执行业务退出清理，再进入 CMS 测试登录；CMS 仅在登录态已清理后适配 Ticket 分支，登录态仍有效时的权限跳转、普通标签页 SSO、其他项目和接口响应均不改变。门户监听收敛到门户节点，profile 补查仅在 power 登录入口执行，最多 40 次，成功、离开或页面关闭即停止。 |
-| `shared/icons/` | 系统与公共图标，一图一 SVG；`icons.css` 共用弹窗关闭按钮样式与动画；窗口状态切换引用对应素材，不在客户端拼写路径；功能专属素材放在对应功能的 `assets/`，Node 官方图标位于 `features/node-versions/assets/`。 |
+| `shared/icons/` | 系统与公共图标，一图一 SVG；窗口状态切换引用对应素材，不在客户端拼写路径；功能专属素材放在对应功能的 `assets/`，Node 官方图标位于 `features/node-versions/assets/`。 |
+| `shared/dialog/` | 公共弹框外观、标题栏、按钮区、遮罩、容器焦点与关闭按钮动画；功能专属样式留在各功能模块。 |
 | `shared/toast/` | 公共胶囊提示，错误显示 2 秒，持续错误去重。 |
 | `shared/process/` | 托管 POSIX 进程组的信号与存活检查；识别 macOS 僵尸进程组的 EPERM，保留真实权限错误。 |
-| `shared/http/` | 请求、令牌、本机鉴权和操作确认；`connection-state.mjs` 管理重启期间的有限断连窗口，供面板与同源终端共享，正常断连不误报，真正失败仍提示。 |
+| `shared/http/` | 请求、令牌、本机鉴权和操作确认（`confirm.html` 为公共确认弹框）；`connection-state.mjs` 管理重启期间的有限断连窗口，供面板与同源终端共享，正常断连不误报，真正失败仍提示。 |
 | `shared/config/` | 公共路径、测试入口和登录目标配置。 |
-| `server/` | 页面资源映射和 API 路由；插件入口为 `index.cjs`。 |
+| `server/` | 页面资源映射和 API 路由；`templates.cjs` 拼装主面板中的模块 HTML，正式服务与预览共用；插件入口为 `index.cjs`。 |
 | `test/` | 按功能组织关键回归测试，避免为单个修复新增零散文件。 |
 
 首次打开自动体检，无需先选择工作区或手动点击体检。Node 自动检测；桌面端发现 Whistle CA 未信任时直接请求系统授权，已信任则跳过。授权取消或失败保留原因和重试入口，不反复弹出。

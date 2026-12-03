@@ -919,20 +919,20 @@ test('启停共用按钮，运行后直接停止，停止成功后恢复启动�
   await context.load();
   const button = nodes.get('#start');
   assert.equal(button.textContent, '启动服务');
-  assert.equal(nodes.get('#service-menu').hidden, true);
+  assert.equal(nodes.get('#restart-service').hidden, true);
+  assert.equal(nodes.get('#restart-service').disabled, true);
   await button.click();
   assert.equal(button.textContent, '停止服务');
   assert.equal(button.dataset.action, 'stop');
   assert.equal(button.disabled, false);
-  assert.equal(nodes.get('#service-menu').hidden, false);
-  nodes.get('#service-menu').open = true;
+  assert.equal(nodes.get('#restart-service').hidden, false);
   await nodes.get('#restart-service').click();
-  assert.equal(nodes.get('#service-menu').open, false);
   assert.equal(button.textContent, '停止服务');
   await button.click();
   assert.equal(button.textContent, '启动服务');
   assert.equal(button.dataset.action, 'start');
-  assert.equal(nodes.get('#service-menu').hidden, true);
+  assert.equal(nodes.get('#restart-service').hidden, true);
+  assert.equal(nodes.get('#restart-service').disabled, true);
   assert.deepEqual(actions, ['./api/start/demo', './api/restart-service/demo', './api/stop/demo']);
 });
 
