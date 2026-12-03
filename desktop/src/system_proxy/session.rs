@@ -1,22 +1,37 @@
 //! Keep the native authorization session alive for this desktop process only.
-use std::{io::{BufRead, BufReader, Write}, process::{Child, ChildStdin, Command, Stdio}, sync::{Mutex, mpsc}, thread, time::Duration};
+use std::{io::{BufRead, BufReader, Write}, process::{Child, ChildStdin, Command, Stdio}, sync::{Arc, Mutex, mpsc}, thread, time::Duration};
 use serde_json::{json, Value};
 
 const AUTHORIZATION_TIMEOUT: Duration = Duration::from_secs(30);
 const TIMEOUT_ERROR: &str = "系统授权等待已超过 30 秒，本次授权已结束。";
+const CONNECTION_ERROR: &str = "原生授权会话已断开";
 
 struct Session {
     child: Child,
     input: ChildStdin,
     responses: mpsc::Receiver<Result<Value, String>>,
     usable: bool,
+    diagnostics: Arc<Mutex<String>>,
 }
 impl Session {
     fn start() -> Result<Self, String> {
         let executable = std::env::current_exe().map_err(|e| e.to_string())?
             .with_file_name("cybercafe-proxy-session");
         let mut child = Command::new(executable).stdin(Stdio::piped()).stdout(Stdio::piped())
-            .stderr(Stdio::inherit()).spawn().map_err(|e| format!("无法启动原生代理授权会话，请重新安装桌面端：{e}"))?;
+            .stderr(Stdio::piped()).spawn().map_err(|e| format!("{CONNECTION_ERROR}：无法启动授权助手，请重新安装桌面端：{e}"))?;
+        let diagnostics = Arc::new(Mutex::new(String::new()));
+        if let Some(stderr) = child.stderr.take() {
+            let messages = diagnostics.clone();
+            thread::spawn(move || {
+                for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                    if let Ok(mut text) = messages.lock() {
+                        text.push_str(&line.chars().take(2048).collect::<String>());
+                        text.push('\n');
+                        *text = text.chars().rev().take(2048).collect::<String>().chars().rev().collect();
+                    }
+                }
+            });
+        }
         let input = child.stdin.take().ok_or("无法打开授权会话输入")?;
         let output = BufReader::new(child.stdout.take().ok_or("无法打开授权会话输出")?);
         let (sender, responses) = mpsc::channel();
@@ -28,18 +43,30 @@ impl Session {
                 if sender.send(response).is_err() || failed { break; }
             }
         });
-        Ok(Self { child, input, responses, usable: true })
+        Ok(Self { child, input, responses, usable: true, diagnostics })
+    }
+    fn connection_error(&mut self, reason: &str) -> String {
+        let status = self.child.try_wait().ok().flatten()
+            .map(|status| format!("授权助手已退出：{status}"))
+            .unwrap_or_else(|| if reason == CONNECTION_ERROR { "未收到授权响应".to_owned() } else { reason.to_owned() });
+        let detail = self.diagnostics.lock().ok()
+            .map(|text| text.trim().chars().take(400).collect::<String>()).unwrap_or_default();
+        format!("{CONNECTION_ERROR}（{status}）{}。请检查安装包的 macOS 兼容性及签名，原代理恢复备份已保留。",
+            if detail.is_empty() { String::new() } else { format!("：{detail}") })
     }
     fn request(&mut self, rows: &Value, restore: bool) -> Result<(), String> {
         if let Err(error) = writeln!(self.input, "{}", json!({"rows": rows, "restore": restore})).and_then(|_| self.input.flush()) {
             self.usable = false;
-            return Err(format!("授权会话连接失败：{error}"));
+            return Err(self.connection_error(&format!("授权会话连接失败：{error}")));
         }
         // Allow time for password/Touch ID interaction, but never hold shutdown
         // forever if the native helper or SecurityAgent stops responding.
         let response = match receive_response(&self.responses, AUTHORIZATION_TIMEOUT) {
             Ok(response) => response,
-            Err(error) => { self.usable = false; return Err(error); }
+            Err(error) => {
+                self.usable = false;
+                return Err(if timed_out(&error) { error } else { self.connection_error(&error) });
+            }
         };
         if response["ok"] == true { Ok(()) }
         else { Err(response["error"].as_str().unwrap_or("无法更新系统代理，请确认网络设置授权后重试。").into()) }
@@ -49,7 +76,7 @@ fn receive_response(responses: &mpsc::Receiver<Result<Value, String>>, timeout: 
     match responses.recv_timeout(timeout) {
         Ok(response) => response,
         Err(mpsc::RecvTimeoutError::Timeout) => Err(TIMEOUT_ERROR.into()),
-        Err(_) => Err("原生授权会话已断开，请重试。".into()),
+        Err(_) => Err(CONNECTION_ERROR.into()),
     }
 }
 
@@ -59,6 +86,7 @@ impl Drop for Session {
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 
 pub fn timed_out(error: &str) -> bool { error == TIMEOUT_ERROR }
+pub fn connection_lost(error: &str) -> bool { error.starts_with(CONNECTION_ERROR) }
 
 fn retry_after_timeout(
     mut request: impl FnMut() -> Result<(), String>,
@@ -70,6 +98,11 @@ fn retry_after_timeout(
     }
 }
 
+fn retry_broken_connection(mut request: impl FnMut() -> (Result<(), String>, bool)) -> Result<(), String> {
+    let (result, broken) = request();
+    if broken { request().0 } else { result }
+}
+
 pub fn apply(rows: &Value, restore: bool) -> Result<(), String> {
     let mut session = SESSION.lock().map_err(|e| e.to_string())?;
     retry_after_timeout(|| {
@@ -77,11 +110,19 @@ pub fn apply(rows: &Value, restore: bool) -> Result<(), String> {
             if current.child.try_wait().map_err(|e| e.to_string())?.is_some() { *session = None; }
         }
         if session.is_none() { *session = Some(Session::start()?); }
-        let current = session.as_mut().unwrap();
-        let result = current.request(rows, restore);
-        // End the old authorization process before showing the retry dialog.
-        if !current.usable { *session = None; }
-        result
+        retry_broken_connection(|| {
+            if session.is_none() {
+                match Session::start() {
+                    Ok(started) => *session = Some(started),
+                    Err(error) => return (Err(error), false),
+                }
+            }
+            let current = session.as_mut().unwrap();
+            let result = current.request(rows, restore);
+            let broken = !current.usable && !result.as_ref().err().is_some_and(|error| timed_out(error));
+            if !current.usable { *session = None; }
+            (result, broken)
+        })
     }, || {
         let result = rfd::MessageDialog::new()
             .set_title("系统授权已超时")
@@ -100,6 +141,30 @@ pub fn close() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn helper_disconnect_is_distinct_from_timeout_or_authorization_rejection() {
+        assert!(connection_lost(&format!("{CONNECTION_ERROR}：helper exited")));
+        assert!(!connection_lost(TIMEOUT_ERROR));
+        assert!(!connection_lost("用户取消授权"));
+        assert!(!connection_lost("无法保存网络代理"));
+    }
+    #[test]
+    fn broken_channel_reconnects_once_but_valid_error_responses_do_not_retry() {
+        let mut attempts = 0;
+        retry_broken_connection(|| {
+            attempts += 1;
+            if attempts == 1 { (Err("disconnected".into()), true) } else { (Ok(()), false) }
+        }).unwrap();
+        assert_eq!(attempts, 2);
+        attempts = 0;
+        assert!(retry_broken_connection(|| { attempts += 1; (Err("broken".into()), true) }).is_err());
+        assert_eq!(attempts, 2);
+        for error in ["cancelled", TIMEOUT_ERROR] {
+            attempts = 0;
+            assert!(retry_broken_connection(|| { attempts += 1; (Err(error.into()), false) }).is_err());
+            assert_eq!(attempts, 1);
+        }
+    }
     #[test]
     fn unresponsive_or_disconnected_helper_does_not_wait_forever() {
         let (sender, receiver) = mpsc::channel();

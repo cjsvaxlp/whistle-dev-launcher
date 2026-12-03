@@ -25,7 +25,6 @@ export async function bindProxyMode() {
     const response = await fetch('./api/proxy-mode', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error('无法读取代理接入模式。');
     const data = await response.json();
-    document.querySelector('#retry-system-proxy').hidden = !(window.cafeDesktop && data.supported && data.mode === 'system' && data.status?.error);
     savedMode = data.mode;
     selectMode(savedMode);
     browserOption.checked = data.browserEnabled;
@@ -50,20 +49,6 @@ export async function bindProxyMode() {
       requestedMode = null;
     }
   }
-  document.querySelector('#retry-system-proxy').addEventListener('click', async () => {
-    if (busy) return;
-    busy = true;
-    const retry = document.querySelector('#retry-system-proxy');
-    retry.disabled = true;
-    requestedMode = 'system';
-    try {
-      const response = await post('./api/proxy-mode/system');
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || '重新接管失败。');
-      await readMode();
-    } catch (error) { showError(error.message); }
-    finally { busy = false; retry.disabled = false; }
-  });
   browserOption.addEventListener('change', async () => {
     if (busy) { browserOption.checked = !browserOption.checked; return; }
     busy = true;

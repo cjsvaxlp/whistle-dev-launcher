@@ -26,6 +26,7 @@ const POWERSHELL = join(process.env.SystemRoot || 'C:\\Windows',
 const LOGIN_TARGETS_JS = join(here, '../../shared/config/login-targets.js');
 const RETURN_HTML = join(here, '../navigation/return.html');
 const RETURN_JS = join(here, '../navigation/return.js');
+const CMS_LOGIN_REPLACEMENTS = join(here, '../navigation/cms-login-replacements.json');
 const PORTAL_HTML = join(here, '../navigation/portal.html');
 const PORTAL_JS = join(here, '../navigation/portal.js');
 const BADGE_HTML = join(here, '../badge/badge.html');
@@ -84,6 +85,7 @@ function windowsScript(script) {
 export async function windowsListeners() {
   const script = `
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $ports = @(Get-NetTCPConnection -State Listen | Where-Object {
   $_.LocalAddress -in @('127.0.0.1', '0.0.0.0', '::', '::1')
@@ -106,7 +108,8 @@ ConvertTo-Json -InputObject @($result) -Compress
 `;
   const { stdout } = await run(POWERSHELL, [
     '-NoProfile', '-NonInteractive', '-EncodedCommand', windowsScript(script),
-  ], { windowsHide: true, timeout: 12000 });
+  // A cold Windows CIM/NetTCPConnection module can exceed 12 seconds on CI.
+  ], { windowsHide: true, timeout: 30000 });
   const rows = JSON.parse(stdout.trim() || '[]');
   return Array.isArray(rows) ? rows : [rows];
 }
@@ -290,6 +293,7 @@ export function buildRule(projects, locals, compat = {}) {
     `${HOST}/__cafe/badge.js cafe-projects://badge-js`,
     `${HOST}/__cafe/badge.css cafe-projects://badge-css`,
     `${HOST}/__cafe/state.json ${ruleUrl('file', stateFile)}`,
+    `/^https?:\\/\\/${HOST.replaceAll('.', '\\.')}\\/cybercafe-(?:cms|newcms)\\/[^?]*\\.js(?:\\?.*)?$/ ${ruleUrl('resReplace', CMS_LOGIN_REPLACEMENTS)}`,
   ];
   for (const project of new Set([...projects, 'power', 'cms', 'newcms'])) {
     lines.push(`${HOST}${prefixOf(project)} ${ruleUrl('htmlPrepend', project === 'power' ? PORTAL_HTML : RETURN_HTML)}`);
@@ -343,41 +347,6 @@ async function writeCompatFiles(compat) {
   }
 }
 
-function unreachable() {
-  return new Error(`无法连接 Whistle（${whistleOrigin}），请确认代理已启动。`);
-}
-
-async function readRule() {
-  let response;
-  try {
-    response = await fetch(
-      `${whistleOrigin}/cgi-bin/rules/value?name=${encodeURIComponent(RULE_NAME)}`,
-      { signal: AbortSignal.timeout(3000) },
-    );
-  } catch {
-    throw unreachable();
-  }
-  if (!response.ok) throw new Error(`Whistle 未响应（HTTP ${response.status}），请确认代理已启动。`);
-  const data = await response.json();
-  return data && data.value ? data.value : null;
-}
-
-async function writeRule(value, enabled) {
-  const action = enabled ? 'select' : 'unselect';
-  let response;
-  try {
-    response = await fetch(`${whistleOrigin}/cgi-bin/rules/${action}`, {
-      method: 'POST',
-      body: new URLSearchParams({ name: RULE_NAME, value }),
-      signal: AbortSignal.timeout(4000),
-    });
-  } catch {
-    throw unreachable();
-  }
-  if (!response.ok) throw new Error(`写入 Whistle 规则失败（HTTP ${response.status}）。`);
-  const data = await response.json();
-  if (data.ec !== 0) throw new Error('写入 Whistle 规则失败，请打开规则页面查看。');
-}
 
 async function readState() {
   try {
@@ -421,14 +390,16 @@ export async function sync(workspace = readWorkspace()) {
   const proxyEnabled = isLocalProxyEnabled();
   if (proxyEnabled) await writeCompatFiles(compat);
   const body = buildRule(projects, locals, compat);
-  const current = await readRule();
+  const { inspectCompatibility, writeManagedRule } = require('../whistle/compatibility.cjs');
+  const { rule: current, status, writeVerified } = await inspectCompatibility(whistleOrigin, RULE_NAME);
+  if (proxyEnabled && status.disabled) throw new Error('Whistle 已全局停用规则，请先启用规则后重试同步。');
   if (current && typeof current.value === 'string' && !current.value.startsWith(MARKER)) {
     throw new Error(`Whistle 里已有同名规则「${RULE_NAME}」，但不是本工具生成的；请改名或删除后重试。`);
   }
-  if (proxyEnabled && (!current || current.value !== body || !current.selected)) {
-    await writeRule(body, true);
+  if (proxyEnabled && (!current || current.value !== body || !current.selected || !writeVerified)) {
+    await writeManagedRule(whistleOrigin, RULE_NAME, body, true, status);
   } else if (!proxyEnabled && current?.selected) {
-    await writeRule(current.value, false);
+    await writeManagedRule(whistleOrigin, RULE_NAME, current.value, false, status);
   }
   return writeState(workspace, locals, compat, unmatched, proxyEnabled);
 }

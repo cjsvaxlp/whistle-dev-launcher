@@ -14,13 +14,16 @@ const { doctor, fix } = require('../features/doctor/server.cjs');
 const { getLog, clearProjectLogs } = require('../features/logs/routes.cjs');
 const { listLogRuns } = require('../features/logs/store.cjs');
 const { getRule, restartWhistle } = require('../features/whistle/server.cjs');
+const { renderHtml } = require('./templates.cjs');
 
 const panelAssets = new Map([
   ["/shared/http/connection-state.mjs", ["shared/http/connection-state.mjs", "text/javascript; charset=utf-8"]],
-  ["/shared/icons/icons.css", ["shared/icons/icons.css", "text/css; charset=utf-8"]],
+  ["/shared/dialog/style.css", ["shared/dialog/style.css", "text/css; charset=utf-8"]],
+  ["/features/doctor/dialog.css", ["features/doctor/dialog.css", "text/css; charset=utf-8"]],
   ...["alert", "check", "chevron-down", "chevron-right", "circle", "close", "folder", "info", "refresh", "star", "star-filled", "window-close", "window-maximize", "window-minimize", "window-restore"].map(name => [`/shared/icons/${name}.svg`, [`shared/icons/${name}.svg`, "image/svg+xml"]]),
   ["/features/node-versions/assets/nodejs.svg", ["features/node-versions/assets/nodejs.svg", "image/svg+xml"]],
   ["/features/node-versions/style.css", ["features/node-versions/style.css", "text/css; charset=utf-8"]],
+  ["/features/node-versions/dialog.css", ["features/node-versions/dialog.css", "text/css; charset=utf-8"]],
   ["/features/node-versions/client.mjs", ["features/node-versions/client.mjs", "text/javascript; charset=utf-8"]],
   ["/features/window-controls/client.mjs", ["features/window-controls/client.mjs", "text/javascript; charset=utf-8"]],
   ["/features/system-proxy/client.mjs", ["features/system-proxy/client.mjs", "text/javascript; charset=utf-8"]],
@@ -63,7 +66,8 @@ function readPanel(name) {
 function servePanel(response, path) {
   const [file, type] = panelAssets.get(path);
   try {
-    const data = readPanel(file);
+    const source = readPanel(file);
+    const data = type.startsWith('text/html') ? renderHtml(source, readPanel) : source;
     response.setHeader('Content-Type', type);
     if (path === '/' || path === '/terminal.html') {
       response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ipc: http://ipc.localhost; frame-src 'self'; frame-ancestors 'self'");

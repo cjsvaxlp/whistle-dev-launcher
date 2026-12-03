@@ -44,18 +44,14 @@ async function prepareProxyShutdown() {
 
 async function getRule(response) {
   try {
-    const upstream = await fetch(
-      `${origin}/cgi-bin/rules/value?name=${encodeURIComponent(ruleName)}`,
-      { signal: AbortSignal.timeout(3000) },
-    );
-    const data = await upstream.json();
+    const rule = await require('../proxy/whistle-api.cjs').readWhistleRule(origin, ruleName);
     json(response, 200, {
       name: ruleName,
-      value: data && data.value ? data.value.value : null,
-      selected: Boolean(data && data.value && data.value.selected),
+      value: rule ? rule.value : null,
+      selected: Boolean(rule && rule.selected),
     });
-  } catch {
-    json(response, 503, { message: '无法读取 Whistle 规则。' });
+  } catch (error) {
+    json(response, 503, { message: error.message || '无法读取 Whistle 规则。' });
   }
 }
 

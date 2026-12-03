@@ -1,0 +1,36 @@
+<div class="modal" id="doctor-modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="doctor-title">
+    <header class="modal-head">
+      <span id="doctor-title">环境体检</span>
+      <span class="modal-state" id="doctor-state"></span>
+      <button class="dialog-close" id="close-doctor" type="button" aria-label="关闭" title="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button>
+    </header>
+    <ul class="checks" id="doctor-list"></ul>
+    <div class="doctor-workspace">
+      <span class="sync" id="sync" role="status">正在检查同步状态…</span>
+    </div>
+    <details class="doctor-advanced">
+      <summary>Advanced</summary>
+      <div class="browser-option-row">
+        <label><input id="enable-browser-proxy" type="checkbox" disabled><span>启用浏览器代理模式</span></label>
+        <span class="browser-help-button" id="browser-help-button" role="button" tabindex="0" aria-controls="browser-proxy-help" aria-expanded="false" aria-label="浏览器代理配置说明" title="浏览器代理配置说明"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><use href="./shared/icons/info.svg#icon"/></svg></span>
+        <span class="browser-option-tip" id="browser-option-tip">仅让开发浏览器走 Whistle；需配置扩展，共用 VPN 时还需检查分流规则。</span>
+      </div>
+      <div id="browser-proxy-help" class="browser-proxy-help" popover="auto" role="dialog" aria-label="浏览器代理配置说明">
+      <strong>配置浏览器代理</strong>
+      <ol class="browser-proxy-guide">
+        <li>在 Chrome / Edge 安装 <a href="https://github.com/zero-peak/ZeroOmega#installation" target="_blank" rel="noreferrer">ZeroOmega（安装入口）</a>。</li>
+        <li>新建“Whistle”代理：HTTP，<code>127.0.0.1:8899</code>，无需账号密码。</li>
+        <li>新建“自动切换”，添加“网址正则”规则，选择 Whistle：<code>^https?://cloudgametest2\.migufun\.com:18443/</code>。其他地址保持直连；如依赖公司代理，请配置为原代理，勿选全局 Whistle。</li>
+        <li>在扩展里启用“自动切换”，再到主面板选择“浏览器代理”并刷新测试页。停止 Whistle 或退出应用后，扩展切回“系统代理”。</li>
+        <li>与 VPN 共用时，需确认其分流规则不会绕过 Whistle 或形成代理循环；需要公司 VPN 的测试地址仍须保留对应路由。</li>
+      </ol>
+      </div>
+    </details>
+    <footer class="modal-foot">
+      <button class="secondary" id="sync-now" type="button" hidden>重试同步</button>
+      <button class="secondary danger" id="cleanup" type="button">清理生成文件</button>
+      <button class="secondary" id="rerun-doctor" type="button">重新检查</button>
+    </footer>
+  </div>
+</div>

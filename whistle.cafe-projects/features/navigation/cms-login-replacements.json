@@ -1,0 +1,3 @@
+{
+  "/([\"'`])http:\\/\\/172\\.25\\.45\\.215:19090\\/amsportal\\/page\\/mg\\/newportal\\/main_frame\\.jsp\\1/g": "(window.__cafeReturn && window.__cafeReturn.loginURL ? window.__cafeReturn.loginURL(\"http://172.25.45.215:19090/amsportal/page/mg/newportal/main_frame.jsp\") : \"http://172.25.45.215:19090/amsportal/page/mg/newportal/main_frame.jsp\")"
+}

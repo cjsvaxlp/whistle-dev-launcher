@@ -26,7 +26,15 @@ func planChanges(_ rows: [[String: Any]], _ services: [String: [String: Any]], r
         } : exact
         guard matches.count == 1, let (id, service) = matches.first else { continue }
         var proxies = service["Proxies"] as? [String: Any] ?? [:]
-        if restore && proxies["ProxyAutoConfigURLString"] as? String != managedPAC { continue }
+        if restore {
+            // Restore only while the complete configuration we applied is
+            // still owned by us. A later change belongs to the user/VPN.
+            guard proxies["ProxyAutoConfigURLString"] as? String == managedPAC,
+                  proxies["ProxyAutoConfigEnable"] as? Int == 1,
+                  (proxies["HTTPEnable"] as? Int ?? 0) == 0,
+                  (proxies["HTTPSEnable"] as? Int ?? 0) == 0,
+                  (proxies["ProxyAutoDiscoveryEnable"] as? Int ?? 0) == 0 else { continue }
+        }
         if restore && url.isEmpty { proxies.removeValue(forKey: "ProxyAutoConfigURLString") }
         else { proxies["ProxyAutoConfigURLString"] = restore ? url : managedPAC }
         proxies["ProxyAutoConfigEnable"] = restore ? (pac ? 1 : 0) : 1

@@ -1,46 +1,90 @@
-// Local visual preview: serve repository assets and proxy only allowlisted read-only panel APIs.
+// Local interactive preview using repository assets and in-memory demo APIs.
 const http = require('node:http');
 const { readFileSync } = require('node:fs');
 const { resolve, sep } = require('node:path');
 const root = resolve(__dirname, '../whistle.cafe-projects');
 const port = Number(process.env.CAFE_PREVIEW_PORT || 18997);
-const readonlyMessage = '这是只读预览，不能切换目录或控制服务。请在 Cybercafe 应用或 8899 主面板中操作。';
-const readonlyScript = `(() => {
-  const ids = ['save-workspace','workspace-select','start','install','restart-service','takeover','restart','sync-now','cleanup','local-proxy','proxy-mode-picker','edit-rule'];
-  function lock() {
-    for (const id of ids) {
-      const control = document.getElementById(id);
-      if (control && !control.disabled) control.disabled = true;
-      if (control) {
-        control.title = '只读预览，请在 Cybercafe 应用中操作';
-        control.style.opacity = '.45';
-        control.style.cursor = 'not-allowed';
+const { renderHtml } = require('../whistle.cafe-projects/server/templates.cjs');
+// All APIs below are in-memory fixtures. Never forward mutations to Whistle.
+const state = { workspace: '/preview/cybercafe-front', mode: 'system', browserEnabled: true, proxyEnabled: true, token: 'a'.repeat(64) };
+const projects = ['hub', 'inter', 'monitor', 'store', 'newcms'].map((name, i) => ({
+  name, active: i === 0, canStop: i === 0, favorite: i < 3,
+  port: i === 0 ? 5173 : null, deps: { status: i === 4 ? 'missing' : 'ready' },
+  url: '/?doctor=0&project=' + name, browser: { confirmed: i === 0 },
+}));
+const selections = new Map();
+const previewScript = `document.addEventListener('click', event => {
+  if (!event.target.closest('#entry, #open')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  import('/shared/toast/toast.mjs').then(m => m.showInfo('界面预览：不会打开真实测试页面'));
+}, true); window.cafeDesktop = true;`;
+async function api(request, response, url) {
+  let raw = '';
+  for await (const chunk of request) { raw += chunk; if (raw.length > 65536) return json(response, 413, { message: '请求过大' }); }
+  const body = new URLSearchParams(raw);
+  const parts = url.pathname.split('/');
+  const action = parts[2], name = parts[3];
+  const project = projects.find(item => item.name === name);
+  const message = '预览操作已完成，未修改本机环境。';
+  if (request.method === 'POST') {
+    // Keep the split-button progress visible without stopping any real service.
+    if (['start', 'install-and-start', 'restart-service'].includes(action)) await new Promise(resolve => setTimeout(resolve, 3000));
+    if (action === 'restart') state.token = (state.token[0] === 'a' ? 'b' : 'a').repeat(64);
+    if (action === 'workspace') {
+      state.workspace = body.get('directory') || '/preview/another-workspace';
+      return json(response, 200, { workspace: state.workspace, message });
+    }
+    if (action === 'proxy-mode') state.mode = name;
+    if (action === 'browser-proxy-option') { state.browserEnabled = name === 'on'; if (!state.browserEnabled) state.mode = 'system'; }
+    if (action === 'proxy') state.proxyEnabled = name !== 'off';
+    if (action === 'node-versions') selections.set(url.searchParams.get('project'), body.get('version') || '');
+    if (action === 'switch-node') selections.set(name, body.get('version') || '');
+    if (project) {
+      if (action === 'favorite') project.favorite = !project.favorite;
+      if (['start', 'install-and-start', 'restart-service', 'takeover'].includes(action)) {
+        project.active = project.canStop = true; project.port = 5173 + projects.indexOf(project);
       }
+      if (action === 'stop') { project.active = project.canStop = false; project.port = null; }
+      if (['install', 'install-and-start', 'switch-node'].includes(action)) project.deps.status = 'ready';
+      if (action === 'delete-dependencies') project.deps.status = 'missing';
+      project.browser.confirmed = project.active;
     }
-    for (const button of document.querySelectorAll('#node-version-options button, #node-manager-install, #node-version-install, #node-version-match')) if (!button.disabled) button.disabled = true;
-    for (const star of document.querySelectorAll('.star')) star.style.pointerEvents = 'none';
-    for (const link of document.querySelectorAll('#entry, #open')) {
-      link.setAttribute('aria-disabled', 'true');
-      link.tabIndex = -1;
-      link.style.pointerEvents = 'none';
-      link.style.opacity = '.45';
-    }
-    for (const button of document.querySelectorAll('.checks button')) if (!button.disabled) button.disabled = true;
+    return json(response, 200, { message, favorite: project?.favorite, removed: 0 });
   }
-  document.addEventListener('submit', event => { event.preventDefault(); event.stopImmediatePropagation(); }, true);
-  new MutationObserver(lock).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
-  document.addEventListener('DOMContentLoaded', lock, { once: true });
-  lock();
-})();`;
+  if (action === 'token') return json(response, 200, { token: state.token });
+  if (action === 'projects') return json(response, 200, {
+    workspace: state.workspace, updatedAt: new Date().toISOString(), stale: false, syncPending: false,
+    proxyMode: state.mode, proxyEnabled: state.proxyEnabled, rule: 'Cafe 自动代理', entryUrl: '/?doctor=0',
+    projects: projects.map(item => ({ ...item, terminalSource: item.active ? 'panel' : 'none' })),
+  });
+  if (action === 'workspaces') return json(response, 200, { current: state.workspace, branch: 'preview', workspaces: [state.workspace, '/preview/another-workspace'].map(directory => ({ directory, label: directory.split('/').at(-1) })) });
+  if (action === 'proxy-mode') return json(response, 200, { mode: state.mode, browserEnabled: state.browserEnabled, supported: true, status: { mode: state.mode, pending: false } });
+  if (action === 'node-versions') {
+    const selected = selections.get(url.searchParams.get('project')) || '';
+    return json(response, 200, { installed: true, selected, effectiveVersion: selected || 'v22.23.2', autoVersion: 'v22.23.2', requirements: ['^20.19.0 || >=22.12.0'], versions: ['v22.23.2', 'v20.19.0'].map(version => ({ version, compatible: true, source: 'nvm', node: '/preview/node/' + version })) });
+  }
+  if (action === 'doctor') return json(response, 200, { ok: true, proxyMode: state.mode, checks: [
+    { id: 'node', label: 'Whistle 运行环境', detail: '运行正常（预览）' },
+    { id: 'workspace', label: '项目工作区', detail: state.workspace },
+    { id: 'plugin', label: '插件链接', detail: '预览资源已加载' },
+    { id: 'ca', label: 'Whistle CA', detail: '证书信任状态演示' },
+    { id: 'rules', label: 'Whistle 规则', detail: 'Cafe 自动代理（演示）' },
+  ].map(check => ({ ...check, status: 'ok' })) });
+  if (action === 'rule') return json(response, 200, { name: 'Cafe 自动代理', selected: true, value: '# 界面预览规则\nexample.test/cybercafe-hub/ http://127.0.0.1:5173/' });
+  if (action === 'logs') return json(response, 200, { workspace: state.workspace, source: project?.active ? 'panel' : 'none', pid: project?.active ? 1 : null, lines: project?.active ? ['[界面预览] 本地服务已就绪', 'VITE ready in 186 ms', '➜ Local: http://127.0.0.1:' + project.port + '/cybercafe-' + name + '/'] : [], diagnostics: [], runs: [] });
+  return json(response, 404, { message: '此接口不在预览范围内。' });
+}
 
 function json(response, code, data) {
   response.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   response.end(JSON.stringify(data));
 }
 
-http.createServer((request, response) => {
+http.createServer(async (request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1');
-  if (request.method !== 'GET') return json(response, 405, { message: readonlyMessage });
+  if (url.pathname.startsWith('/api/')) return api(request, response, url);
+  if (request.method !== 'GET') return json(response, 405, { message: '不支持此请求。' });
   if (url.pathname === '/__preview/icon.png') {
     try {
       const icon = readFileSync(resolve(__dirname, '../desktop/icons/icon.png'));
@@ -48,25 +92,9 @@ http.createServer((request, response) => {
       return response.end(icon);
     } catch { return json(response, 404, { message: '预览图标不存在。' }); }
   }
-  if (url.pathname === '/__preview/readonly.js') {
+  if (url.pathname === '/__preview/demo.js') {
     response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
-    return response.end(readonlyScript);
-  }
-  if (url.pathname.startsWith('/api/')) {
-    const allowed = ['/api/projects', '/api/workspaces', '/api/proxy-mode', '/api/rule', '/api/doctor', '/api/node-versions'];
-    const logs = /^\/api\/logs\/[a-z0-9-]+(?:\/runs)?$/.test(url.pathname);
-    if (!allowed.includes(url.pathname) && !logs) return json(response, 403, { message: readonlyMessage });
-    const upstream = http.get({ hostname: '127.0.0.1', port: 8899, path: '/plugin.cafe-projects' + url.pathname + url.search }, incoming => {
-      response.writeHead(incoming.statusCode, { 'Content-Type': incoming.headers['content-type'] || 'application/json', 'Cache-Control': 'no-store' });
-      incoming.on('error', () => response.destroy());
-      incoming.pipe(response);
-    });
-    upstream.setTimeout(5000, () => upstream.destroy());
-    upstream.on('error', () => {
-      if (response.headersSent) response.destroy();
-      else json(response, 503, { message: '无法读取本机面板状态，请确认 Whistle 已启动。' });
-    });
-    return;
+    return response.end(previewScript);
   }
   const relative = url.pathname === '/' ? 'panel/index.html' : url.pathname === '/terminal.html' ? 'features/terminal/terminal.html' : url.pathname.slice(1);
   const file = resolve(root, relative);
@@ -75,11 +103,13 @@ http.createServer((request, response) => {
     const type = /\.(?:mjs|js)$/.test(file) ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
     let text = readFileSync(file, 'utf8');
     if (type === 'text/html') {
+      text = renderHtml(text, name => readFileSync(resolve(root, name), 'utf8'));
+      text = text.replaceAll('CAFE_CSRF', state.token);
       text = text.replace('</title>', '</title><link rel="icon" type="image/png" href="/__preview/icon.png">');
-      text = text.replace(/<header\b/, '<script src="/__preview/readonly.js" defer></script><header');
-      if (relative === 'panel/index.html') text = text.replace('<header class="toolbar">', '<aside style="flex:none;padding:8px 20px;background:var(--warning-bg);color:var(--warning);font:12px/1.5 -apple-system,sans-serif">只读预览 · 目录和服务操作请使用 Cybercafe 应用。 <a href="http://127.0.0.1:8899/plugin.cafe-projects/">打开正式主面板</a></aside><header class="toolbar">');
+      text = text.replace(/<header\b/, '<script src="/__preview/demo.js" defer></script><header');
+      if (relative === 'panel/index.html') text = text.replace('<header class="toolbar">', '<aside style="flex:none;padding:8px 20px;background:var(--warning-bg);color:var(--warning);font:12px/1.5 -apple-system,sans-serif">交互预览 · 操作仅更新演示状态，不影响本机服务与代理。</aside><header class="toolbar">');
     }
     response.writeHead(200, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store' });
     response.end(text);
   } catch { json(response, 404, { message: '预览资源不存在。' }); }
-}).listen(port, '127.0.0.1', () => console.log(`Read-only preview: http://127.0.0.1:${port}/?doctor=0`));
+}).listen(port, '127.0.0.1', () => console.log(`Interactive preview: http://127.0.0.1:${port}/?doctor=0`));

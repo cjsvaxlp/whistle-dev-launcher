@@ -41,6 +41,7 @@ const actionErrors = new Map();
 let retryAction = 'start';
 let selected = new URLSearchParams(location.search).get('project') || '';
 let busy = false;
+let pendingAction = '';
 let listKey = '';
 let loadError = '';
 let query = '';
@@ -226,7 +227,7 @@ function render() {
   const active = Boolean(info && info.active);
   const unmatched = Boolean(info && !info.active && info.unmatched);
   const installing = Boolean(info && info.installing);
-  const launching = Boolean(info && info.launching);
+  const launching = Boolean(info && info.launching) || (busy && ['start', 'install-and-start'].includes(pendingAction));
   const missingDeps = info?.deps?.status === 'missing';
   const stopping = active || Boolean(info?.canStop);
   start.dataset.action = stopping ? 'stop' : 'start';
@@ -238,7 +239,7 @@ function render() {
     : installing
       ? '安装中…'
       : launching
-        ? '等待服务就绪…'
+        ? '启动中…'
         : '启动服务';
 
   install.hidden = !info || info.deps.status === 'ready' || installing || active || unmatched;
@@ -266,6 +267,7 @@ function render() {
   takeover.hidden = !info || !(unmatched || info.compat);
   restartService.hidden = !info?.canStop || !active;
   for (const button of [install, takeover, restartService]) button.disabled = busy || installing || launching;
+  restartService.disabled ||= restartService.hidden;
   const terminalState = active ? 'running'
     : installing || launching || ['starting', 'installing', 'waiting'].includes(startup?.stage) ? 'starting'
     : startup?.stage === 'failed' || info?.installStatus === 'failed' ? 'failed' : 'stopped';
@@ -384,6 +386,10 @@ async function projectAction(action, pending) {
   const project = selected;
   const workspace = snapshot?.workspace;
   busy = true;
+  pendingAction = action;
+  if (action === 'restart-service') {
+    restartService.setAttribute('aria-busy', 'true');
+  }
   actionErrors.delete(project);
   render();
   if (action === 'stop') { setStatus(''); showInfo(pending); }
@@ -419,6 +425,10 @@ async function projectAction(action, pending) {
     if (selected === project && snapshot?.workspace === workspace) setStatus(error.message, 'error');
   } finally {
     await load();
+    if (action === 'restart-service') {
+      restartService.setAttribute('aria-busy', 'false');
+    }
+    pendingAction = '';
     busy = false;
     render();
   }

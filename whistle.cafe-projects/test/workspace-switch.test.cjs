@@ -24,6 +24,10 @@ test('同名 clone 切换需确认，停止原目录全部托管进程并保留�
   const whistle = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'application/json');
     if (failSync) { response.writeHead(503); response.end('{}'); return; }
+    if (request.url === '/cgi-bin/rules/status') {
+      response.end(JSON.stringify({ list: rule ? [{ name: 'Cafe 自动代理', selected: rule.selected }] : [], multiSelect: true, disabled: false })); return;
+    }
+    if (request.url === '/plugin.cafe-projects/api/token') { response.end(JSON.stringify({ token: 'a'.repeat(64) })); return; }
     if (request.method === 'POST') {
       let body = ''; for await (const chunk of request) body += chunk;
       rule = { value: new URLSearchParams(body).get('value'), selected: true };

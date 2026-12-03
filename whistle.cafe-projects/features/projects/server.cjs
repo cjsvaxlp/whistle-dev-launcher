@@ -221,7 +221,14 @@ let syncedWorkspace = null;
 function runSync() {
   if (syncInFlight) return syncInFlight;
   const workspace = readWorkspace();
-  if (!workspace) return Promise.resolve(false);
+  if (!workspace) {
+    syncInFlight = require('../whistle/compatibility.cjs').inspectCompatibility(
+      require('../../shared/config/config.cjs').origin, ruleName,
+    ).then(() => { syncError = null; return false; })
+      .catch(error => { syncError = error.message; return false; })
+      .finally(() => { syncInFlight = null; });
+    return syncInFlight;
+  }
   const scanStartedAt = Date.now();
   syncInFlight = import(pathToFileURL(syncScript).href)
     .then(module => module.sync(workspace))

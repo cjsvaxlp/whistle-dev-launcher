@@ -1,4 +1,4 @@
-import { showError } from '../../shared/toast/toast.mjs';
+import { showError, showInfo } from '../../shared/toast/toast.mjs';
 import { confirmAction, post } from '../../shared/http/client.mjs';
 
 const doctorModal = document.querySelector('#doctor-modal');
@@ -92,7 +92,7 @@ export function bindDoctor({ load }) {
     try {
       const data = await requestFix(action);
       if (!doctorModal.hidden && action !== 'open-ca') await showDoctor();
-      doctorState.textContent = data.message;
+      doctorState.textContent = data.message || (action === 'system-proxy' ? '已请求恢复 Whistle 代理，请完成系统授权后重新检查。' : '操作已提交。');
       await load();
     } catch (error) {
       doctorState.textContent = error.message;
@@ -153,10 +153,13 @@ export function bindDoctor({ load }) {
     return checking;
   }
 
-  async function checkDoctor({ auto = false } = {}) {
+  async function checkDoctor({ auto = false, notify = false } = {}) {
     doctorModal.hidden = false;
     doctorState.textContent = '检查中…';
-    doctorList.replaceChildren();
+    // Keep the previous findings until the next result is ready. Prevent
+    // actions against those findings while the inspection is in progress.
+    doctorList.inert = true;
+    doctorList.setAttribute('aria-busy', 'true');
     try {
       let data = await readDoctor();
       renderChecks(data);
@@ -185,6 +188,11 @@ export function bindDoctor({ load }) {
           doctorList.querySelectorAll('button').forEach(button => { button.disabled = false; });
         }
       }
+      if (notify) {
+        const counts = ['fail', 'warn', 'unknown'].map(status => data.checks.filter(check => check.status === status).length);
+        const details = [counts[0] ? `${counts[0]} 项异常` : '', counts[1] ? `${counts[1]} 项需注意` : '', counts[2] ? `${counts[2]} 项待确认` : ''].filter(Boolean);
+        showInfo(`检查完成，${details.length ? details.join('，') : '全部正常'}。`);
+      }
       if (auto && autoCloseAllowed && data.ok && !data.checks.some(check => check.id === 'proxy' && check.status === 'unknown')) {
         doctorModal.hidden = true;
         localStorage.setItem('cafe-doctor-seen', '1');
@@ -192,11 +200,14 @@ export function bindDoctor({ load }) {
     } catch (error) {
       doctorState.textContent = error.message;
       showError(error.message);
+    } finally {
+      doctorList.inert = false;
+      doctorList.removeAttribute('aria-busy');
     }
   }
 
   document.querySelector('#doctor').addEventListener('click', () => showDoctor());
-  document.querySelector('#rerun-doctor').addEventListener('click', () => showDoctor());
+  document.querySelector('#rerun-doctor').addEventListener('click', () => showDoctor({ notify: true }));
   document.querySelector('#close-doctor').addEventListener('click', () => {
     doctorModal.hidden = true;
     help.hidePopover?.();
