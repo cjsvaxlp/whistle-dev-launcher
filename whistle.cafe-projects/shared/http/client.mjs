@@ -31,6 +31,7 @@ export async function currentServerToken() {
 }
 
 export function confirmAction(message, { title = '确认操作', label = '继续' } = {}) {
+  message = String(message || '').replace(/[。.]+$/, '');
   const dialog = document.querySelector('#confirm-action');
   // Embedded terminal frames may not receive the desktop initialization flag.
   // Prefer the page dialog so WebViews never silently cancel native confirm().

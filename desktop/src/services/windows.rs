@@ -57,7 +57,7 @@ pub fn state_directory() -> Result<PathBuf, String> {
     if let Some(dir) = env::var_os("CAFE_STATE_DIR") { return Ok(PathBuf::from(dir)); }
     env::var_os("LOCALAPPDATA").map(PathBuf::from)
         .map(|path| path.join("Cybercafe/data"))
-        .ok_or_else(|| "无法读取本机应用数据目录。".into())
+        .ok_or_else(|| "无法读取本机应用数据目录".into())
 }
 pub fn start() -> Result<Status, String> {
     let mut owned = OWNED_PID.lock().map_err(|e| e.to_string())?;
@@ -83,7 +83,7 @@ pub fn start() -> Result<Status, String> {
         }
     }
     if status() != Status::Ready {
-        return Err("无法连接工具插件面板。请确认 Whistle 运行在 127.0.0.1:8899，并已加载 cafe-projects 插件；不会自动升级或覆盖全局 Whistle。".into());
+        return Err("无法连接工具插件面板。请确认 Whistle 运行在 127.0.0.1:8899，并已加载 cafe-projects 插件；不会自动升级或覆盖全局 Whistle".into());
     }
     Ok(Status::Ready)
 }

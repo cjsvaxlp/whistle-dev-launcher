@@ -12,7 +12,7 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
     showModal() { this.open = true; }, close() { this.open = false; },
     get options() { return this.children || []; },
     addEventListener(name, fn) { this.listeners[name] = fn; },
-    replaceChildren(...children) { this.children = children; }, append(child) { this.children.push(child); },
+    replaceChildren(...children) { this.children = children; }, append(...children) { this.children ||= []; this.children.push(...children); },
     querySelectorAll() { return []; } }; }
   const document = { querySelector(id) { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
     createElement() { return element(); },
@@ -148,8 +148,65 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   assert.match(document.querySelector('#node-install-error-text').textContent, /20.19.0/);
   let copied = '';
   context.navigator = { clipboard: { writeText: async text => { copied = text; } } };
-  await document.querySelector('#node-install-error-copy').listeners.click();
+  await document.querySelector('#node-install-error-copy').listeners.click({ preventDefault() {}, stopPropagation() {} });
   assert.match(copied, /退出码：1/);
+  // A successful download is not complete until the selected version and menu
+  // have been refreshed from the backend, without reopening the dialog.
+  context.post = async () => {
+    selectedVersion = effectiveVersion = 'v22.14.0';
+    return { ok: true, json: async () => ({ message: '版本已安装' }) };
+  };
+  context.fetch = async path => {
+    const response = await originalFetch(path);
+    const data = await response.json();
+    data.versions.push({ version: 'v22.14.0', node: '/nvm/new-node', compatible: true });
+    return { ok: true, json: async () => data };
+  };
+  document.querySelector('#node-version-input').value = '22.14.0';
+  await document.querySelector('#node-version-install').listeners.click();
+  assert.equal(select.value, 'v22.14.0');
+  assert.equal(document.querySelector('#project-node-runtime').textContent, 'v22.14.0');
+  assert.equal(options.children.find(button => button.textContent.includes('v22.14.0'))['aria-pressed'], 'true');
+  assert.equal(select.disabled, false);
+  assert.equal(document.querySelector('#node-install-error').hidden, true);
+  const installedList = document.querySelector('#node-installed-list');
+  let deleteConfirmed = false, deleted = false;
+  context.confirmAction = async (message, options) => { assert.match(message, /删除 Node/); assert.equal(options.label, '删除版本'); return deleteConfirmed; };
+  context.post = async (path, body) => {
+    assert.equal(body.get('action'), 'delete');
+    assert.equal(body.get('version'), 'v20.0.0');
+    deleted = true;
+    return { ok: true, json: async () => ({ message: '已删除' }) };
+  };
+  context.fetch = async path => {
+    const response = await originalFetch(path), data = await response.json();
+    data.versions = deleted ? [] : data.versions;
+    data.versions.push({ version: 'v22.14.0', source: 'nvm', node: '/nvm/new-node', compatible: true });
+    return { ok: true, json: async () => data };
+  };
+  await installedList.children[0].children[1].listeners.click();
+  assert.equal(deleted, false, '取消删除不请求后台');
+  deleteConfirmed = true;
+  await installedList.children[0].children[1].listeners.click();
+  assert.equal(deleted, true);
+  assert.equal(installedList.children.length, 1);
+  assert.match(installedList.children[0].children[0].textContent, /v22.14.0/);
+  assert.equal(select.value, 'v22.14.0');
+  context.confirmAction = async () => true;
+  let failDownload;
+  context.post = () => new Promise(resolve => { failDownload = () => resolve({ ok: false, json: async () => ({ message: '下载失败', details: 'curl: (60) certificate error' }) }); });
+  await document.querySelector('#open-node-versions').listeners.click();
+  document.querySelector('#node-version-input').value = '22.14.0';
+  const download = document.querySelector('#node-version-install').listeners.click();
+  await tick();
+  document.querySelector('#node-version-dialog').close();
+  failDownload();
+  await download;
+  assert.equal(document.querySelector('#node-version-dialog').open, false, '后台失败不强行打开弹框');
+  assert.equal(document.querySelector('#project-node-runtime').dataset.installFailed, 'true');
+  await document.querySelector('#open-node-versions').listeners.click();
+  assert.equal(document.querySelector('#project-node-runtime').dataset.installFailed, 'false');
+  assert.match(document.querySelector('#node-install-error-text').textContent, /certificate error/);
   title.textContent = 'cybercafe-other';
   update(); await tick();
   assert.equal(document.querySelector('#node-install-error').hidden, true);

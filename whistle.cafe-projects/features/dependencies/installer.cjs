@@ -16,7 +16,7 @@ const jobs = new Map();
 function startInstall(project, launchAfter, attempt, runtime, launchAfterInstall) {
   const existing = jobs.get(project);
   if (existing && existing.status === 'running') {
-    return { error: '这个项目正在安装依赖。' };
+    return { error: '这个项目正在安装依赖' };
   }
   const directory = join(readWorkspace(), 'cybercafe-' + project);
   const policy = installPolicy(directory);
@@ -65,11 +65,11 @@ function startInstall(project, launchAfter, attempt, runtime, launchAfterInstall
       }
     }
     if (code !== 0 || job.message) {
-      job.message ||= '依赖安装失败（退出状态 ' + (code ?? '已中止') + '）。';
+      job.message ||= '依赖安装失败（退出状态 ' + (code ?? '已中止') + '）';
       failStartup(attempt, job.message);
     } else if (!launchAfter) {
       attempt.stage = 'installed';
-      attempt.message = '依赖安装完成，可以启动服务。';
+      attempt.message = '依赖安装完成，可以启动服务';
     }
     log.close();
     job.status = code === 0 && !job.message ? 'done' : 'failed';
@@ -88,7 +88,7 @@ async function cancelInstalls() {
   const results = await Promise.allSettled(targets.map(async job => {
     if (job.exited) return;
     const pid = job.child.pid;
-    if (!pid) throw new Error('安装进程尚未就绪，请稍后重试退出。');
+    if (!pid) throw new Error('安装进程尚未就绪，请稍后重试退出');
     try {
       if (isWindows) await run('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 10000 });
       else await signalGroup(pid, 'SIGTERM');
@@ -107,7 +107,7 @@ async function cancelInstalls() {
         }
       }
       if (!running && job.exited) return;
-      if (Date.now() - started > 5000) throw new Error('安装任务未能完全停止，请重试退出。');
+      if (Date.now() - started > 5000) throw new Error('安装任务未能完全停止，请重试退出');
       await delay(50);
     }
   }));

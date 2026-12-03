@@ -22,7 +22,7 @@ let diagnosticsKey;
 
 if (!/^[a-z0-9-]+$/.test(project)) {
   title.textContent = '项目参数无效';
-  output.textContent = '请从面板重新打开终端。';
+  output.textContent = '请从面板重新打开终端';
   throw new Error('invalid project');
 }
 
@@ -62,7 +62,7 @@ async function refresh() {
     const data = await response.json();
     if (!response.ok) {
       workspaceChanged = response.status === 409;
-      throw new Error(data.message || '读取失败。');
+      throw new Error(data.message || '读取失败');
     }
     workspaceChanged = false;
     workspace ||= data.workspace || '';
@@ -79,7 +79,7 @@ async function refresh() {
     renderDiagnostics(idle ? [] : data.diagnostics || []);
     if (data.source === 'external') {
       notice.hidden = false;
-      noticeText.textContent = '这个服务是在外部终端启动的，工具读不到它的实时输出。可以到原终端查看，或让工具接管并重启（会结束当前进程）。';
+      noticeText.textContent = '这个服务是在外部终端启动的，工具读不到它的实时输出。可以到原终端查看，或让工具接管并重启（会结束当前进程）';
       takeover.hidden = false;
     } else {
       notice.hidden = true;
@@ -95,14 +95,14 @@ async function refresh() {
       setStatus('等待启动…', '');
     }
   } catch (error) {
-    setStatus(workspaceChanged ? '工作区已切换，请从主面板重新打开终端。' : '等待 Whistle…', 'warn');
+    setStatus(workspaceChanged ? '工作区已切换，请从主面板重新打开终端' : '等待 Whistle…', 'warn');
     reportError('terminal-load', error.message);
     if (workspaceChanged) {
       clearTimeout(refreshTimer);
       output.textContent = '';
       diags.replaceChildren();
       notice.hidden = false;
-      noticeText.textContent = '原目录终端已关闭，运行日志已保留；请从当前工作目录重新打开终端。';
+      noticeText.textContent = '原目录终端已关闭，运行日志已保留；请从当前工作目录重新打开终端';
     }
     takeover.hidden = true;
   } finally {
@@ -121,7 +121,7 @@ async function serviceAction(button, action, message, pendingText) {
     setStatus(pendingText, 'warn');
     const response = await post(`./api/${action}/${encodeURIComponent(project)}`, undefined, { workspace });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || '操作失败。');
+    if (!response.ok) throw new Error(data.message || '操作失败');
   } catch (error) {
     setStatus('操作失败', 'warn');
     showError(error.message);

@@ -19,7 +19,7 @@ pub fn confirm_native_exit(app: &AppHandle) {
     if crate::lifecycle::is_exiting() { return; }
     let result = rfd::MessageDialog::new()
         .set_title("退出 Cybercafe？")
-        .set_description("将停止所有托管项目服务和本工具启动的 Whistle，恢复代理配置后退出。")
+        .set_description("将停止所有托管项目服务和本工具启动的 Whistle，恢复代理配置后退出")
         .set_level(rfd::MessageLevel::Info)
         .set_buttons(rfd::MessageButtons::OkCancelCustom("退出".into(), "取消".into()))
         .show();

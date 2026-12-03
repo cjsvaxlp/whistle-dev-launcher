@@ -21,7 +21,7 @@ const panelAssets = new Map([
   ["/shared/http/connection-state.mjs", ["shared/http/connection-state.mjs", "text/javascript; charset=utf-8"]],
   ["/shared/dialog/style.css", ["shared/dialog/style.css", "text/css; charset=utf-8"]],
   ["/features/doctor/dialog.css", ["features/doctor/dialog.css", "text/css; charset=utf-8"]],
-  ...["alert", "check", "chevron-down", "chevron-right", "circle", "close", "folder", "info", "refresh", "star", "star-filled", "window-close", "window-maximize", "window-minimize", "window-restore"].map(name => [`/shared/icons/${name}.svg`, [`shared/icons/${name}.svg`, "image/svg+xml"]]),
+  ...["alert", "check", "chevron-down", "chevron-right", "circle", "close", "copy", "folder", "info", "refresh", "star", "star-filled", "trash", "window-close", "window-maximize", "window-minimize", "window-restore"].map(name => [`/shared/icons/${name}.svg`, [`shared/icons/${name}.svg`, "image/svg+xml"]]),
   ["/features/node-versions/assets/nodejs.svg", ["features/node-versions/assets/nodejs.svg", "image/svg+xml"]],
   ["/features/node-versions/style.css", ["features/node-versions/style.css", "text/css; charset=utf-8"]],
   ["/features/node-versions/dialog.css", ["features/node-versions/dialog.css", "text/css; charset=utf-8"]],
@@ -79,7 +79,7 @@ function servePanel(response, path) {
     }
     response.end((path === '/' || path === '/terminal.html') ? data.replace('CAFE_CSRF', token) : data);
   } catch {
-    json(response, 503, { message: '暂时无法读取面板文件，请刷新重试。' });
+    json(response, 503, { message: '暂时无法读取面板文件，请刷新重试' });
   }
 }
 
@@ -102,14 +102,14 @@ async function handle(request, response) {
         const workspace = readWorkspace();
         return json(response, 503, { workspace, code: error.code, workspaceUnavailable: error.workspaceUnavailable === true,
           message: error.workspaceUnavailable
-            ? `之前选择的项目目录已不存在或已移动。原路径：${workspace}。请重新选择项目目录。` : error.message });
+            ? `之前选择的项目目录已不存在或已移动。原路径：${workspace}。请重新选择项目目录` : error.message });
       }
     }
     if (path === '/api/doctor') {
       try {
         const workspace = readWorkspace();
         const data = await doctor();
-        if (workspace !== readWorkspace()) return json(response, 409, { message: '工作区已切换，请重新检查当前环境。' });
+        if (workspace !== readWorkspace()) return json(response, 409, { message: '工作区已切换，请重新检查当前环境' });
         return json(response, 200, data);
       } catch (error) {
         return json(response, 503, { message: error.message });
@@ -121,11 +121,11 @@ async function handle(request, response) {
   const logMatch = /^\/api\/logs\/([a-z0-9-]+)(?:\/(runs|clear))?$/.exec(path);
   if (logMatch) {
     const [, project, action] = logMatch;
-    if (url.searchParams.has('workspace') && url.searchParams.get('workspace') !== readWorkspace()) return json(response, 409, { message: '工作区已切换，请从主面板重新打开终端。' });
+    if (url.searchParams.has('workspace') && url.searchParams.get('workspace') !== readWorkspace()) return json(response, 409, { message: '工作区已切换，请从主面板重新打开终端' });
     if (action === 'clear' && (request.method !== 'POST' || !authorized(request))) {
-      return json(response, 403, { message: '请从本机 Whistle 面板操作。' });
+      return json(response, 403, { message: '请从本机 Whistle 面板操作' });
     }
-    if (!listProjects().includes(project)) return json(response, 404, { message: '项目不存在。' });
+    if (!listProjects().includes(project)) return json(response, 404, { message: '项目不存在' });
     if (action === 'clear') {
       let release;
       try {
@@ -144,7 +144,7 @@ async function handle(request, response) {
 
   if (request.method === 'POST') {
     if (isStoppingServices() && !['/api/stop-all', '/api/shutdown/cancel'].includes(path)) {
-      return json(response, 409, { message: '应用正在退出，请稍后重试。' });
+      return json(response, 409, { message: '应用正在退出，请稍后重试' });
     }
     if (path === '/api/shutdown/cancel') return cancelShutdown(request, response);
     if (path === '/api/stop-all') return stopAllServices(request, response);
@@ -154,10 +154,10 @@ async function handle(request, response) {
       return changeProxy(request, response, path.endsWith('/on'));
     }
     if (path === '/api/sync') {
-      if (!authorized(request)) return json(response, 403, { message: '请从本机 Whistle 面板操作。' });
-      if (!readWorkspace()) return json(response, 409, { message: '请先选择项目工作区。' });
+      if (!authorized(request)) return json(response, 403, { message: '请从本机 Whistle 面板操作' });
+      if (!readWorkspace()) return json(response, 409, { message: '请先选择项目工作区' });
       const ok = await runSync();
-      return json(response, ok ? 200 : 503, { message: ok ? '已同步。' : '同步失败，稍后会自动重试。' });
+      return json(response, ok ? 200 : 503, { message: ok ? '已同步' : '同步失败，稍后会自动重试' });
     }
     const browser = /^\/api\/open-chrome(?:\/([a-z0-9-]+))?$/.exec(path);
     if (browser) return openBrowser(request, response, url, browser);
@@ -168,18 +168,18 @@ async function handle(request, response) {
 
   const browserOption = /^\/api\/browser-proxy-option\/(on|off)$/.exec(path);
   if (browserOption && request.method === 'POST') {
-    if (isChangingWorkspace()) return json(response, 409, { message: '正在切换工作区，请稍后操作。' });
+    if (isChangingWorkspace()) return json(response, 409, { message: '正在切换工作区，请稍后操作' });
     return setBrowserOption(request, response, browserOption[1] === 'on');
   }
   const modeMatch = /^\/api\/proxy-mode\/(system|browser)$/.exec(path);
   if (modeMatch && request.method === 'POST') {
-    if (isChangingWorkspace()) return json(response, 409, { message: '正在切换工作区，请稍后切换代理模式。' });
+    if (isChangingWorkspace()) return json(response, 409, { message: '正在切换工作区，请稍后切换代理模式' });
     return setMode(request, response, modeMatch[1]);
   }
 
   const actionMatch = /^\/api\/(delete-dependencies|switch-node|install|install-and-start|start|stop|restart-service|takeover|favorite|touch)\/([a-z0-9-]+)$/.exec(path);
   if (actionMatch) return projectAction(request, response, actionMatch[1], actionMatch[2]);
-  json(response, 404, { message: '接口不存在。' });
+  json(response, 404, { message: '接口不存在' });
 }
 
 exports.uiServer = server => {
@@ -187,7 +187,7 @@ exports.uiServer = server => {
     handle(request, response).catch(error => {
       if (response.headersSent) return response.destroy();
       json(response, 503, { message: error.code === 'ENOENT'
-        ? '无法读取项目工作区，请在面板重新选择目录。'
+        ? '无法读取项目工作区，请在面板重新选择目录'
         : error.message });
     });
   });

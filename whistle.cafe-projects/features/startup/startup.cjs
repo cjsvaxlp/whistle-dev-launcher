@@ -33,12 +33,12 @@ function checkStartup(attempt, now) {
   if (exit) {
     const detail = diagnose(lines.join('\n'))[0];
     failStartup(attempt, detail
-      ? detail.text + '。' + detail.action + '。'
-      : '本地服务在接管前已退出（' + exit.split(' ').at(-1).slice(0, -1) + '）。');
+      ? detail.text + '' + detail.action + ''
+      : '本地服务在接管前已退出（' + exit.split(' ').at(-1).slice(0, -1) + '）');
   } else if (now - attempt.waitingSince >= STARTUP_TIMEOUT) {
     failStartup(attempt, attempt.syncFailed
-      ? '等待 Whistle 同步超时。请检查代理状态，或点击「立即同步」。'
-      : '45 秒内未检测到可接管的本地服务。请查看本次日志。');
+      ? '等待 Whistle 同步超时。请检查代理状态，或点击「立即同步」'
+      : '45 秒内未检测到可接管的本地服务。请查看本次日志');
     attempt.timedOut = true;
   }
 }
@@ -51,20 +51,20 @@ function observeStartup(state, scanStartedAt) {
     if (!state) continue;
     if (state.projects[project]) {
       attempt.stage = 'ready';
-      attempt.message = '本地服务已就绪，Whistle 转发规则已同步。';
+      attempt.message = '本地服务已就绪，Whistle 转发规则已同步';
       attempt.timedOut = false;
     } else if (state.unmatched?.[project]) {
-      failStartup(attempt, '本地服务已监听，但 Whistle 无法接管。请检查启动路径或使用「接管并重启」。');
+      failStartup(attempt, '本地服务已监听，但 Whistle 无法接管。请检查启动路径或使用「接管并重启」');
       attempt.timedOut = false;
     }
   }
 }
 
 function readyMessage(mode, browserConfirmed = false) {
-  if (browserConfirmed) return (mode === 'browser' ? '浏览器代理模式' : 'Whistle 代理模式') + '：本地服务和规则已就绪，最近已确认测试标签页的本地访问。';
+  if (browserConfirmed) return (mode === 'browser' ? '浏览器代理模式' : 'Whistle 代理模式') + '：本地服务和规则已就绪，最近已确认测试标签页的本地访问';
   return mode === 'browser'
-    ? '浏览器代理模式：本地服务和 Whistle 规则已就绪；请启用浏览器代理扩展并刷新测试页，尚未验证浏览器请求。'
-    : 'Whistle 代理模式：本地服务和 Whistle 规则已就绪；请确认系统代理配置成功后刷新测试页，尚未验证浏览器请求。';
+    ? '浏览器代理模式：本地服务和 Whistle 规则已就绪；请启用浏览器代理扩展并刷新测试页，尚未验证浏览器请求'
+    : 'Whistle 代理模式：本地服务和 Whistle 规则已就绪；请确认系统代理配置成功后刷新测试页，尚未验证浏览器请求';
 }
 
 function startupSnapshot(project, browserConfirmed = false) {

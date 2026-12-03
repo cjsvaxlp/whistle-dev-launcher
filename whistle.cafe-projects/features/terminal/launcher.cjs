@@ -86,7 +86,7 @@ async function openWindowsTerminal(project, file, launchId, runtime) {
   const vite = ['vite.config.js', 'vite.config.ts'].some(file => existsSync(join(directory, file)));
   const cli = cliFor(directory, vite);
   if (!existsSync(cli)) {
-    throw new Error('项目缺少开发依赖。请先安装依赖。');
+    throw new Error('项目缺少开发依赖。请先安装依赖');
   }
   const mode = ['.env.test', 'env/.env.test'].some(file => existsSync(join(directory, file)))
     ? 'test'
@@ -121,7 +121,7 @@ async function openTerminal(project, file, launchId, runtime) {
   const projectDir = join(workspace, 'cybercafe-' + project);
   const vite = ['vite.config.js', 'vite.config.ts'].some(name => existsSync(join(projectDir, name)));
   if (!hasDevDependency(projectDir, vite)) {
-    throw new Error('项目缺少开发依赖。请先安装依赖。');
+    throw new Error('项目缺少开发依赖。请先安装依赖');
   }
 
   await launchLogged(file, '/bin/zsh', [join(tools, 'scripts/commands/启动任意项目.command'), project], {
@@ -170,7 +170,7 @@ async function loggingSession() {
   const disconnected = () => {
     if (logSession !== child) return;
     logSession = null;
-    for (const pending of pendingLaunches.values()) pending.reject(new Error('日志会话已断开，服务启动结果无法确认。'));
+    for (const pending of pendingLaunches.values()) pending.reject(new Error('日志会话已断开，服务启动结果无法确认'));
     pendingLaunches.clear();
   };
   child.once('disconnect', disconnected);
@@ -227,7 +227,7 @@ async function stopLaunchedServices(workspace, project) {
         if (launched.get(pid) === record) launched.delete(pid);
         return;
       }
-      if (Date.now() >= deadline) throw new Error(`cybercafe-${record.project} 未能完全停止${workspace === undefined ? '。' : '，工作目录未切换。'}`);
+      if (Date.now() >= deadline) throw new Error(`cybercafe-${record.project} 未能完全停止${workspace === undefined ? '' : '，工作目录未切换'}`);
       await delay(50);
     }
   }));
@@ -247,7 +247,7 @@ async function stopLaunchedServices(workspace, project) {
       session.kill('SIGTERM');
       if (!await wait(2000)) {
         session.kill('SIGKILL');
-        if (!await wait(2000)) throw new Error('日志会话进程未能终止，请重试退出。');
+        if (!await wait(2000)) throw new Error('日志会话进程未能终止，请重试退出');
       }
     }
     if (logSession === session) logSession = null;

@@ -59,7 +59,7 @@ pub fn run_action(app: &AppHandle, action: &str) {
         let result = {
             let _operation = crate::lifecycle::operation_lock();
             if crate::lifecycle::is_exiting() {
-                Err("正在退出应用。".into())
+                Err("正在退出应用".into())
             } else {
                 match task.as_str() {
                     "start" => {

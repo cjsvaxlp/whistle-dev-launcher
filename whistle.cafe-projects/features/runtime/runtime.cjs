@@ -72,7 +72,7 @@ function installPolicy(directory) {
     lockfile,
     pin: declared && !mismatch ? managerField : '',
     major: declared && !mismatch ? Number(declared[2]) : null,
-    notice: mismatch ? '项目声明 ' + managerField.split('+')[0] + '，缺少对应锁文件，按现有 ' + lockfile + ' 安装。' : '',
+    notice: mismatch ? '项目声明 ' + managerField.split('+')[0] + '，缺少对应锁文件，按现有 ' + lockfile + ' 安装' : '',
   };
 }
 
@@ -91,11 +91,11 @@ function installInvocation(runtime, policy) {
   }
   const corepack = commandPath('corepack');
   if (pin || (!existsSync(command) && manager !== 'npm')) {
-    if (!existsSync(corepack)) throw new Error('所选 Node ' + runtime.version + ' 缺少 Corepack，无法运行 ' + (pin || manager) + '。');
+    if (!existsSync(corepack)) throw new Error('所选 Node ' + runtime.version + ' 缺少 Corepack，无法运行 ' + (pin || manager) + '');
     command = corepack;
     args.unshift(manager);
   }
-  if (!existsSync(command)) throw new Error('所选 Node ' + runtime.version + ' 缺少 ' + manager + '。');
+  if (!existsSync(command)) throw new Error('所选 Node ' + runtime.version + ' 缺少 ' + manager + '');
   return { command, args };
 }
 

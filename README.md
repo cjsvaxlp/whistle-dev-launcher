@@ -155,7 +155,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `features/proxy/` | 服务检测、规则同步和浏览器访问确认；`whistle-api.cjs` 统一兼容单条规则与规则列表读取接口，仅访问工具托管规则。 |
 | `features/startup/` | 启动进度、失败原因和超时。 |
 | `features/dependencies/` | 依赖安装、安装确认弹框 `dialog.html`、任务状态、安装后启动，以及 `remove.cjs` 中仅删除当前项目 node_modules 的能力。 |
-| `features/node-versions/` | 项目 Node 版本菜单、安装弹窗 `dialog.html` 与专属样式 `dialog.css`、nvm 检测、用户确认后的安装、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
+| `features/node-versions/` | 项目 Node 版本菜单、安装弹窗 `dialog.html` 与专属样式 `dialog.css`、nvm 检测、用户确认后的安装与删除、版本枚举和按工作区/项目保存选择；仅影响后续安装与启动，不切换全局 Node 或 Whistle。 |
 | `features/runtime/` | 按项目约束选择 Node 和包管理器。 |
 | `features/logs/` | 日志采集、归档、诊断和按工作区隔离；`session.cjs` 为工具启动的项目共用一个日志进程，保留独立服务进程组和清空请求，全部停止时回收空闲日志会话，插件断连时停止托管服务；`run-log.cjs` 仅提供日志写入与大小限制。 |
 | `features/cleanup/` | 手动清理生成文件、临时状态和日志；`generated.json` 是桌面退出与手动清理共用的白名单。 |

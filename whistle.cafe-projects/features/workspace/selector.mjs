@@ -61,7 +61,7 @@ export function bindWorkspaceSelector({ updateWorkspace }) {
       try {
         const response = await fetch('./api/workspaces', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.message || '读取工作区记录失败。');
+        if (!response.ok) throw new Error(data.message || '读取工作区记录失败');
         if (data.current === snapshot?.workspace) {
           overview = data;
           overviewError = '';
@@ -71,7 +71,7 @@ export function bindWorkspaceSelector({ updateWorkspace }) {
       } catch (error) {
         if (isExpectedConnectionError(error)) return;
         overviewError = /^(Load failed|Failed to fetch|NetworkError(?: when attempting to fetch resource\.)?)$/i.test(error.message || '')
-          ? '无法连接本机 Whistle，分支与最近记录暂未更新。' : error.message;
+          ? '无法连接本机 Whistle，分支与最近记录暂未更新' : error.message;
         reportError('workspace-overview', overviewError);
         loadedAt = Date.now();
       } finally {

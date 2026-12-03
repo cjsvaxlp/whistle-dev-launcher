@@ -115,5 +115,6 @@
 #node-versions .node-install-group[open] > summary .node-install-chevron { transform: rotate(90deg); }
 
 #project-node-runtime { white-space: nowrap; }
+#project-node-runtime[data-install-failed="true"]::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: #ff453a; vertical-align: middle; }
 
 #node-version-options { display: grid; gap: 2px; max-height: 240px; overflow-y: auto; }

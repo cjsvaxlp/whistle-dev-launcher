@@ -4,7 +4,7 @@ const run = promisify(execFile);
 
 // Only call for a process group created and owned by this tool.
 async function signalGroup(pid, signal) {
-  if (!Number.isSafeInteger(pid) || pid < 2) throw new Error('托管进程组无效。');
+  if (!Number.isSafeInteger(pid) || pid < 2) throw new Error('托管进程组无效');
   try {
     process.kill(-pid, signal);
     return true;

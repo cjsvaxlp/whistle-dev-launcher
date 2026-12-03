@@ -77,10 +77,10 @@ async function withWhistleCA(use) {
   const response = await fetch(origin + '/cgi-bin/rootca', {
     redirect: 'error', signal: AbortSignal.timeout(3000),
   });
-  if (!response.ok) throw new Error('无法读取当前 Whistle 的 CA。');
+  if (!response.ok) throw new Error('无法读取当前 Whistle 的 CA');
   const cert = new X509Certificate(Buffer.from(await response.arrayBuffer()));
   if (!cert.ca || !cert.checkIssued(cert) || !cert.verify(cert.publicKey)) {
-    throw new Error('Whistle 返回的证书不是自签名根 CA。');
+    throw new Error('Whistle 返回的证书不是自签名根 CA');
   }
   const directory = await mkdtemp(join(tmpdir(), 'cafe-ca-'));
   try {
@@ -112,8 +112,8 @@ async function doctor() {
   const major = Number(process.versions.node.split('.')[0]);
   checks.push({
     id: 'node', label: 'Whistle 运行环境', status: major >= 20 ? 'ok' : 'fail',
-    detail: major >= 20 ? '运行正常' : 'Whistle 使用的 Node 版本过低，需要 Node 20 或以上版本。',
-    action: major >= 20 ? '' : '请使用 Node 20 或以上版本重新启动 Whistle；项目 Node 版本在项目面板单独选择。',
+    detail: major >= 20 ? '运行正常' : 'Whistle 使用的 Node 版本过低，需要 Node 20 或以上版本',
+    action: major >= 20 ? '' : '请使用 Node 20 或以上版本重新启动 Whistle；项目 Node 版本在项目面板单独选择',
   });
   const workspace = readWorkspace();
   let workspaceAvailable = Boolean(workspace);
@@ -122,7 +122,7 @@ async function doctor() {
   catch (error) { if (error.workspaceUnavailable) workspaceAvailable = false; else throw error; }
   checks.push({
     id: 'workspace', label: '项目工作区', status: workspaceAvailable ? 'ok' : 'fail',
-    detail: workspaceAvailable ? workspace : workspace ? '之前选择的项目目录已不存在或已移动，请重新选择。' : '尚未选择目录',
+    detail: workspaceAvailable ? workspace : workspace ? '之前选择的项目目录已不存在或已移动，请重新选择' : '尚未选择目录',
     action: workspaceAvailable ? '' : '在面板重新选择项目目录',
   });
   const link = await pluginLinkCheck();
@@ -130,7 +130,7 @@ async function doctor() {
 
   const ca = { id: 'ca', label: 'Whistle CA' };
   try {
-    if (!isWindows && process.platform !== 'darwin') throw new Error('请在 Whistle 的 HTTPS 页面查看信任状态。');
+    if (!isWindows && process.platform !== 'darwin') throw new Error('请在 Whistle 的 HTTPS 页面查看信任状态');
     const trusted = await withWhistleCA(caTrusted);
     checks.push({ ...ca, status: trusted ? 'ok' : 'warn',
       detail: trusted ? '当前 Whistle CA 已受系统信任' : '当前 Whistle CA 尚未受系统信任',
@@ -175,7 +175,7 @@ async function doctor() {
     }
     delete proxy.fix;
     if (proxy.status !== 'ok') {
-      proxy.action = '请重新检查系统代理设置。';
+      proxy.action = '请重新检查系统代理设置';
     }
     if (isWindows) {
       try {
@@ -190,7 +190,7 @@ async function doctor() {
     // A saved authorization error alone does not prove that PAC is broken.
     if (proxy.status === 'warn' && !modeConfig.status?.pending) {
       proxy.fix = 'system-proxy';
-      proxy.action = '恢复系统 PAC，让测试域名请求经过 Whistle。';
+      proxy.action = '恢复系统 PAC，让测试域名请求经过 Whistle';
       if (modeConfig.status?.error) proxy.detail += `：${modeConfig.status.error}`;
     }
     checks.push(...proxyChecks(mode, { systemProxy: proxy }));
@@ -215,20 +215,20 @@ async function doctor() {
   try {
     const compatibility = await require('../whistle/compatibility.cjs').inspectCompatibility(origin, ruleName);
     if (compatibility.writeError) throw new Error(compatibility.writeError);
-    if (compatibility.status?.disabled) throw new Error('Whistle 已全局停用规则，请先在 Whistle 中启用规则。');
+    if (compatibility.status?.disabled) throw new Error('Whistle 已全局停用规则，请先在 Whistle 中启用规则');
     checks.push({ id: 'compatibility', label: 'Whistle 接口兼容性',
       status: compatibility.writeVerified ? 'ok' : workspaceAvailable ? 'warn' : 'unknown',
       detail: compatibility.writeVerified ? '规则读取、写入、启用及工具插件已验证' : '规则读取及插件可用，写入和启用将在托管规则同步时验证',
       fix: compatibility.writeVerified ? '' : 'sync' });
   } catch (error) {
     checks.push({ id: 'compatibility', label: 'Whistle 接口兼容性', status: 'fail', detail: error.message,
-      action: '检查现有 Whistle 的版本、接口访问权限和 cafe-projects 插件；不会自动升级或覆盖全局安装。', fix: 'sync' });
+      action: '检查现有 Whistle 的版本、接口访问权限和 cafe-projects 插件；不会自动升级或覆盖全局安装', fix: 'sync' });
     const proxy = checks.find(check => check.id === 'proxy');
     if (proxy?.status === 'ok') {
       proxy.status = 'warn';
       proxy.detail = mode === 'system'
-        ? '系统代理配置已接入，但 Whistle 必要能力未就绪，尚不能确认代理正常。'
-        : '浏览器曾回报本地访问，但 Whistle 必要能力未就绪，尚不能确认代理正常。';
+        ? '系统代理配置已接入，但 Whistle 必要能力未就绪，尚不能确认代理正常'
+        : '浏览器曾回报本地访问，但 Whistle 必要能力未就绪，尚不能确认代理正常';
       delete proxy.fix;
     }
   }
@@ -245,7 +245,7 @@ async function doctor() {
   const notReady = projects.filter(name => depInfo(name).status !== 'ready');
   checks.push({
     id: 'deps', label: '项目依赖', status: !workspaceAvailable ? 'unknown' : notReady.length ? 'warn' : 'ok',
-    detail: !workspaceAvailable ? '等待选择有效的项目目录后检查依赖。' : notReady.length ? `${notReady.length} 个项目未就绪：${notReady.join('、')}` : '全部就绪',
+    detail: !workspaceAvailable ? '等待选择有效的项目目录后检查依赖' : notReady.length ? `${notReady.length} 个项目未就绪：${notReady.join('、')}` : '全部就绪',
     action: !workspaceAvailable ? '' : notReady.length ? '用面板里的「安装依赖」处理' : '',
   });
 
@@ -254,7 +254,7 @@ async function doctor() {
 
 async function fix(request, response, action) {
   if (!authorized(request)) {
-    json(response, 403, { message: '请从本机 Whistle 面板操作。' });
+    json(response, 403, { message: '请从本机 Whistle 面板操作' });
     return;
   }
   try {
@@ -265,18 +265,18 @@ async function fix(request, response, action) {
     }
     if (action === 'sync') {
       if (!readWorkspace()) {
-        json(response, 409, { message: '请先选择项目工作区。' });
+        json(response, 409, { message: '请先选择项目工作区' });
         return;
       }
       const ok = await runSync();
-      json(response, ok ? 200 : 503, { message: ok ? '已同步。' : '同步失败，稍后会自动重试。' });
+      json(response, ok ? 200 : 503, { message: ok ? '已同步' : '同步失败，稍后会自动重试' });
       return;
     }
     if (action === 'open-ca') {
       const target = origin + '/#https';
       if (isWindows) await run(POWERSHELL, windowsCommand('Start-Process', [target]), { timeout: 8000, windowsHide: true });
       else await run(process.platform === 'darwin' ? '/usr/bin/open' : 'xdg-open', [target]);
-      json(response, 200, { message: '已打开 Whistle 的 HTTPS 页面，请按页面提示安装并信任证书。' });
+      json(response, 200, { message: '已打开 Whistle 的 HTTPS 页面，请按页面提示安装并信任证书' });
       return;
     }
     if (action === 'install-ca' && (isWindows || process.platform === 'darwin')) {
@@ -287,28 +287,28 @@ async function fix(request, response, action) {
         } else {
           await run('/usr/bin/security', ['add-trusted-cert', '-r', 'trustRoot', '-p', 'ssl', '-k', join(homedir(), 'Library/Keychains/login.keychain-db'), file], { timeout: 60000 });
         }
-        if (!(await caTrusted(file, cert))) throw new Error('证书已提交给系统，请在系统证书设置中确认信任。');
+        if (!(await caTrusted(file, cert))) throw new Error('证书已提交给系统，请在系统证书设置中确认信任');
       });
-      json(response, 200, { message: '当前 Whistle CA 已受系统信任。' });
+      json(response, 200, { message: '当前 Whistle CA 已受系统信任' });
       return;
     }
     if (action === 'write-pac') {
       mkdirSync(stateDir, { recursive: true });
       writeFileSync(pacFile, pacBody);
       json(response, 200, {
-        message: `PAC 已生成。请将 ${pacUrl} 填入系统或浏览器的自动代理配置，保存后重新体检。`,
+        message: `PAC 已生成。请将 ${pacUrl} 填入系统或浏览器的自动代理配置，保存后重新体检`,
         path: pacFile,
       });
       return;
     }
     if (action === 'link-plugin') {
       const target = await globalPluginTarget();
-      if (!target) throw new Error('无法定位全局 node_modules（npm root -g 失败）。');
+      if (!target) throw new Error('无法定位全局 node_modules（npm root -g 失败）');
       const existing = lstatSync(target, { throwIfNoEntry: false });
       if (existing) {
         try {
           if (realpathSync(target) === realpathSync(pluginDir)) {
-            json(response, 200, { message: '当前已经是这个工具目录的链接。' });
+            json(response, 200, { message: '当前已经是这个工具目录的链接' });
             return;
           }
         } catch {
@@ -326,7 +326,7 @@ async function fix(request, response, action) {
         mkdirSync(dirname(target), { recursive: true });
         symlinkSync(pluginDir, target, isWindows ? 'junction' : 'dir');
       }
-      json(response, 200, { message: '已创建插件链接，重启 Whistle 后生效。' });
+      json(response, 200, { message: '已创建插件链接，重启 Whistle 后生效' });
       return;
     }
     if (action === 'clean-legacy') {
@@ -342,11 +342,11 @@ async function fix(request, response, action) {
         if (data && data.ec === 0) removed += 1;
       }
       json(response, removed === names.length ? 200 : 502, {
-        message: `已删除 ${removed}/${names.length} 条旧规则。`, removed,
+        message: `已删除 ${removed}/${names.length} 条旧规则`, removed,
       });
       return;
     }
-    json(response, 404, { message: '不支持的修复动作。' });
+    json(response, 404, { message: '不支持的修复动作' });
   } catch (error) {
     json(response, 500, { message: error.message });
   }

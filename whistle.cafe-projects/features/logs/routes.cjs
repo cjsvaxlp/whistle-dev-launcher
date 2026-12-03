@@ -13,7 +13,7 @@ async function getLog(response, url, project) {
   const run = url.searchParams.get('run');
   if (run && run !== 'current') {
     if (!archiveNames(project).includes(run)) {
-      json(response, 404, { message: '日志不存在。' });
+      json(response, 404, { message: '日志不存在' });
       return;
     }
     file = join(archiveDir(), run);
@@ -29,7 +29,7 @@ async function getLog(response, url, project) {
     });
     stream.on('error', () => {
       if (response.headersSent) response.destroy();
-      else json(response, 404, { message: '日志不可下载。' });
+      else json(response, 404, { message: '日志不可下载' });
     });
     response.once('close', () => stream.destroy());
     return;
@@ -93,7 +93,7 @@ async function clearProjectLogs(response, project) {
   if (cleared) notes.push('当前日志已清空');
   else if (keptCurrent) notes.push('当前日志使用中，已保留');
   if (!notes.length) notes.push('没有可清理的日志');
-  json(response, failed ? 503 : 200, { removed, keptCurrent, cleared, message: notes.join('，') + '。' });
+  json(response, failed ? 503 : 200, { removed, keptCurrent, cleared, message: notes.join('，') + '' });
 }
 
 module.exports = { getLog, clearProjectLogs };
