@@ -27,9 +27,9 @@ for (const isWindows of [false, true]) {
 }
 
 for (const [label, rows, stopped] of [
-  ['only zombies', '22 S\n123 Z\n123 Z+', true],
-  ['group already removed', '22 S\n124 S', true],
-  ['live member still exists', '123 Z\n123 S', false],
+  ['only zombies', '22 S 22 501\n123 Z 123 501\n123 Z+ 124 501', true],
+  ['group already removed', '22 S 22 501\n124 S 124 501', true],
+  ['foreign-user member still exists', '123 Z 123 501\n123 S 124 0', false],
   ['invalid process listing', 'invalid', false],
   ['empty process listing', '', false],
   ['process listing unavailable', null, false],
@@ -40,19 +40,40 @@ for (const [label, rows, stopped] of [
     const execFile = () => {};
     execFile[promisify.custom] = async (command, args) => {
       assert.equal(command, '/bin/ps');
-      assert.deepEqual(Array.from(args), ['-axo', 'pgid=,stat=']);
+      assert.deepEqual(Array.from(args), ['-axo', 'pgid=,stat=,pid=,uid=']);
       if (rows === null) throw new Error('ps failed');
       return { stdout: rows };
     };
     const context = vm.createContext({
       module: { exports: {} },
-      process: { kill: (pid, signal) => { assert.equal(pid, -123); assert.equal(signal, 0); throw denied; } },
+      process: { getuid: () => 501, kill: (pid, signal) => { assert.equal(pid, -123); assert.equal(signal, 0); throw denied; } },
       require: name => name === 'node:child_process' ? { execFile } : require(name),
     });
     vm.runInContext(readFileSync(require.resolve('../shared/process/group.cjs'), 'utf8'), context);
     const action = context.module.exports.signalGroup(123, 0);
     if (stopped) assert.equal(await action, false);
     else await assert.rejects(action, error => error === denied);
+  });
+}
+
+for (const signal of [0, 'SIGTERM', 'SIGKILL']) {
+  test(`POSIX group EPERM falls back to owned live members: ${signal}`, async () => {
+    const calls = [];
+    const { promisify } = require('node:util');
+    const execFile = () => {};
+    execFile[promisify.custom] = async () => ({ stdout: '123 Z 123 501\n123 S 124 501\n123 S 125 501\n999 S 999 501' });
+    const context = vm.createContext({
+      module: { exports: {} },
+      process: { pid: 10, getuid: () => 501, kill(pid, received) {
+        calls.push([pid, received]);
+        if (pid === -123) throw Object.assign(new Error('kill EPERM'), { code: 'EPERM' });
+        if (pid === 125) throw Object.assign(new Error('gone'), { code: 'ESRCH' });
+      } },
+      require: name => name === 'node:child_process' ? { execFile } : require(name),
+    });
+    vm.runInContext(readFileSync(require.resolve('../shared/process/group.cjs'), 'utf8'), context);
+    assert.equal(await context.module.exports.signalGroup(123, signal), true);
+    assert.deepEqual(calls, [[-123, signal], [124, signal], [125, signal]]);
   });
 }
 

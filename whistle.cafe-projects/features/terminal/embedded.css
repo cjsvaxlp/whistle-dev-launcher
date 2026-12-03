@@ -60,6 +60,7 @@
   to { --terminal-border-angle: 720deg; }
 }
 @keyframes terminal-border-flow {
+  from { --terminal-border-angle: 0deg; }
   to { --terminal-border-angle: 360deg; }
 }
 .inline-terminal[data-motion="paused"] {
