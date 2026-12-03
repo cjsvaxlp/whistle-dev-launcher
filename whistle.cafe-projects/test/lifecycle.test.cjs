@@ -109,6 +109,10 @@ test('panel lifecycle, install guard, and project log cleanup', {
 
   for (const asset of ['client.mjs', 'style.css']) assert.equal((await get('/features/node-versions/' + asset)).status, 200);
   assert.equal((await get('/shared/http/connection-state.mjs')).status, 200);
+  const logo = await get('/shared/icons/logo.png');
+  assert.equal(logo.status, 200);
+  assert.match(logo.headers.get('content-type'), /^image\/png/);
+  assert.equal(Buffer.from(await logo.arrayBuffer()).subarray(1, 4).toString(), 'PNG');
   for (const asset of ['/shared/icons/close.svg', '/features/node-versions/assets/nodejs.svg']) {
     const response = await get(asset);
     assert.equal(response.status, 200);
