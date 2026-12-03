@@ -26,6 +26,7 @@ const POWERSHELL = join(process.env.SystemRoot || 'C:\\Windows',
 const LOGIN_TARGETS_JS = join(here, '../../shared/config/login-targets.js');
 const RETURN_HTML = join(here, '../navigation/return.html');
 const RETURN_JS = join(here, '../navigation/return.js');
+const CMS_LOGIN_REPLACEMENTS = join(here, '../navigation/cms-login-replacements.json');
 const PORTAL_HTML = join(here, '../navigation/portal.html');
 const PORTAL_JS = join(here, '../navigation/portal.js');
 const BADGE_HTML = join(here, '../badge/badge.html');
@@ -292,6 +293,7 @@ export function buildRule(projects, locals, compat = {}) {
     `${HOST}/__cafe/badge.js cafe-projects://badge-js`,
     `${HOST}/__cafe/badge.css cafe-projects://badge-css`,
     `${HOST}/__cafe/state.json ${ruleUrl('file', stateFile)}`,
+    `/^https?:\\/\\/${HOST.replaceAll('.', '\\.')}\\/cybercafe-(?:cms|newcms)\\/[^?]*\\.js(?:\\?.*)?$/ ${ruleUrl('resReplace', CMS_LOGIN_REPLACEMENTS)}`,
   ];
   for (const project of new Set([...projects, 'power', 'cms', 'newcms'])) {
     lines.push(`${HOST}${prefixOf(project)} ${ruleUrl('htmlPrepend', project === 'power' ? PORTAL_HTML : RETURN_HTML)}`);

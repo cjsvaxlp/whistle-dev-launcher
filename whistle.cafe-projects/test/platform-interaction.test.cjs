@@ -148,6 +148,8 @@ test('门户校验失败、强制改密、弹窗及禁用入口不触发自动�
 function returnPage(href, values = new Map(), name = '', referrer = '', targets = {}, cookie = '', localValues = new Map()) {
   const events = new Map();
   const redirects = [];
+  const routeTimers = new Map();
+  let nextTimer = 0;
   class Storage {
     getItem(key) { return values.get(key) ?? null; }
     setItem(key, value) { values.set(key, String(value)); }
@@ -162,7 +164,7 @@ function returnPage(href, values = new Map(), name = '', referrer = '', targets 
     pushState(state, title, url) { location.href = new URL(url, location).href; },
     replaceState(state, title, url) { location.href = new URL(url, location).href; },
   };
-  const window = { name, Storage, sessionStorage, localStorage: { getItem: key => localValues.get(key) ?? null }, __cafeLoginTargets: targets, setTimeout: () => 1, clearTimeout() {},
+  const window = { name, Storage, sessionStorage, localStorage: { getItem: key => localValues.get(key) ?? null }, __cafeLoginTargets: targets, setTimeout: callback => { routeTimers.set(++nextTimer, callback); return nextTimer; }, clearTimeout(id) { routeTimers.delete(id); },
     addEventListener(type, callback) { events.set(type, callback); }, removeEventListener(type) { events.delete(type); } };
   window.top = window.self = window;
   const documentEvents = new Map();
@@ -180,7 +182,8 @@ function returnPage(href, values = new Map(), name = '', referrer = '', targets 
   };
   const originalClear = Storage.prototype.clear;
   vm.runInNewContext(fs.readFileSync(join(__dirname, '../features/navigation/return.js'), 'utf8'), { window, location, history, document, URL, Date });
-  return { window, location, redirects, events, sessionStorage, originalClear, documentEvents };
+  return { window, location, history, redirects, events, sessionStorage, originalClear, documentEvents,
+    flushRouteTimers() { const callbacks = [...routeTimers.values()]; routeTimers.clear(); for (const callback of callbacks) callback(); } };
 }
 
 test('登录跨页面后 window.name 丢失、会话被清理，仍返回原深链接，取消跟踪后清除临时记录', () => {
@@ -519,4 +522,256 @@ test('store 主动点击标题返回门户清除工具回跳，普通点击保�
   const portal = returnPage(origin + '/cybercafe-power/#/freeLogin', values, page.window.name);
   assert.equal(portal.window.__cafeReturn, undefined);
   assert.deepEqual(page.redirects, []);
+});
+
+test('CMS does not treat a non-login route as authenticated before its token exists', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = '/cybercafe-cms/#/businessManagement/product/productList';
+  const page = returnPage(origin + '/cybercafe-cms/?__cafe_return=' + encodeURIComponent(target) + '#/testLogin');
+  page.location.hash = '/businessManagement/home';
+  for (let i = 0; i < 30; i++) page.events.get('hashchange')();
+  assert.deepEqual(page.redirects, []);
+  assert.equal(page.sessionStorage.getItem('Token_berCafe'), null);
+});
+
+test('CMS authorized return is attempted once and stops when the business rejects its target', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = '/cybercafe-cms/#/businessManagement/product/productList';
+  const values = new Map();
+  const page = returnPage(origin + '/cybercafe-cms/?__cafe_return=' + encodeURIComponent(target) + '#/testLogin', values);
+  page.sessionStorage.setItem('Token_berCafe', 'business-session');
+  page.location.hash = '/businessManagement/home';
+  page.events.get('hashchange')();
+  assert.deepEqual(page.redirects, [origin + target]);
+  const reloaded = returnPage(origin + target, values, page.window.name);
+  assert.equal(reloaded.window.__cafeReturn.read(), null);
+  for (let i = 0; i < 30; i++) {
+    reloaded.location.hash = i % 2 ? '/businessManagement/home' : '/404';
+    reloaded.events.get('hashchange')?.();
+  }
+  assert.deepEqual(reloaded.redirects, []);
+  assert.equal(values.get('Token_berCafe'), 'business-session');
+});
+
+test('CMS waits for history updates to settle and does not reload solely to remove tool entry parameters', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = '/cybercafe-cms/#/businessManagement/product/productList';
+  const page = returnPage(origin + '/cybercafe-cms/?__cafe_project=cms&__cafe_open=entry&__cafe_return=' + encodeURIComponent(target) + '#/testLogin');
+  page.sessionStorage.setItem('Token_berCafe', 'business-session');
+  page.history.pushState(null, '', '#/businessManagement/home');
+  assert.deepEqual(page.redirects, []);
+  page.history.replaceState(null, '', '#/businessManagement/product/productList');
+  page.flushRouteTimers();
+  assert.deepEqual(page.redirects, []);
+  assert.equal(page.window.__cafeReturn.read(), null);
+  assert.equal(page.sessionStorage.getItem('Token_berCafe'), 'business-session');
+});
+
+test('CMS route rejection in the same document cannot restart tool-driven login return', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = '/cybercafe-cms/#/businessManagement/product/productList';
+  const page = returnPage(origin + '/cybercafe-cms/?__cafe_return=' + encodeURIComponent(target) + '#/testLogin');
+  page.sessionStorage.setItem('Token_berCafe', 'business-session');
+  page.history.pushState(null, '', '#/businessManagement/home');
+  page.flushRouteTimers();
+  assert.deepEqual(page.redirects, [origin + target]);
+  // The business router rejects the target and chooses its own fallback.
+  page.location.hash = '/404';
+  page.events.get('hashchange')?.();
+  for (let i = 0; i < 100; i++) {
+    page.history.replaceState(null, '', i % 2 ? '#/testLogin' : '#/businessManagement/home');
+    page.events.get('hashchange')?.();
+    page.flushRouteTimers();
+  }
+  assert.deepEqual(page.redirects, [origin + target]);
+  assert.equal(page.window.__cafeReturn.read(), null);
+  assert.equal(page.sessionStorage.getItem('Token_berCafe'), 'business-session');
+});
+
+function adaptCmsLoginScript(source) {
+  const replacements = require('../features/navigation/cms-login-replacements.json');
+  for (const [pattern, value] of Object.entries(replacements)) {
+    const end = pattern.lastIndexOf('/');
+    source = source.replace(new RegExp(pattern.slice(1, end), pattern.slice(end + 1)), value);
+  }
+  return source;
+}
+
+test('New CMS expired native session still clears credentials but returns to CMS test login and can initialize again', async () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const values = new Map([
+    ['cybercafe_newcms_user', JSON.stringify({ userinfo_newCms: { token: 'expired' } })],
+    ['Token_berCafe', 'old-cms-token'],
+  ]);
+  const page = returnPage(projectPageUrl('newcms'), values);
+  const before = page.window.__cafeReturn.read().url;
+  // An expired response follows the native business logout/clear flow. The
+  // adapter only changes its final login URL, never the API result or token.
+  const script = adaptCmsLoginScript(`globalThis.expire = async () => {
+    sessionStorage.clear();
+    location.href = "http://172.25.45.215:19090/amsportal/page/mg/newportal/main_frame.jsp";
+    throw new Error('expired session');
+  };`);
+  const context = vm.createContext({ window: page.window, location: page.location, sessionStorage: page.sessionStorage });
+  vm.runInContext(script, context);
+  await assert.rejects(context.expire(), /expired session/);
+  assert.equal(page.location.href, origin + '/cybercafe-cms/#/testLogin');
+  assert.equal(values.has('cybercafe_newcms_user'), false);
+  assert.equal(values.has('Token_berCafe'), false);
+  assert.equal(page.window.__cafeReturn.read().url, before);
+  const login = returnPage(page.location.href, values, page.window.name);
+  login.sessionStorage.setItem('Token_berCafe', 'fresh-business-token');
+  login.location.hash = '/authorized-home';
+  login.events.get('hashchange')();
+  assert.deepEqual(login.redirects, [origin + '/cybercafe-newcms/#/noPower']);
+});
+
+for (const quote of ['"', "'", '`']) test(`New CMS login URL adaptation is scoped and does not alter module state: ${quote}`, () => {
+  const original = 'http://172.25.45.215:19090/amsportal/page/mg/newportal/main_frame.jsp';
+  const script = adaptCmsLoginScript(`globalThis.portal = ${quote}${original}${quote};`);
+  const page = returnPage(projectPageUrl('newcms'), new Map([['cybercafe_newcms_user', JSON.stringify({ userinfo_newCms: { token: 'existing' } })]]));
+  const before = page.window.name;
+  const context = vm.createContext({ window: page.window });
+  vm.runInContext(script, context);
+  assert.equal(context.portal, 'https://cloudgametest2.migufun.com:18443/cybercafe-cms/#/testLogin');
+  assert.equal(page.window.name, before, 'evaluating a portal constant must not mark login complete');
+  const ordinary = vm.createContext({ window: {} });
+  vm.runInContext(script, ordinary);
+  assert.equal(ordinary.portal, original);
+  const cms = returnPage(projectPageUrl('cms'), new Map([['Token_berCafe', 'existing-session']]));
+  assert.equal(cms.window.__cafeReturn.loginURL(original), original);
+});
+
+test('New CMS returning to test login resets only the old handoff marker, not business authentication', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = '/cybercafe-newcms/#/bercafe/product/productlist';
+  const values = new Map();
+  const firstLogin = returnPage(origin + '/cybercafe-cms/?__cafe_return=' + encodeURIComponent(target) + '#/testLogin', values);
+  firstLogin.sessionStorage.setItem('Token_berCafe', 'old-session');
+  firstLogin.location.hash = '/home'; firstLogin.events.get('hashchange')();
+  assert.equal(JSON.parse(values.get('__cafe_return_state')).handoff, true);
+  const relogin = returnPage(origin + '/cybercafe-cms/#/testLogin', values, firstLogin.window.name);
+  relogin.sessionStorage.setItem('Token_berCafe', 'fresh-session');
+  relogin.location.hash = '/home'; relogin.events.get('hashchange')();
+  assert.deepEqual(relogin.redirects, [origin + '/cybercafe-newcms/#/noPower']);
+});
+
+test('CMS login adapter rule matches only CMS and New CMS JavaScript resources', async () => {
+  const { buildRule } = await import('../features/proxy/sync.mjs');
+  const rule = buildRule(['newcms'], {}).split('\n').find(line => line.includes('cms-login-replacements.json'));
+  assert.ok(rule);
+  const pattern = rule.split(' ')[0];
+  const regex = new RegExp(pattern.slice(1, pattern.lastIndexOf('/')));
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  assert.equal(regex.test(origin + '/cybercafe-newcms/assets/index.js?v=1'), true);
+  assert.equal(regex.test(origin + '/cybercafe-newcms/src/stores/login.js'), true);
+  assert.equal(regex.test(origin + '/cybercafe-cms/index.js'), true);
+  for (const resource of ['/cybercafe-power/index.js', '/cybercafe-hub/index.js', '/cybercafe-newcms/config.json', '/cybercafe-newcms/', '/cybercafe-console-api/cmsapi/login/loginOut']) {
+    assert.equal(regex.test(origin + resource), false);
+  }
+});
+
+test('desktop resource collection includes the CMS login adapter for installed apps', { timeout: 60000 }, t => {
+  const directory = fs.mkdtempSync(join(tmpdir(), 'cafe navigation resources '));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const { spawnSync } = require('node:child_process');
+  const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', [
+    join(__dirname, '../../desktop/packaging/resources.py'), '--platform', 'windows', '--output', directory,
+  ], { encoding: 'utf8', timeout: 55000 });
+  assert.equal(result.status, 0, result.stderr);
+  const copied = fs.readFileSync(join(directory, 'whistle.cafe-projects/features/navigation/cms-login-replacements.json'), 'utf8');
+  assert.deepEqual(JSON.parse(copied), require('../features/navigation/cms-login-replacements.json'));
+});
+
+for (const toolEntry of [true, false]) for (const ticket of [true, false]) {
+  test(`CMS expired session keeps native logout and changes only tool-entry Ticket destination: tool=${toolEntry}, ticket=${ticket}`, async () => {
+    const original = 'http://172.25.45.215:19090/amsportal/page/mg/newportal/main_frame.jsp';
+    const values = new Map([['Token_berCafe', 'expired'], ['userinfo_berCafe', '{}'], ['unrelated-session', 'keep']]);
+    if (ticket) values.set('Ticket', 'old-4a-ticket');
+    const href = toolEntry ? projectPageUrl('cms') : 'https://cloudgametest2.migufun.com:18443/cybercafe-cms/#/businessManagement/product/productList';
+    const page = returnPage(href, values);
+    let logouts = 0;
+    const pushed = [];
+    const script = adaptCmsLoginScript(`globalThis.logout = async () => {
+      await loginOut();
+      sessionStorage.removeItem('Token_berCafe');
+      sessionStorage.removeItem('userinfo_berCafe');
+      if (sessionStorage.getItem('Ticket')) {
+        sessionStorage.removeItem('Ticket');
+        location.href = ${JSON.stringify(original)};
+      } else { routerPush('/testLogin'); }
+    };`);
+    const context = vm.createContext({ window: page.window, location: page.location, sessionStorage: page.sessionStorage,
+      loginOut: async () => { logouts++; }, routerPush: route => pushed.push(route) });
+    vm.runInContext(script, context);
+    await context.logout();
+    assert.equal(logouts, 1);
+    assert.equal(values.has('Token_berCafe'), false);
+    assert.equal(values.has('userinfo_berCafe'), false);
+    assert.equal(values.has('Ticket'), false);
+    assert.equal(values.get('unrelated-session'), 'keep');
+    if (ticket) {
+      assert.equal(page.location.href, toolEntry ? 'https://cloudgametest2.migufun.com:18443/cybercafe-cms/#/testLogin' : original);
+      assert.deepEqual(pushed, []);
+    } else {
+      assert.deepEqual(pushed, ['/testLogin']);
+    }
+  });
+}
+
+test('CMS login adaptation does not change authenticated permission/portal decisions or restart completed return tracking', () => {
+  const original = 'http://172.25.45.215:19090/amsportal/page/mg/newportal/main_frame.jsp';
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = '/cybercafe-cms/#/businessManagement/product/productList';
+  const values = new Map();
+  const page = returnPage(origin + '/cybercafe-cms/?__cafe_return=' + encodeURIComponent(target) + '#/testLogin', values);
+  page.sessionStorage.setItem('Token_berCafe', 'business-session');
+  assert.equal(page.window.__cafeReturn.loginURL(original), original, 'an authenticated role decision must keep its native portal');
+  page.location.hash = '/businessManagement/product/productList';
+  page.events.get('hashchange')();
+  assert.equal(page.window.__cafeReturn.read(), null);
+  page.sessionStorage.removeItem('Token_berCafe');
+  assert.equal(page.window.__cafeReturn.loginURL(original), origin + '/cybercafe-cms/#/testLogin');
+  assert.equal(page.window.__cafeReturn.read(), null);
+  assert.deepEqual(page.redirects, []);
+});
+
+test('resource packaging resolves npm Windows shims to JavaScript without executing shell wrappers', t => {
+  const directory = fs.mkdtempSync(join(tmpdir(), 'cafe terser shims '));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const { spawnSync } = require('node:child_process');
+  const code = `
+import importlib.util, os, pathlib, subprocess, sys
+spec = importlib.util.spec_from_file_location('resources', sys.argv[1])
+r = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(r)
+root = pathlib.Path(sys.argv[2])
+for local in (False, True):
+    prefix = root / ('local/node_modules' if local else 'global')
+    shim = prefix / ('.bin/terser.CMD' if local else 'terser.CMD')
+    cli = prefix / ('terser/bin/terser' if local else 'node_modules/terser/bin/terser')
+    shim.parent.mkdir(parents=True, exist_ok=True)
+    cli.parent.mkdir(parents=True, exist_ok=True)
+    shim.write_text('@ECHO off\\ninvalid JavaScript')
+    cli.write_text('console.log("resolved CLI")')
+    for explicit in (False, True):
+        os.environ.pop('TERSER_CLI', None)
+        r.shutil.which = lambda name: str(shim)
+        if explicit: os.environ['TERSER_CLI'] = str(shim)
+        resolved = r.resolve_terser()
+        assert pathlib.Path(resolved) == cli
+        assert subprocess.check_output(['node', resolved], text=True).strip() == 'resolved CLI'
+    cli.unlink()
+    try: r.resolve_terser()
+    except FileNotFoundError: pass
+    else: raise AssertionError('broken shim must fail clearly')
+os.environ['TERSER_CLI'] = str(root / 'plain-cli.js')
+assert r.resolve_terser() == os.environ['TERSER_CLI']
+os.environ.pop('TERSER_CLI', None)
+r.shutil.which = lambda name: None
+assert r.resolve_terser() is None
+`;
+  const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', code,
+    join(__dirname, '../../desktop/packaging/resources.py'), directory], { encoding: 'utf8', timeout: 15000 });
+  assert.equal(result.status, 0, result.stderr);
 });
