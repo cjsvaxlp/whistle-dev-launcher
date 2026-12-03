@@ -45,6 +45,13 @@ export function bindNodeVersions() {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = option.textContent;
+      if (!option.value || /（(?:nvm|本机)）/.test(option.textContent)) {
+        const automatic = !option.value;
+        const nvm = option.textContent.includes('（nvm）');
+        button.textContent = automatic ? option.textContent.replace(/（自动匹配）|^自动匹配$/g, '') : option.textContent.replace(/（(?:nvm|本机)）/, '');
+        const tag = document.createElement('span'); tag.className = 'node-source-tag'; tag.dataset.source = automatic ? 'auto' : nvm ? 'nvm' : 'local'; tag.textContent = automatic ? '自动匹配' : nvm ? 'nvm' : '本机';
+        button.append(tag);
+      }
       button.disabled = select.disabled || option.disabled;
       button.setAttribute('aria-pressed', String(option.value === savedChoice));
       button.addEventListener('click', async () => {
@@ -212,7 +219,7 @@ export function bindNodeVersions() {
         projectRuntime.hidden = false;
         projectRuntime.textContent = data.effectiveVersion || 'Node 不可用';
         document.querySelector('#node-menu-label').textContent = data.installed ? 'Node 版本 · NVM' : '系统 Node';
-        entry.textContent = data.installed ? '安装与管理…' : '+ 安装 NVM…';
+        document.querySelector('#node-management-label').textContent = data.installed ? '安装与管理…' : '安装 NVM…';
         projectRuntime.title = '运行中的服务保持原版本；实际安装、启动时会重新检查所选 Node 是否可用';
         document.querySelector('#node-manager-install').hidden = data.installed;
         const autoVersion = data.autoVersion || (!data.selected ? data.effectiveVersion : '');
@@ -226,7 +233,9 @@ export function bindNodeVersions() {
         installedList.replaceChildren();
         for (const item of data.versions) {
           const row = document.createElement('div'); row.className = 'node-installed-row';
-          const label = document.createElement('span'); label.textContent = item.version + (item.source === 'nvm' ? ' · nvm' : ' · 本机');
+          const label = document.createElement('span'); label.className = 'node-installed-version'; label.textContent = item.version;
+          const tag = document.createElement('span'); tag.className = 'node-source-tag'; tag.dataset.source = item.source === 'nvm' ? 'nvm' : 'local'; tag.textContent = item.source === 'nvm' ? 'nvm' : '本机';
+          label.append(tag);
           const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'secondary node-version-delete';
           remove.setAttribute('aria-label', '删除 Node ' + item.version);
           remove.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/trash.svg#icon"/></svg>';

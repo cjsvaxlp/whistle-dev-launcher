@@ -25,6 +25,7 @@
 #node-installed-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 8px 16px; }
 #node-versions #node-installed-panel > .node-hint { margin-left: 16px; }
 .node-installed-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.node-installed-version { display: inline-flex; align-items: center; gap: 4px; }
 .node-version-delete { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 6px; border: 0; background: transparent; color: var(--secondary); }
 .node-version-delete svg { display: block; flex: none; }
 .node-version-delete:not(:disabled):hover { color: var(--danger, #d93d36); background: var(--subtle); }
