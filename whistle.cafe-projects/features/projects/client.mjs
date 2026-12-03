@@ -212,8 +212,6 @@ function render() {
     meta.textContent = '';
   } else if (info && info.unmatched) {
     meta.textContent = `检测到 127.0.0.1:${info.unmatched.port} 上的服务，但它没有以 /cybercafe-${info.name}/ 为 base 启动；可以点「接管并重启」结束它并按可接管方式重启`;
-  } else if (info && info.deps.status === 'missing') {
-    meta.textContent = '缺少开发依赖，请先安装依赖';
   } else if (info) {
     meta.textContent = '';
   } else if (snapshot.workspaceUnavailable) {
