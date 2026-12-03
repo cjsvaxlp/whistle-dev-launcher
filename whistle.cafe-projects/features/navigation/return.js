@@ -17,6 +17,7 @@
   let storage;
   let clearWrapper;
   let originalClear;
+  let routeTimer;
   try { storage = window.sessionStorage; originalClear = window.Storage?.prototype.clear; } catch { /* Storage may be unavailable. */ }
 
   function targetOf(value) {
@@ -36,6 +37,7 @@
   }
   function cancel() {
     state = null;
+    if (routeTimer != null) { window.clearTimeout(routeTimer); routeTimer = null; }
     try { if (window.name.startsWith(PREFIX)) window.name = previousName; } catch { /* No authentication state is stored here. */ }
     try { storage?.removeItem(STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
     if (clearWrapper && window.Storage.prototype.clear === clearWrapper) window.Storage.prototype.clear = originalClear;
@@ -126,6 +128,9 @@
     }
   }
   if (!state) return;
+  // Keep only this document's tool-entry scope after its one-shot CMS return
+  // completes; business logout can happen later without reactivating routing.
+  const loginEntry = { project: state.project, expiresAt: state.expiresAt };
   setProjectCookie(state.project);
   // Login clears business session data. Preserve only our expiring return URL,
   // never account credentials; mirror it because window.name can be reset on navigation.
@@ -140,6 +145,18 @@
   window.__cafeReturn = {
     read,
     cancel,
+    loginURL(fallback) {
+      const target = read();
+      const cmsEntry = target?.project === 'cms'
+        || (!target && loginEntry.project === 'cms' && Date.now() <= loginEntry.expiresAt);
+      if (cmsEntry && location.pathname === '/cybercafe-cms/' && !hasCmsSession()) {
+        return new URL('/cybercafe-cms/#/testLogin', ORIGIN).href;
+      }
+      if (!target || target.project !== 'newcms' || location.pathname !== '/cybercafe-newcms/') return fallback;
+      // The business response handler still rejects expired sessions and
+      // clears its own credentials. Only adapt its final login destination.
+      return new URL('/cybercafe-cms/#/testLogin', ORIGIN).href;
+    },
     beginExchange(project) {
       const target = read();
       if (!target || target.project !== project || state.attempted) return false;
@@ -155,6 +172,17 @@
     const current = /^\/cybercafe-([a-z0-9-]+)\//.exec(location.pathname)?.[1];
     if (current && current !== target.project && current !== 'power' && !(current === 'cms' && target.project === 'newcms')) { cancel(); return; }
     const route = location.hash.slice(1).split('?')[0] || '/';
+    if (current === 'cms' && target.project === 'newcms' && route === '/testLogin'
+        && (state.handoff || state.attempted)) {
+      state.handoff = false;
+      state.attempted = false;
+      state.loginSeen = true;
+      save();
+    }
+    // CMS owns authentication, menu installation and rejected-route handling.
+    // A tool return is one-shot, including across a document reload. Never
+    // bounce an unavailable target back through login/404 repeatedly.
+    if (current === 'cms' && target.project === 'cms' && state.cmsReturnAttempted) { cancel(); return; }
     // After the portal exchange, /freeLogin must initialize hub's own session.
     // Re-entering the portal here strands an already authenticated user there.
     if (current === 'hub' && route === '/freeLogin' && state && !state.hubPortalRedirect
@@ -190,7 +218,24 @@
     if (isBootstrap) {
       if (!state.loginSeen) { state.loginSeen = true; save(); }
     } else if (state.loginSeen && current === target.project) {
+      if (current === 'cms' && !hasCmsSession()) return;
       const targetRoute = new URL(target.url).hash.slice(1).split('?')[0] || '/';
+      if (current === 'cms') {
+        const destination = new URL(target.url);
+        const currentPage = new URL(location.href);
+        // Tool-only entry parameters must not force a reload of an otherwise
+        // identical authorized route.
+        for (const key of [PARAM, '__cafe_project', '__cafe_open']) {
+          destination.searchParams.delete(key);
+          currentPage.searchParams.delete(key);
+        }
+        if (targetRoute === '/' || bootstrap.test(targetRoute) || currentPage.href === destination.href) { cancel(); return; }
+        state.cmsReturnAttempted = true;
+        state.loginSeen = false;
+        save();
+        location.replace(target.url);
+        return;
+      }
       state.loginSeen = false;
       state.attempted = false;
       state.handoff = false;
@@ -222,7 +267,11 @@
         && event.target?.closest?.('.header .logo')) cancel();
   }
   document.addEventListener('click', onExplicitPortalNavigation, true);
-  function schedule() { check(); }
+  function schedule() {
+    if (location.pathname !== '/cybercafe-cms/' || read()?.project !== 'cms') { check(); return; }
+    if (routeTimer != null) return;
+    routeTimer = window.setTimeout(() => { routeTimer = null; check(); }, 0);
+  }
   pushWrapper = history.pushState = function (...args) { const result = originalPush.apply(this, args); schedule(); return result; };
   replaceWrapper = history.replaceState = function (...args) { const result = originalReplace.apply(this, args); schedule(); return result; };
   window.addEventListener('hashchange', check);
