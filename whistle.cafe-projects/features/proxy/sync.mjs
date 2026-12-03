@@ -26,6 +26,7 @@ const POWERSHELL = join(process.env.SystemRoot || 'C:\\Windows',
 const LOGIN_TARGETS_JS = join(here, '../../shared/config/login-targets.js');
 const RETURN_HTML = join(here, '../navigation/return.html');
 const RETURN_JS = join(here, '../navigation/return.js');
+const CMS_SESSION_JS = join(here, '../navigation/cms-session.js');
 const CMS_LOGIN_REPLACEMENTS = join(here, '../navigation/cms-login-replacements.json');
 const PORTAL_HTML = join(here, '../navigation/portal.html');
 const PORTAL_JS = join(here, '../navigation/portal.js');
@@ -289,6 +290,7 @@ export function buildRule(projects, locals, compat = {}) {
     `${HOST}/__cafe/confirm cafe-projects://browser-report cache://no-store`,
     `${HOST}/__cafe/login-targets.js ${ruleUrl('file', LOGIN_TARGETS_JS)}`,
     `${HOST}/__cafe/return.js ${ruleUrl('file', RETURN_JS)}`,
+    `${HOST}/__cafe/cms-session.js ${ruleUrl('file', CMS_SESSION_JS)}`,
     `${HOST}/__cafe/portal.js ${ruleUrl('file', PORTAL_JS)}`,
     `${HOST}/__cafe/badge.js cafe-projects://badge-js`,
     `${HOST}/__cafe/badge.css cafe-projects://badge-css`,
