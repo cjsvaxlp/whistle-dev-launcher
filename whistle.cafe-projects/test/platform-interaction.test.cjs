@@ -106,7 +106,7 @@ function portalAdapterFixture({ forceChangePassword = 0, returnCode = '000000', 
   xhr.response = { returnCode, resultData: { forceChangePassword } };
   if (profile) xhr.loadend?.();
   for (const [id, timer] of [...timers]) if (timer.delay === 0) { timers.delete(id); timer.callback(); }
-  return { clicked, attempted, restored: XHR.prototype.open === originalOpen, redirects, timers, context, listeners, observed, requests: () => requests };
+  return { get clicked() { return clicked; }, attempted, restored: XHR.prototype.open === originalOpen, redirects, timers, context, listeners, observed, requests: () => requests };
 }
 
 test('门户运行时适配仅在已有校验成功后触发原模块入口，并恢复观察包装', () => {
@@ -775,4 +775,222 @@ assert r.resolve_terser() is None
   const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', code,
     join(__dirname, '../../desktop/packaging/resources.py'), directory], { encoding: 'utf8', timeout: 15000 });
   assert.equal(result.status, 0, result.stderr);
+});
+
+
+test('显式打开 Hub/Power 时不能沿用上次 CMS/NewCMS 的回跳目标', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  for (const previous of ['cms', 'newcms']) for (const project of ['hub', 'power']) {
+    const values = new Map();
+    const oldTarget = `/cybercafe-${previous}/#/business`;
+    const old = returnPage(origin + `/cybercafe-${previous}/?__cafe_return=` + encodeURIComponent(oldTarget) + '#/testLogin', values);
+    const target = `/cybercafe-${project}/#/target`;
+    const page = returnPage(origin + `/cybercafe-power/?__cafe_project=${project}#/amsportal`, values, old.window.name, '', { [project]: target });
+    assert.equal(page.window.__cafeReturn.read()?.project, project);
+    assert.equal(page.window.__cafeReturn.read()?.url, origin + target);
+  }
+});
+
+
+test('明确回跳地址优先于项目标记，登录中没有新标记时保留原目标', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = '/cybercafe-hub/#/enterprise/manage';
+  const values = new Map();
+  const page = returnPage(origin + '/cybercafe-power/?__cafe_project=power&__cafe_return=' + encodeURIComponent(target) + '#/amsportal', values, '', '', { power: '/cybercafe-power/#/target' });
+  assert.equal(page.window.__cafeReturn.read().project, 'hub');
+  const login = returnPage(origin + '/cybercafe-power/#/amsportal', values, page.window.name);
+  assert.equal(login.window.__cafeReturn.read().url, origin + target);
+});
+
+const allLoginTargets = require('../shared/config/login-targets.js');
+for (const [project, target] of Object.entries(allLoginTargets)) test(`${project}: 项目入口携带正确目标且不把工具参数带入业务回跳`, () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const entry = new URL(projectPageUrl(project));
+  assert.equal(entry.searchParams.get('__cafe_project'), project);
+  assert.equal(entry.searchParams.get('__cafe_return'), target);
+  const page = returnPage(entry.href);
+  assert.equal(page.window.__cafeReturn.read()?.url, origin + target);
+});
+
+for (const project of ['power', 'hub', 'service', 'open', 'store', 'inter', 'monitor']) test(`${project}: 登录失效、重新登录和业务初始化后恢复原目标`, () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = allLoginTargets[project];
+  const values = new Map();
+  const entry = returnPage(projectPageUrl(project), values);
+  assert.equal(entry.window.__cafeReturn.read().url, origin + target);
+  const login = returnPage(origin + '/cybercafe-power/#/amsportal', values, entry.window.name);
+  assert.equal(login.window.__cafeReturn.read().url, origin + target);
+  login.sessionStorage.clear();
+  assert.equal(login.window.__cafeReturn.beginExchange(project), true);
+  const landing = returnPage(origin + `/cybercafe-${project}/#/` + (project === 'hub' || project === 'power' ? 'freeLogin' : 'noPower'), values, '');
+  assert.deepEqual(landing.redirects, [], '业务登录态初始化完成前不能抢先回跳');
+  landing.location.href = origin + `/cybercafe-${project}/#/first-authorized-page`;
+  landing.events.get('hashchange')();
+  if (['inter', 'monitor'].includes(project)) {
+    assert.deepEqual(landing.redirects, [], 'noPower 是业务初始化入口，不应把已授权业务页退回初始化');
+  } else assert.deepEqual(landing.redirects, [origin + target]);
+});
+
+for (const project of ['client', 'web-client', 'h5', 'game', 'cloud', 'external']) test(`${project}: 保留自身登录流程和登录后的目标`, () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = allLoginTargets[project];
+  const values = new Map();
+  const entry = returnPage(projectPageUrl(project), values);
+  entry.location.href = origin + `/cybercafe-${project}/#/login`;
+  entry.events.get('hashchange')();
+  entry.sessionStorage.clear();
+  const login = returnPage(origin + `/cybercafe-${project}/#/login`, values, '');
+  login.location.href = origin + `/cybercafe-${project}/#/first-authorized-page`;
+  login.events.get('hashchange')();
+  if (['cloud', 'external'].includes(project)) assert.deepEqual(login.redirects, [], '登录入口型目标不应登录后退回登录页');
+  else assert.deepEqual(login.redirects, [origin + target]);
+});
+
+
+for (const project of ['client', 'web-client']) test(`${project}: sonLogin 不得覆盖打开项目页面的目标`, () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const page = returnPage(projectPageUrl(project));
+  page.location.href = origin + `/cybercafe-${project}/#/sonLogin`;
+  page.events.get('hashchange')();
+  assert.equal(page.window.__cafeReturn.read().url, origin + allLoginTargets[project]);
+  page.location.href = origin + `/cybercafe-${project}/#/authorized-home`;
+  page.events.get('hashchange')();
+  assert.deepEqual(page.redirects, [origin + allLoginTargets[project]]);
+});
+
+test('清理回跳地址中的工具参数时保留业务参数', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const page = returnPage(origin + '/cybercafe-hub/?view=compact&__cafe_project=hub&__cafe_open=123&__cafe_return=' + encodeURIComponent('/cybercafe-hub/?view=compact#/enterprise/manage?id=42') + '#/enterprise/manage?id=42');
+  assert.equal(page.window.__cafeReturn.read().url, origin + '/cybercafe-hub/?view=compact#/enterprise/manage?id=42');
+});
+
+for (const project of ['power', 'hub', 'service', 'open', 'store', 'client', 'web-client', 'h5', 'game', 'newcms']) test(`${project}: 回跳目标被拒绝后不反复重试（同页及刷新）`, () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = allLoginTargets[project];
+  const values = new Map();
+  const page = returnPage(origin + `/cybercafe-${project}/?__cafe_return=` + encodeURIComponent(target) + '#/login', values);
+  page.location.href = origin + `/cybercafe-${project}/#/first-authorized-page`;
+  page.events.get('hashchange')();
+  assert.deepEqual(page.redirects, [origin + target]);
+  for (let i = 0; i < 30; i++) {
+    page.location.hash = i % 2 ? '/first-authorized-page' : '/404';
+    page.events.get('hashchange')?.();
+  }
+  assert.equal(page.redirects.length, 1);
+  const reload = returnPage(origin + `/cybercafe-${project}/#/404`, values, '');
+  reload.location.hash = '/first-authorized-page';
+  reload.events.get('hashchange')?.();
+  assert.deepEqual(reload.redirects, []);
+});
+
+test('初始化异常的自动跳转有跨刷新次数上限，保留业务登录数据', () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const target = '/cybercafe-newcms/#/bercafe/product/productlist';
+  const values = new Map([['business-data', 'keep']]);
+  const first = returnPage(origin + '/cybercafe-newcms/?__cafe_return=' + encodeURIComponent(target) + '#/bercafe/product/productlist', values);
+  assert.equal(first.redirects.length, 1);
+  const state = JSON.parse(values.get('__cafe_return_state'));
+  assert.equal(state.redirectCount, 1);
+  // Continue the same pending login after its allowed initialization hops.
+  values.set('__cafe_return_state', JSON.stringify({ ...state, redirectCount: 6, loginSeen: false }));
+  const blocked = returnPage(origin + target, values, '');
+  assert.deepEqual(blocked.redirects, []);
+  assert.equal(blocked.window.__cafeReturn.read(), null);
+  assert.equal(values.get('business-data'), 'keep');
+});
+
+for (const project of ['hub', 'power']) for (const endpoint of ['loginIn', 'checkVerifyCodeLoginIn']) test(`${project}: 真实 loginCloud/${endpoint} 登录后从统一平台继续进入模块`, () => {
+  const page = portalAdapterFixture({ project, profile: false, hash: '#/amsportal', buttonLabel: project === 'hub' ? '云网吧服务模块' : '算力管理模块v2.0' });
+  const xhr = new page.context.XMLHttpRequest();
+  xhr.open('POST', '/cybercafe-ruiyun-api/cmsapi/loginCloud/' + endpoint);
+  xhr.status = 200; xhr.responseType = 'json';
+  xhr.response = { returnCode: '000000', resultData: { token: 'native-login-token', status: 2 } };
+  xhr.loadend?.();
+  page.context.location.hash = '#/freeLogin';
+  page.listeners.get('hashchange')?.();
+  for (const [id, timer] of [...page.timers]) if (timer.delay === 0) { page.timers.delete(id); timer.callback(); }
+  assert.equal(page.clicked, 1);
+});
+
+for (const [url, response, status] of [
+  ['/cybercafe-ruiyun-api/cmsapi/loginCloud/loginIn', { returnCode: '070008' }, 200],
+  ['/cybercafe-ruiyun-api/cmsapi/loginCloud/loginIn', { returnCode: '000000', resultData: {} }, 200],
+  ['/cybercafe-ruiyun-api/cmsapi/loginCloud/loginIn', { returnCode: '000000', resultData: { token: 'token', forceChangePassword: 1 } }, 200],
+  ['/cybercafe-ruiyun-api/cmsapi/loginCloud/sendLoginVerifyCode', { returnCode: '000000', resultData: { token: 'not-login' } }, 200],
+  ['https://other.example/cybercafe-ruiyun-api/cmsapi/loginCloud/loginIn', { returnCode: '000000', resultData: { token: 'foreign' } }, 200],
+  ['/cybercafe-ruiyun-api/cmsapi/loginCloud/loginIn', { returnCode: '000000', resultData: { token: 'token' } }, 500],
+]) test(`登录观察不把失败、验证码发送、外域或强制改密当作可进入：${url} ${JSON.stringify(response)} ${status}`, () => {
+  const page = portalAdapterFixture({ profile: false });
+  const xhr = new page.context.XMLHttpRequest();
+  xhr.open('POST', url); xhr.status = status; xhr.responseType = 'json'; xhr.response = response;
+  xhr.loadend?.();
+  for (const [id, timer] of [...page.timers]) if (timer.delay === 0) { page.timers.delete(id); timer.callback(); }
+  assert.equal(page.clicked, 0);
+});
+
+for (const project of ['hub', 'power']) test(`${project}: 再次真正登录成功可恢复旧目标，但权限拒绝本身不能重启回跳`, () => {
+  const origin = 'https://cloudgametest2.migufun.com:18443';
+  const values = new Map();
+  const target = allLoginTargets[project];
+  const page = returnPage(origin + `/cybercafe-${project}/?__cafe_return=` + encodeURIComponent(target) + '#/login', values);
+  page.location.hash = '/first-authorized-page'; page.events.get('hashchange')();
+  assert.equal(page.redirects.length, 1);
+  page.location.hash = '/404'; page.events.get('hashchange')();
+  assert.equal(page.window.__cafeReturn.beginExchange(project), false);
+  const login = returnPage(origin + '/cybercafe-power/#/amsportal', values, '');
+  assert.equal(login.window.__cafeReturn.resumeAfterLogin(), true);
+  assert.equal(login.window.__cafeReturn.beginExchange(project), true);
+  const landing = returnPage(origin + `/cybercafe-${project}/#/freeLogin`, values, '');
+  landing.location.hash = '/first-authorized-page'; landing.events.get('hashchange')();
+  assert.deepEqual(landing.redirects, [origin + target]);
+  assert.equal(JSON.parse(values.get('__cafe_return_state')).redirectCount, 2, '真正登录后也不重置累计跳转预算');
+});
+
+for (const original of [
+  'http://172.25.45.215:19090/amsportal/page/mg/newportal/main_frame.jsp',
+  'https://172.25.45.215:8443/amsportal/page/mg/newportal/main_frame.jsp',
+  'http://172.25.45.217:19090/amsportal/page/mg/newportal/main_frame.jsp',
+  'https://172.25.45.217:8443/amsportal/page/mg/newportal/main_frame.jsp',
+]) for (const quote of ['"', "'", '`']) test(`CMS 登录适配覆盖已知 4A 地址且保留普通页面原地址：${original} ${quote}`, () => {
+  const script = adaptCmsLoginScript(`globalThis.portal = ${quote}${original}${quote};`);
+  const newcms = returnPage(projectPageUrl('newcms'));
+  const tool = vm.createContext({ window: newcms.window });
+  vm.runInContext(script, tool);
+  assert.equal(tool.portal, 'https://cloudgametest2.migufun.com:18443/cybercafe-cms/#/testLogin');
+  const ordinary = vm.createContext({ window: {} });
+  vm.runInContext(script, ordinary);
+  assert.equal(ordinary.portal, original);
+  const authenticatedCms = returnPage(projectPageUrl('cms'), new Map([['Token_berCafe', 'valid-session']]));
+  const cms = vm.createContext({ window: authenticatedCms.window });
+  vm.runInContext(script, cms);
+  assert.equal(cms.portal, original, 'CMS 有效登录态下的原权限流程不能更改');
+});
+
+
+test('NewCMS 工具回跳停止后，当前页面登录失效仍进入 CMS 测试登录而非 4A', () => {
+  const page = returnPage(projectPageUrl('newcms'));
+  page.window.__cafeReturn.cancel();
+  assert.equal(page.window.__cafeReturn.read(), null);
+  for (const original of [
+    'http://172.25.45.215:19090/amsportal/page/mg/newportal/main_frame.jsp',
+    'https://172.25.45.215:8443/amsportal/page/mg/newportal/main_frame.jsp',
+  ]) {
+    assert.equal(page.window.__cafeReturn.loginURL(original), 'https://cloudgametest2.migufun.com:18443/cybercafe-cms/#/testLogin');
+  }
+  assert.deepEqual(page.redirects, ['https://cloudgametest2.migufun.com:18443/cybercafe-cms/#/testLogin']);
+  assert.equal(page.window.__cafeReturn.read(), null, '改登录地址不能重新启动已停止的回跳任务');
+});
+
+
+test('4A 地址适配仅覆盖已知主机、端口与入口路径', () => {
+  for (const address of [
+    'https://172.25.45.216:8443/amsportal/page/mg/newportal/main_frame.jsp',
+    'https://172.25.45.217:8443/unrelated',
+    'https://172.25.45.217:9443/amsportal/page/mg/newportal/main_frame.jsp',
+    'https://example.com:8443/amsportal/page/mg/newportal/main_frame.jsp',
+  ]) {
+    const context = vm.createContext({ window: returnPage(projectPageUrl('newcms')).window });
+    vm.runInContext(adaptCmsLoginScript(`globalThis.address = "${address}";`), context);
+    assert.equal(context.address, address);
+  }
 });

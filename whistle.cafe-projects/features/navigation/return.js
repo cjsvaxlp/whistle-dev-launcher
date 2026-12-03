@@ -9,8 +9,9 @@
   const STORAGE_KEY = '__cafe_return_state';
   const PROJECT_COOKIE = 'cafe_project';
   const TTL = 15 * 60 * 1000;
-  const bootstrap = /\/(?:login(?:_4A)?|testLogin|freeLogin|amsportal|noPower|404|review|accountCenter|register|forgotPassword|changePhone|certification)(?:\/|$)/i;
+  const bootstrap = /\/(?:login(?:_4A)?|sonLogin|testLogin|freeLogin|amsportal|noPower|404|review|accountCenter|register|forgotPassword|changePhone|certification)(?:\/|$)/i;
   let state;
+  let explicitTarget = false;
   let previousName = window.name || '';
   let pushWrapper;
   let replaceWrapper;
@@ -26,7 +27,7 @@
       const url = new URL(value, ORIGIN);
       const match = /^\/cybercafe-([a-z0-9-]+)\//.exec(url.pathname);
       if (url.origin !== ORIGIN || url.username || url.password || !match) return null;
-      url.searchParams.delete(PARAM);
+      for (const key of [PARAM, '__cafe_project', '__cafe_open']) url.searchParams.delete(key);
       return { url: url.href, project: match[1] };
     } catch { return null; }
   }
@@ -50,6 +51,16 @@
   function read() {
     if (!state || Date.now() > state.expiresAt) return null;
     return targetOf(state.url);
+  }
+  function redirect(destination) {
+    if (!state || destination === location.href) return;
+    const count = Number.isSafeInteger(state.redirectCount) ? state.redirectCount : 0;
+    // Persist the budget across document reloads; the 15-minute TTL alone
+    // cannot prevent a fast redirect loop after a failed initialization.
+    if (count >= 6) { cancel(); return; }
+    state.redirectCount = count + 1;
+    save();
+    location.replace(destination);
   }
   function configuredTarget(project) {
     const value = window.__cafeLoginTargets?.[project];
@@ -99,6 +110,7 @@
     if (url.searchParams.has(PARAM)) {
       const target = targetOf(url.searchParams.get(PARAM));
       if (target) {
+        explicitTarget = true;
         state = { ...target, expiresAt: Date.now() + TTL, loginSeen: false, attempted: false };
         save();
       }
@@ -109,9 +121,15 @@
   if (location.pathname === '/cybercafe-power/') {
     // Only explicit tool metadata can activate login adaptation. A cookie or
     // ordinary referrer alone must not alter a normal business login.
+    const project = linkProject();
+    const configured = project && configuredTarget(project);
+    // A new explicit project choice takes precedence over a previous tab's
+    // pending return. An explicit deep-link return URL still has highest priority.
+    if (!explicitTarget && configured && state?.project !== project) {
+      state = { ...configured, expiresAt: Date.now() + TTL, loginSeen: false, attempted: false };
+      save();
+    }
     if (!state) {
-      const project = linkProject();
-      const configured = project && configuredTarget(project);
       if (configured) {
         state = { ...configured, expiresAt: Date.now() + TTL, loginSeen: false, attempted: false };
         save();
@@ -152,14 +170,28 @@
       if (cmsEntry && location.pathname === '/cybercafe-cms/' && !hasCmsSession()) {
         return new URL('/cybercafe-cms/#/testLogin', ORIGIN).href;
       }
-      if (!target || target.project !== 'newcms' || location.pathname !== '/cybercafe-newcms/') return fallback;
+      const newCmsEntry = target?.project === 'newcms'
+        || (!target && loginEntry.project === 'newcms');
+      if (!newCmsEntry || location.pathname !== '/cybercafe-newcms/') return fallback;
       // The business response handler still rejects expired sessions and
       // clears its own credentials. Only adapt its final login destination.
       return new URL('/cybercafe-cms/#/testLogin', ORIGIN).href;
     },
+    resumeAfterLogin() {
+      if (!read()) return false;
+      // Only portal.js calls this after a successful native login response.
+      // A genuine new login may resume the target; rejected routes alone may not.
+      if ((state.redirectCount || 0) >= 6) { cancel(); return false; }
+      state.returnAttempted = false;
+      state.attempted = false;
+      state.hubPortalRedirect = false;
+      state.loginSeen = true;
+      save();
+      return true;
+    },
     beginExchange(project) {
       const target = read();
-      if (!target || target.project !== project || state.attempted) return false;
+      if (!target || target.project !== project || state.attempted || state.returnAttempted) return false;
       state.attempted = true;
       state.loginSeen = true;
       save();
@@ -172,6 +204,9 @@
     const current = /^\/cybercafe-([a-z0-9-]+)\//.exec(location.pathname)?.[1];
     if (current && current !== target.project && current !== 'power' && !(current === 'cms' && target.project === 'newcms')) { cancel(); return; }
     const route = location.hash.slice(1).split('?')[0] || '/';
+    // One final business-page return per explicit tool entry. Keep the login
+    // adapter scoped, but leave rejected routes to the business router.
+    if (state.returnAttempted) return;
     if (current === 'cms' && target.project === 'newcms' && route === '/testLogin'
         && (state.handoff || state.attempted)) {
       state.handoff = false;
@@ -189,7 +224,7 @@
         && !state.attempted && !hasHubSession()) {
       state.hubPortalRedirect = true;
       save();
-      location.replace(new URL('/cybercafe-power/#/amsportal', ORIGIN).href);
+      redirect(new URL('/cybercafe-power/#/amsportal', ORIGIN).href);
       return;
     }
     // CMS / New CMS have their own login, but the unified SSO may land on the
@@ -201,7 +236,7 @@
       state.loginSeen = false;
       state.powerReturned = true;
       save();
-      location.replace(target.project === 'newcms' ? newCmsDestination(target) : target.url);
+      redirect(target.project === 'newcms' ? newCmsDestination(target) : target.url);
       return;
     }
     if (current === target.project && (current === 'cms' || current === 'newcms')
@@ -210,7 +245,7 @@
       if (!authenticated) {
         state.loginSeen = true;
         save();
-        location.replace(current === 'newcms' ? newCmsDestination(target) : new URL('/cybercafe-cms/#/testLogin', ORIGIN).href);
+        redirect(current === 'newcms' ? newCmsDestination(target) : new URL('/cybercafe-cms/#/testLogin', ORIGIN).href);
         return;
       }
     }
@@ -233,7 +268,7 @@
         state.cmsReturnAttempted = true;
         state.loginSeen = false;
         save();
-        location.replace(target.url);
+        redirect(target.url);
         return;
       }
       state.loginSeen = false;
@@ -241,8 +276,9 @@
       state.handoff = false;
       // Entry/login routes mean "this module"; do not bounce back from its first authorized page.
       if (targetRoute !== '/' && !bootstrap.test(targetRoute) && location.href !== target.url) {
+        state.returnAttempted = true;
         save();
-        location.replace(target.url);
+        redirect(target.url);
         return;
       }
       state.url = location.href;
@@ -252,7 +288,7 @@
       // New CMS session initialization instead of skipping straight to a business page.
       state.handoff = true;
       save();
-      location.replace(newCmsDestination(target));
+      redirect(newCmsDestination(target));
       return;
     } else if (!state.loginSeen && current === target.project) {
       // Follow normal in-module navigation, so a later login resumes the latest page.

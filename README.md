@@ -88,13 +88,15 @@ cargo fmt --manifest-path desktop/Cargo.toml --check
 cargo test --locked --manifest-path desktop/Cargo.toml
 ```
 
+分享文档位于 `docs/Cybercafe开发助手分享.md`，配图集中在 `docs/images/`；原理流程图统一使用 Mermaid。
+
 登录后落地页统一配置在 `whistle.cafe-projects/shared/config/login-targets.js`，例如：
 
 ```js
 store: '/cybercafe-store/#/merchant/store/list',
 ```
 
-登录回跳适配只在工具侧注入，保留业务校验与权限流程。CMS 和 NewCMS 的工具入口可复用同一测试域名下的登录：一端登录后，新打开或刷新的另一端页面在业务脚本启动前读取完整 CMS 凭证；已停留在工具登录页的标签页切回前台时，可通过原目标地址重新载入并复用登录，正在使用的业务页面和原生 Ticket 交换页不主动跳转；NewCMS 仍经过原有 `/noPower` 初始化与权限路由。`features/navigation/cms-session.js` 只处理这两个项目，以独立 localStorage 键短暂共享 token 和原始用户权限资料（15 分钟，不因读取续期），保留 CMS 原生 MenuList；缺少菜单时，仅由 CMS 原权限过滤函数按原始 oldRouteIds 生成，不复制 NewCMS 菜单、不合成权限、不修改接口结果、不操作已运行的 Vuex/Pinia；退出或业务清理登录态时撤销共享，防止旧标签页回写旧 token。普通业务标签页、其他域名与项目不启用这项适配。
+登录回跳适配只在工具侧注入，保留业务校验与权限流程。每次工具入口只自动返回最终业务目标一次，目标被拒绝后不反复拉回；登录和初始化跳转累计最多 6 次，计数跨页面刷新保留，达到上限后停止工具回跳，不清理业务登录数据。重新点击“打开项目页面”会创建新的回跳任务；原生登录接口确认重新登录成功后，也可继续原目标，累计次数上限不重置。CMS 和 NewCMS 的工具入口可复用同一测试域名下的登录：一端登录后，新打开或刷新的另一端页面在业务脚本启动前读取完整 CMS 凭证；已停留在工具登录页的标签页切回前台时，可通过原目标地址重新载入并复用登录，正在使用的业务页面和原生 Ticket 交换页不主动跳转；NewCMS 仍经过原有 `/noPower` 初始化与权限路由。`features/navigation/cms-session.js` 只处理这两个项目，以独立 localStorage 键短暂共享 token 和原始用户权限资料（15 分钟，不因读取续期），保留 CMS 原生 MenuList；缺少菜单时，仅由 CMS 原权限过滤函数按原始 oldRouteIds 生成，不复制 NewCMS 菜单、不合成权限、不修改接口结果、不操作已运行的 Vuex/Pinia；退出或业务清理登录态时撤销共享，防止旧标签页回写旧 token。普通业务标签页、其他域名与项目不启用这项适配。
 
 ### 安装包
 

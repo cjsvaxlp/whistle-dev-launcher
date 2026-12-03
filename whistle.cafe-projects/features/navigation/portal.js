@@ -53,6 +53,14 @@
       return url.origin === location.origin && url.pathname === PROFILE;
     } catch { return false; }
   }
+  function isLogin(value) {
+    try {
+      const url = new URL(typeof value === 'string' ? value : value?.url, location.href);
+      return url.origin === location.origin && (
+        /^\/cybercafe-ruiyun-api\/cmsapi\/loginCloud\/(?:loginIn|checkVerifyCodeLoginIn)$/.test(url.pathname)
+        || LOGIN.test(url.pathname));
+    } catch { return false; }
+  }
   function cleanup() {
     if (disposed) return;
     disposed = true;
@@ -114,7 +122,9 @@
   }
   function acceptLogin(status, body) {
     if (disposed || status < 200 || status >= 300) return;
-    if (body && typeof body.returnCode === 'string' && body.returnCode !== '000000') return;
+    if (body?.returnCode !== '000000' || !body.resultData?.token
+        || Number(body.resultData.forceChangePassword) === 1) return;
+    if (navigation.resumeAfterLogin?.() === false) return;
     loginReady = true;
     clearTimeout(profileTimer);
     schedule();
@@ -166,7 +176,7 @@
           acceptProfile(id, this.status, body);
         } catch { /* Unknown response format never triggers automatic navigation. */ }
       }, { once: true });
-    } else if (typeof url === 'string' && LOGIN.test(url)) {
+    } else if (isLogin(url)) {
       this.addEventListener('loadend', () => {
         try {
           const body = this.responseType === 'json' ? this.response : JSON.parse(this.responseText || 'null');
@@ -182,7 +192,7 @@
       const id = ++generation;
       profileReady = false;
       promise.then(response => response.clone().json().then(body => acceptProfile(id, response.status, body))).catch(() => {});
-    } else if (typeof args[0] === 'string' && LOGIN.test(args[0])) {
+    } else if (isLogin(args[0])) {
       promise.then(response => response.clone().json().then(body => acceptLogin(response.status, body)).catch(() => acceptLogin(response.status, null))).catch(() => {});
     }
     return promise;
