@@ -16,8 +16,7 @@
 #node-version-dialog #node-version-status:empty { display: none; }
 #node-version-dialog #node-version-status[data-kind="error"] { color: var(--text); border-left: 3px solid #d93d36; }
 #node-version-dialog #node-install-error { margin: 8px 0 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
-#node-version-dialog #node-install-error > summary { box-sizing: border-box; min-height: 40px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
-#node-version-dialog #node-install-error[open] > summary::before { transform: rotate(45deg); }
+#node-version-dialog #node-install-error > summary { box-sizing: border-box; min-height: 40px; padding: 6px 12px; cursor: pointer; }
 #node-version-dialog #node-install-error-copy { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; margin-left: auto; padding: 6px; border: 0; background: transparent; color: var(--secondary); }
 #node-version-dialog #node-install-error-copy svg { display: block; }
 #node-version-dialog #node-install-error-copy:hover { color: var(--accent); background: var(--subtle); }
@@ -26,6 +25,7 @@
 #node-installed-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 8px 16px; }
 #node-versions #node-installed-panel > .node-hint { margin-left: 16px; }
 .node-installed-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.node-installed-version { display: inline-flex; align-items: center; gap: 4px; }
 .node-version-delete { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 6px; border: 0; background: transparent; color: var(--secondary); }
 .node-version-delete svg { display: block; flex: none; }
 .node-version-delete:not(:disabled):hover { color: var(--danger, #d93d36); background: var(--subtle); }
