@@ -424,13 +424,13 @@ async function projectAction(action, pending) {
     if (snapshot?.workspace === workspace) actionErrors.set(project, { message: error.message, action });
     if (selected === project && snapshot?.workspace === workspace) setStatus(error.message, 'error');
   } finally {
-    await load();
     if (action === 'restart-service') {
       restartService.setAttribute('aria-busy', 'false');
     }
     pendingAction = '';
     busy = false;
     render();
+    await load();
   }
 }
 
@@ -533,6 +533,10 @@ document.querySelector('#issue-retry').addEventListener('click', () => {
   // 复用原操作入口，保留确认弹窗、安装提示和按钮的可用性判断。
   if (retryAction === 'stop') {
     if (!start.disabled) projectAction('stop', '正在停止本地服务…');
+    return;
+  }
+  if (retryAction === 'restart-service') {
+    if (!start.disabled) projectAction('restart-service', '正在重启本地服务…');
     return;
   }
   const control = { start, install, 'install-and-start': start, 'restart-service': restartService, takeover }[retryAction];

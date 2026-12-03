@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const { mkdtempSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
 const test = require('node:test');
 const {
   beginStartup, waitForService, failStartup, observeStartup, startupSnapshot, hasPendingStartup, clearStartup,
@@ -30,7 +31,7 @@ test('a failed install ends the attempt without waiting for a service', () => {
   clearStartup('install-failure');
 });
 
-test('a terminal process exit uses diagnostics from the current attempt', t => {
+test('a terminal process exit uses diagnostics from the current attempt', { timeout: 10000 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'cafe-launch-test-'));
   t.after(() => {
     clearStartup('early-exit');
@@ -41,11 +42,22 @@ test('a terminal process exit uses diagnostics from the current attempt', t => {
   writeFileSync(attempt.logFile, '[cafe-launch another-attempt exit 1]\n');
   waitForService(attempt);
   assert.equal(startupSnapshot('early-exit').stage, 'waiting');
-  const child = spawnSync(process.execPath, [
-    join(__dirname, '..', 'features/logs/run-log.cjs'), attempt.logFile,
-    process.execPath, '-e', 'console.error("Error: EADDRINUSE"); process.exitCode = 12',
-  ], { env: { ...process.env, CAFE_LAUNCH_ID: attempt.id }, encoding: 'utf8' });
-  assert.equal(child.status, 12);
+  const child = spawn(process.execPath, [require.resolve('../features/logs/session.cjs')], {
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+  });
+  t.after(() => child.kill());
+  await once(child, 'spawn');
+  const closed = new Promise(resolve => child.on('message', message => {
+    if (message.type === 'closed') resolve();
+  }));
+  child.send({ type: 'start', id: 1, file: attempt.logFile, command: process.execPath,
+    args: ['-e', 'console.error("Error: EADDRINUSE"); process.exitCode = 12'],
+    options: { cwd: dir, env: { ...process.env, CAFE_LAUNCH_ID: attempt.id } },
+  });
+  await closed;
+  const exited = once(child, 'exit');
+  child.send({ type: 'shutdown' });
+  await exited;
   assert.equal(startupSnapshot('early-exit').stage, 'failed');
   assert.match(startupSnapshot('early-exit').message, /端口被占用/);
 });
@@ -125,7 +137,13 @@ test('共享日志会话隔离项目日志、清空请求和服务进程组，�
   }
   const a = join(directory, '1.log');
   const b = join(directory, '2.log');
-  for (let i = 0; i < 100 && !readFileSync(b, 'utf8').includes('error-2'); i++) await delay(10);
+  // Spawn acknowledgements do not guarantee that either child's output has
+  // reached its log. Each process can be scheduled independently on CI.
+  for (const [file, id] of [[a, 1], [b, 2]]) {
+    const deadline = Date.now() + 3000;
+    while (!readFileSync(file, 'utf8').includes('error-' + id) && Date.now() < deadline) await delay(10);
+    assert.match(readFileSync(file, 'utf8'), new RegExp('error-' + id), `项目 ${id} 的日志未就绪`);
+  }
   assert.match(readFileSync(a, 'utf8'), /project-1/);
   assert.doesNotMatch(readFileSync(a, 'utf8'), /project-2/);
   const request = a + '.clear-' + session.pid;

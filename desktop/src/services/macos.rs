@@ -204,6 +204,7 @@ pub fn start() -> Result<Status, String> {
         ensure_plugin(&contents, &executable, &path)?;
     }
     let output = command
+        .env("CAFE_DESKTOP_OWNER", super::desktop_owner())
         .current_dir(working_directory)
         .env("PATH", path)
         .output()
@@ -238,6 +239,10 @@ pub fn stop_owned() -> Result<(), String> { stop_managed(true).map(|_| ()) }
 
 fn stop_managed(only_owned: bool) -> Result<Status, String> {
     let mut owned = OWNED_WHISTLE.lock().expect("Whistle lifecycle lock");
+    super::process_tree::finish_pending()?;
+    // A tool-requested restart inherits this session marker but gets a new PID.
+    // Never adopt an externally started daemon merely because it uses port 8899.
+    if super::owns_current_whistle() { *owned = listener_pid(); }
     let Some(pid) = *owned else {
         if only_owned { return Ok(status()); }
         return if status() == Status::Offline {
@@ -255,20 +260,9 @@ fn stop_managed(only_owned: bool) -> Result<Status, String> {
             Err("Whistle 实例已变更，请在原启动位置停止。".into())
         };
     }
-    let output = Command::new("/bin/kill")
-        .arg("-TERM")
-        .arg(pid.to_string())
-        .output()
-        .map_err(|error| format!("停止 Whistle 失败：{error}"))?;
-    error_output(output, "停止 Whistle 失败")?;
-    for _ in 0..20 {
-        if listener_pid() != Some(pid) {
-            *owned = None;
-            return Ok(status());
-        }
-        thread::sleep(Duration::from_millis(100));
-    }
-    Err("Whistle 尚未停止，请稍后重试。".into())
+    super::process_tree::stop(pid)?;
+    *owned = None;
+    Ok(status())
 }
 
 pub fn open_browser_url(url: &str) -> Result<(), String> {
@@ -308,46 +302,8 @@ fn project_error(code: u16, data: &serde_json::Value) -> String {
 }
 
 pub fn stop_project_services() -> Result<(), String> {
-    if status() == Status::Offline {
-        return Ok(());
-    }
-    let (code, data) = project_request("api/token", None)?;
-    if code != 200 {
-        return Err(project_error(code, &data));
-    }
-    let token = data["token"].as_str().ok_or("无法获取停止服务的操作令牌。")?;
-    let (code, data) = project_request("api/stop-all", Some(token))?;
-    if code == 200 {
-        return Ok(());
-    }
-    if code != 404 {
-        return Err(project_error(code, &data));
-    }
-
-    // Older plugin bundles expose per-project stop routes only.
-    let (code, data) = project_request("api/projects", None)?;
-    if code != 200 {
-        return Err(project_error(code, &data));
-    }
-    let projects = data["projects"].as_array().ok_or("无法读取待停止的项目列表。")?;
-    if projects.iter().any(|project| project["installing"] == true || project["launching"] == true) {
-        return Err("旧版插件仍有启动或安装任务，请等待任务结束后关闭，或更新应用并重启 Whistle。".into());
-    }
-    let mut errors = Vec::new();
-    for project in projects {
-        if project["active"] != true && project["unmatched"].is_null() {
-            continue;
-        }
-        let name = project["name"].as_str().ok_or("项目名称无效。")?;
-        if name.is_empty() || !name.bytes().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == b'-') {
-            return Err("项目名称无效，已取消停止。".into());
-        }
-        let (code, data) = project_request(&format!("api/stop/{name}"), Some(token))?;
-        if code != 200 {
-            errors.push(format!("{name}：{}", project_error(code, &data)));
-        }
-    }
-    if errors.is_empty() { Ok(()) } else { Err(errors.join("；")) }
+    if status() != Status::Offline { request("api/stop-all", true)?; }
+    Ok(())
 }
 
 pub(super) fn request(route: &str, post: bool) -> Result<serde_json::Value, String> {

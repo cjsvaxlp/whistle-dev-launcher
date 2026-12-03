@@ -7,6 +7,28 @@ static EXITING: AtomicBool = AtomicBool::new(false);
 static EXIT_READY: AtomicBool = AtomicBool::new(false);
 static OPERATIONS: Mutex<()> = Mutex::new(());
 
+#[cfg(target_os = "macos")]
+static MAC_APP: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "macos")]
+pub fn install_system_quit(app: &AppHandle) -> Result<(), String> {
+    extern "C" { fn cybercafe_install_quit_handler() -> bool; }
+    MAC_APP.set(app.clone()).map_err(|_| "系统退出处理已初始化".to_string())?;
+    // Setup runs on the AppKit main thread after Tao has installed its delegate.
+    if unsafe { cybercafe_install_quit_handler() } { Ok(()) }
+    else { Err("无法注册 macOS 系统退出处理".into()) }
+}
+
+#[cfg(target_os = "macos")]
+#[no_mangle]
+extern "C" fn cybercafe_exit_ready() -> bool { exit_ready() }
+
+#[cfg(target_os = "macos")]
+#[no_mangle]
+extern "C" fn cybercafe_request_exit() {
+    if let Some(app) = MAC_APP.get() { request_exit(app); }
+}
+
 pub fn is_exiting() -> bool { EXITING.load(Ordering::Acquire) }
 pub fn exit_ready() -> bool { EXIT_READY.load(Ordering::Acquire) }
 pub fn operation_lock() -> MutexGuard<'static, ()> {

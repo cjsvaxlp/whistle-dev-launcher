@@ -237,12 +237,20 @@ async function stopLaunchedServices(workspace, project) {
   // worker explicitly after stop-all instead of waiting for the plugin to exit.
   if (workspace === undefined && logSession && !launched.size && !pendingLaunches.size) {
     const session = logSession;
-    const closed = once(session, 'close');
-    if (session.connected) session.disconnect();
-    await Promise.race([
-      closed,
-      delay(5000, undefined, { ref: false }).then(() => { throw new Error('日志会话尚未退出，请稍后重试。'); }),
-    ]);
+    const exited = session.exitCode != null || session.signalCode != null
+      ? Promise.resolve() : once(session, 'exit');
+    // Confirm process termination rather than waiting indefinitely for IPC/stdio
+    // close events. All registered services and their descendants are gone here.
+    if (session.connected) session.send({ type: 'shutdown' }, () => {});
+    const wait = ms => Promise.race([exited.then(() => true), delay(ms, false, { ref: false })]);
+    if (!await wait(5000)) {
+      session.kill('SIGTERM');
+      if (!await wait(2000)) {
+        session.kill('SIGKILL');
+        if (!await wait(2000)) throw new Error('日志会话进程未能终止，请重试退出。');
+      }
+    }
+    if (logSession === session) logSession = null;
   }
   return [...new Set(targets.map(([, record]) => record.project))];
 }

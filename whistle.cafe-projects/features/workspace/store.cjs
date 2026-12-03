@@ -18,15 +18,11 @@ function isLocalProxyEnabled() {
 }
 
 function readWorkspace() {
-  const files = [workspaceFile];
-  if (!process.env.CAFE_STATE_DIR) files.push(join(homedir(), '.cache/cafe-tools/workspace'));
-  for (const file of files) {
-    try {
-      const saved = readFileSync(file, 'utf8').trim();
-      if (saved) return saved;
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-    }
+  try {
+    const saved = readFileSync(workspaceFile, 'utf8').trim();
+    if (saved) return saved;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
   }
   const configured = process.env.CAFE_WORKSPACE ? resolve(process.env.CAFE_WORKSPACE) : '';
   if (configured) return configured;

@@ -182,6 +182,30 @@ test('停止失败后的重试沿用直接停止，不增加确认；安装后�
   assert.deepEqual(actions, ['stop', 'start']);
 });
 
+test('服务失败后刷新未返回也释放操作锁，隐藏重启按钮不阻止重试', async () => {
+  let finishRefresh;
+  const { context, nodes } = harness('../features/projects/client.mjs', {
+    post: async () => { throw new Error('停止超时'); },
+  });
+  context.refresh = () => new Promise(resolve => { finishRefresh = resolve; });
+  vm.runInContext("selected='hub'; snapshot={workspace:'/work'}; render=()=>{}; load=refresh;", context);
+  const action = context.projectAction('restart-service', '重启中');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(vm.runInContext('busy', context), false);
+  assert.equal(vm.runInContext('pendingAction', context), '');
+  finishRefresh();
+  await action;
+  const actions = [];
+  context.record = action => actions.push(action);
+  vm.runInContext("projectAction=action=>record(action); retryAction='restart-service';", context);
+  nodes.get('#restart-service').hidden = true;
+  await nodes.get('#issue-retry').click();
+  assert.deepEqual(actions, ['restart-service']);
+  nodes.get('#start').disabled = true;
+  await nodes.get('#issue-retry').click();
+  assert.equal(actions.length, 1);
+});
+
 test('并发体检复用请求，手动打开的体检不被自动关闭', async () => {
   let resolve;
   let reads = 0;

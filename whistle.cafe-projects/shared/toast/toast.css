@@ -1,4 +1,12 @@
+@property --toast-border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
 .error-toast {
+  --toast-flow-color: rgb(255 69 58 / 30%);
+  --toast-flow-highlight: #ff453a;
   position: fixed;
   margin: 0;
   right: auto;
@@ -28,6 +36,31 @@
   pointer-events: none;
 }
 .error-toast[hidden] { display: none; }
+.error-toast::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--toast-border-angle),
+    transparent 0deg 180deg,
+    var(--toast-flow-color) 225deg,
+    var(--toast-flow-highlight) 270deg,
+    var(--toast-flow-color) 315deg,
+    transparent 360deg);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: toast-border-flow 2s linear infinite;
+  pointer-events: none;
+}
+@keyframes toast-border-flow {
+  to { --toast-border-angle: 360deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .error-toast::after { animation: none; }
+}
 .error-toast::before {
   content: "";
   flex: 0 0 20px;
@@ -55,6 +88,8 @@
 }
 
 .error-toast[data-kind="info"] {
+  --toast-flow-color: rgb(0 122 255 / 30%);
+  --toast-flow-highlight: #007aff;
   font-size: 14px;
   line-height: 22px;
 }

@@ -17,6 +17,7 @@ const { getRule, restartWhistle } = require('../features/whistle/server.cjs');
 const { renderHtml } = require('./templates.cjs');
 
 const panelAssets = new Map([
+  ["/shared/icons/logo.png", ["../desktop/icons/icon.png", "image/png"]],
   ["/shared/http/connection-state.mjs", ["shared/http/connection-state.mjs", "text/javascript; charset=utf-8"]],
   ["/shared/dialog/style.css", ["shared/dialog/style.css", "text/css; charset=utf-8"]],
   ["/features/doctor/dialog.css", ["features/doctor/dialog.css", "text/css; charset=utf-8"]],
@@ -66,6 +67,10 @@ function readPanel(name) {
 function servePanel(response, path) {
   const [file, type] = panelAssets.get(path);
   try {
+    if (type === 'image/png') {
+      response.setHeader('Content-Type', type);
+      return response.end(readFileSync(join(pluginDir, file)));
+    }
     const source = readPanel(file);
     const data = type.startsWith('text/html') ? renderHtml(source, readPanel) : source;
     response.setHeader('Content-Type', type);
@@ -88,7 +93,7 @@ async function handle(request, response) {
   if (request.method === 'GET') {
     if (panelAssets.has(path)) return servePanel(response, path);
     if (path === '/api/proxy-mode') return json(response, 200, modeSnapshot());
-    if (path === '/api/token') return json(response, 200, { token });
+    if (path === '/api/token') return json(response, 200, { token, desktopOwner: process.env.CAFE_DESKTOP_OWNER || null });
     if (path === '/api/workspaces') return json(response, 200, await workspaceOverview());
     if (path === '/api/projects') {
       try {

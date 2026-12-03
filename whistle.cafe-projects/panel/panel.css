@@ -86,10 +86,15 @@ header {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-weight: 600;
   font-size: 15px;
   white-space: nowrap;
 }
+
+.brand-logo { display: block; flex: none; width: 24px; height: 24px; object-fit: contain; }
 
 .sync {
   color: var(--muted);
