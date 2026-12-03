@@ -40,26 +40,27 @@ def collect(destination, platform):
     target = destination / plugin.name
     target.mkdir(parents=True, exist_ok=True)
     terser = resolve_terser()
-    for source in sorted(plugin.rglob("*")):
-        relative = source.relative_to(plugin)
-        if not source.is_file() or any(part in {"test", "node_modules"} for part in relative.parts):
-            continue
-        if source.suffix not in {".cjs", ".mjs", ".js", ".html", ".css", ".svg"} and relative not in {Path("package.json"), Path("features/cleanup/generated.json"), Path("features/navigation/cms-login-replacements.json")}:
-            continue
-        output = target / relative
-        output.parent.mkdir(parents=True, exist_ok=True)
-        if source.suffix in {".cjs", ".mjs", ".js"}:
-            if terser:
-                args = ["node", terser, str(source), "--compress", "--mangle",
-                        "--comments", "false", "--output", str(output)]
-                if source.suffix == ".mjs":
-                    args.append("--module")
-                subprocess.run(args, check=True)
+    for runtime in [plugin, REPOSITORY / "business"]:
+        for source in sorted(runtime.rglob("*")):
+            relative = source.relative_to(runtime)
+            if not source.is_file() or any(part in {"test", "node_modules"} for part in relative.parts):
+                continue
+            if not (runtime.name == "business" and source.suffix == ".json") and source.suffix not in {".cjs", ".mjs", ".js", ".html", ".css", ".svg"} and relative not in {Path("package.json"), Path("features/cleanup/generated.json")}:
+                continue
+            output = destination / runtime.name / relative
+            output.parent.mkdir(parents=True, exist_ok=True)
+            if source.suffix in {".cjs", ".mjs", ".js"}:
+                if terser:
+                    args = ["node", terser, str(source), "--compress", "--mangle",
+                            "--comments", "false", "--output", str(output)]
+                    if source.suffix == ".mjs":
+                        args.append("--module")
+                    subprocess.run(args, check=True)
+                else:
+                    shutil.copy2(source, output)
+                subprocess.run(["node", "--check", str(output)], check=True)
             else:
                 shutil.copy2(source, output)
-            subprocess.run(["node", "--check", str(output)], check=True)
-        else:
-            shutil.copy2(source, output)
     icon = destination / "desktop/icons/icon.png"
     icon.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(REPOSITORY / "desktop/icons/icon.png", icon)

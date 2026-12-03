@@ -2,6 +2,7 @@
 // receives the local-forwarding marker. This is diagnostic state, not authorization.
 const reports = new Map();
 const { confirmationMaxAge: MAX_AGE } = require('../badge/timing.js');
+const { config, prefixOf } = require('../../../business/config.cjs');
 const identity = (project, local) => `${project}-${local.port}-${local.pid || 0}`;
 function browserStatus(state, project, now = Date.now()) {
   const report = reports.get(project);
@@ -18,8 +19,7 @@ function recordBrowserReport(state, query, referer, now = Date.now()) {
   if (!local || !state.proxyEnabled || !Number.isFinite(age) || age < 0 || age > 30000) return false;
   try {
     const source = new URL(referer);
-    if (source.origin !== 'https://cloudgametest2.migufun.com:18443'
-      || !source.pathname.startsWith(`/cybercafe-${project}/`)) return false;
+    if (source.origin !== config.origin || !source.pathname.startsWith(prefixOf(project))) return false;
   } catch { return false; }
   const proof = query.get('proof');
   if (proof !== identity(project, local) || query.get('since') !== local.since
