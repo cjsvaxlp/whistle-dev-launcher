@@ -44,6 +44,33 @@ function harness(file, extra = {}) {
   return { context, nodes, document, values };
 }
 
+test('终端流光减速复用同一动画，到最低速度后不切换或重置', () => {
+  let nextFrame, creations = 0;
+  const rates = [];
+  const flow = { playState: 'running', updatePlaybackRate(rate) { rates.push(rate); }, cancel() {}, pause() {}, play() {} };
+  const { context, nodes } = harness('../features/terminal/embedded.mjs', {
+    window: { matchMedia: () => ({ matches: false, addEventListener() {} }) },
+    requestAnimationFrame(callback) { nextFrame = callback; return 1; },
+    cancelAnimationFrame() { nextFrame = undefined; },
+  });
+  nodes.get('#project-page').hidden = false;
+  nodes.get('#inline-terminal').animate = () => { creations++; return flow; };
+  context.showTerminal('hub', true, 'starting');
+  context.showTerminal('hub', true, 'running');
+  for (const time of [0, 3000, 6000, 9000, 12000]) {
+    const callback = nextFrame;
+    nextFrame = undefined;
+    callback(time);
+  }
+  assert.equal(creations, 1);
+  assert.ok(Math.abs(rates.at(-1) - 1 / 3) < 1e-10);
+  assert.equal(nextFrame, undefined);
+  const count = rates.length;
+  context.showTerminal('hub', true, 'running');
+  assert.equal(creations, 1);
+  assert.equal(rates.length, count);
+});
+
 test('只看收藏的勾选和取消在重新打开面板后恢复', () => {
   const values = new Map();
   const localStorage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };

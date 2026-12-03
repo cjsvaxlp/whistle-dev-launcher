@@ -4,6 +4,51 @@ const projectPage = document.querySelector('#project-page');
 let current = '';
 let pendingProject = '';
 let workspace = '';
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let flow;
+let flowFrame;
+let flowState;
+let slowingFor = 0;
+let lastFlowTime;
+
+function slowFlow(time) {
+  flowFrame = undefined;
+  if (!flow || flow.playState === 'paused') return;
+  if (lastFlowTime !== undefined) slowingFor += time - lastFlowTime;
+  lastFlowTime = time;
+  // Change only playback speed: the same animation keeps its current angle.
+  flow.updatePlaybackRate(1 - (2 / 3) * Math.min(slowingFor / 12000, 1));
+  if (slowingFor < 12000) flowFrame = requestAnimationFrame(slowFlow);
+}
+
+function updateFlow() {
+  const state = container.dataset.state;
+  cancelAnimationFrame(flowFrame);
+  flowFrame = undefined;
+  lastFlowTime = undefined;
+  if (container.hidden || !['starting', 'running'].includes(state) || reducedMotion.matches) {
+    flow?.cancel();
+    flow = undefined;
+    flowState = undefined;
+    return;
+  }
+  if (!flow) {
+    flow = container.animate([
+      { '--terminal-border-angle': '0deg' },
+      { '--terminal-border-angle': '360deg' },
+    ], { duration: 4000, iterations: Infinity, easing: 'linear' });
+  }
+  if (flowState !== state) {
+    slowingFor = 0;
+    flow.updatePlaybackRate(1);
+    flowState = state;
+  }
+  if (document.hidden) flow.pause();
+  else {
+    if (flow.playState === 'paused') flow.play();
+    if (state === 'running' && slowingFor < 12000) flowFrame = requestAnimationFrame(slowFlow);
+  }
+}
 document.addEventListener('cafe-projects-updated', event => {
   if (workspace !== event.detail.workspace) {
     workspace = event.detail.workspace || '';
@@ -35,9 +80,11 @@ export function showTerminal(project, visible, state) {
     if (current) frame.removeAttribute('src');
     current = '';
     pendingProject = '';
+    updateFlow();
     return;
   }
   container.hidden = false;
+  updateFlow();
   if (projectPage?.hidden) {
     pendingProject = project;
     return;
@@ -52,7 +99,8 @@ export function focusTerminal(project) {
 }
 
 function updateMotion() {
-  container.dataset.motion = document.hidden ? 'paused' : 'running';
+  updateFlow();
 }
 document.addEventListener('visibilitychange', updateMotion);
+reducedMotion.addEventListener('change', updateMotion);
 updateMotion();

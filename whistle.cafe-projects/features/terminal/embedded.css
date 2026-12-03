@@ -47,30 +47,6 @@
       #35d9ec 340deg,
       #c7fbff 350deg,
       var(--border) 360deg) border-box;
-  animation: terminal-border-flow 4s linear infinite;
-}
-.inline-terminal[data-state="running"] {
-  /* Ease from the startup speed to one rotation every 12 seconds. */
-  animation:
-    terminal-border-settle 12s cubic-bezier(.333333, .5, .666667, .833333) 1,
-    terminal-border-flow 12s linear 12s infinite;
-}
-@keyframes terminal-border-settle {
-  from { --terminal-border-angle: 0deg; }
-  to { --terminal-border-angle: 720deg; }
-}
-@keyframes terminal-border-flow {
-  from { --terminal-border-angle: 0deg; }
-  to { --terminal-border-angle: 360deg; }
-}
-.inline-terminal[data-motion="paused"] {
-  animation-play-state: paused;
-}
-.inline-terminal[hidden] {
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .inline-terminal:is([data-state="starting"], [data-state="running"]) { animation: none; }
 }
 @media (prefers-color-scheme: dark) {
   .inline-terminal[data-state="failed"] { border-color: #85504f; }
