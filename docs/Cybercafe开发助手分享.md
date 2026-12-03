@@ -1,4 +1,4 @@
-# Cybercafe 开发助手：一次登录，调试多个项目
+# Cybercafe 开发助手
 
 > Cybercafe 开发助手是一个面向云网吧前端项目的桌面调试工具，支持 macOS 和 Windows。它把项目启动、代理规则同步、日志查看和 Node 版本管理集中到一起。
 >
