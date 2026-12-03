@@ -86,6 +86,9 @@ export function bindNodeVersions() {
       projectBusy = Boolean(info?.installing || info?.launching || ['installing', 'starting', 'waiting'].includes(info?.startup?.stage));
       if (valid !== project || event.detail.workspace !== workspace) {
         project = valid; workspace = event.detail.workspace; revision++;
+        document.querySelector('#node-dialog-project').textContent = project ? 'cybercafe-' + project : '当前项目';
+        document.querySelector('#node-dialog-version').textContent = '正在读取…';
+        document.querySelector('#node-dialog-requirements').textContent = '正在读取…';
         errorDetails.hidden = true; errorText.textContent = '';
         savedChoice = ''; managerInstalled = false; method.value = 'matched';
         projectRuntime.hidden = !project;
@@ -125,6 +128,7 @@ export function bindNodeVersions() {
     if (action && projectBusy) { showInfo('当前项目已有任务正在执行，请等待任务结束。'); return; }
     const startedAt = Date.now();
     busy = true; refreshing = !action; controls();
+    status.dataset.kind = '';
     if (action) { errorDetails.hidden = true; errorText.textContent = ''; }
     try {
       if (action === 'save') {
@@ -149,7 +153,8 @@ export function bindNodeVersions() {
           projectBusy = true;
           loadedRevision = -1;
           installationStage = 'installing';
-          status.textContent = data.message; showInfo(data.message);
+          status.dataset.kind = 'success';
+        status.textContent = data.message; showInfo(data.message);
           document.dispatchEvent(new CustomEvent('cafe-node-dependencies-installing', { detail: { project: target, workspace: targetWorkspace } }));
         }
         return;
@@ -167,6 +172,7 @@ export function bindNodeVersions() {
       if (action) {
         if (action === 'save') savedChoice = select.value;
         else { loadedRevision = -1; document.querySelector('#node-install-panel').open = false; }
+        status.dataset.kind = 'success';
         status.textContent = data.message; showInfo(data.message);
       }
       else {
@@ -187,9 +193,11 @@ export function bindNodeVersions() {
         }
         if (data.selected && !data.versions.some(item => item.version === data.selected)) select.append(new Option(data.selected + '（已不存在）', data.selected));
         select.value = data.selected;
-        status.textContent = data.installed ? '项目要求：' + (data.requirements.join(' 且 ') || '未声明') : '未检测到 nvm，仍可使用兼容的本机 Node；不会自动安装 nvm。';
+        document.querySelector('#node-dialog-version').textContent = data.effectiveVersion ? data.effectiveVersion + (data.selected ? '' : '（自动匹配）') : '暂不可用';
+        document.querySelector('#node-dialog-requirements').textContent = data.requirements.join(' 且 ') || '未声明';
+        status.textContent = data.runtimeError || (data.installed ? '' : '未检测到 nvm，可先使用兼容的本机 Node。');
       }
-    } catch (error) { if (isExpectedConnectionError(error)) return; if (current === revision) { status.textContent = error.message || '操作未完成，请重试。'; if (error.details) { errorText.textContent = error.details; errorDetails.hidden = false; errorDetails.open = true; } if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试。'; showError(error.message); } }
+    } catch (error) { if (isExpectedConnectionError(error)) return; if (current === revision) { status.dataset.kind = 'error'; status.textContent = error.message || '操作未完成，请重试。'; if (error.details) { errorText.textContent = error.details; errorDetails.hidden = false; errorDetails.open = false; } if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试。'; showError(error.details ? 'Node 安装失败，请查看弹窗中的失败详情。' : error.message); } }
     finally {
       // Keep a fast local refresh visible for one rotation.
       if (animate) await new Promise(resolve => setTimeout(resolve, Math.max(0, 800 - (Date.now() - startedAt))));
