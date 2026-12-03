@@ -6,3 +6,7 @@
 #node-version-dialog #node-versions > summary .node-heading { font-size: 13px; }
 #node-version-dialog #node-version-status { margin: 12px 0; padding: 8px 12px; }
 #node-version-dialog .node-install-group { margin-top: 12px; padding-top: 12px; }
+
+#node-install-error { margin: 12px 0; padding: 12px; border: 1px solid var(--border, #8886); border-radius: 10px; }
+#node-install-error > summary { cursor: pointer; font-weight: 600; }
+#node-install-error-text { max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; user-select: text; }

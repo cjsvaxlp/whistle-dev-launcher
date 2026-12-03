@@ -8,6 +8,30 @@ const store = require('./store.cjs');
 const catalog = require('./catalog.cjs');
 const run = promisify(execFile);
 let installing = false;
+function installationError(error) {
+  if (error.incomplete) return error.message;
+  if (error.code === 'ENOENT') return '找不到安装命令，请确认 nvm 或 Windows winget 已安装，并重新打开工具。';
+  if (!error.cmd) return error.message;
+  // nvm-windows also reports failures on stdout; do not discard the actual cause.
+  const output = [error.stderr, error.stdout].filter(Boolean).join('\n').replace(/\x1b\[[0-9;]*m/g, '').trim();
+  if (/access.*denied|permission denied|拒绝访问|权限不足/i.test(output)) return 'Node 安装失败：nvm 安装目录没有写入权限，请检查该目录权限后重试。';
+  if (/settings\.txt/i.test(output) && /not found|cannot find|找不到|no such/i.test(output)) return 'Node 安装失败：nvm 配置文件 settings.txt 缺失，请修复 nvm 安装后重试。';
+  if (error.killed || error.code === 'ETIMEDOUT') return 'Node 安装超时，请检查下载网络和 nvm 镜像配置后重试。';
+  const detail = output.split(/[\r\n]+/).map(line => line.trim()).filter(Boolean).slice(-3).join('；').replace(/https?:\/\/[^\s;；]+/g, '[下载地址]').slice(0, 320);
+  return 'Node 安装失败：' + (detail || '安装命令退出（' + (error.code ?? '未知状态') + '）') + '。项目版本未修改。';
+}
+function installationDetails(error) {
+  if (!error.cmd) return '';
+  const clean = value => String(value || '').replace(/\x1b\[[0-9;]*m/g, '')
+    .replace(/https?:\/\/[^\s]+/g, '[下载地址]').slice(0, 12000);
+  return [
+    '系统：' + process.platform,
+    '命令：' + clean(error.cmd),
+    '退出码：' + (error.code ?? '未知') + (error.signal ? '；信号：' + error.signal : ''),
+    '标准输出：\n' + (clean(error.stdout) || '无'),
+    '错误输出：\n' + (clean(error.stderr) || '无'),
+  ].join('\n\n');
+}
 async function handle(request, response, url) {
   if (request.method !== 'GET' && !authorized(request)) return json(response, 403, { message: '请从本机面板操作。' });
   const project = url.searchParams.get('project');
@@ -70,7 +94,11 @@ async function handle(request, response, url) {
           // Some nvm-windows failures only print an error and exit successfully.
           if (!store.versions().some(item => item.source === 'nvm' && item.version === 'v' + version)) {
             console.error('[node-versions]', result.stderr || result.stdout || 'nvm did not install the requested version');
-            throw new Error('未检测到安装完成的 Node v' + version + '，未修改项目版本。请检查 nvm 配置、下载网络和安装权限后重试。');
+            const error = new Error('未检测到安装完成的 Node v' + version + '，未修改项目版本。请检查 nvm 配置、下载网络和安装权限后重试。');
+            error.cmd = store.manager() + ' install ' + version;
+            error.stdout = result.stdout; error.stderr = result.stderr; error.code = 0;
+            error.incomplete = true;
+            throw error;
           }
         }
         // --no-use belongs to loading nvm.sh, not to `nvm install`.
@@ -90,10 +118,9 @@ async function handle(request, response, url) {
     store.save(directory, choice);
     json(response, 200, { message: '已保存，下次启动生效。运行中的服务保持不变。' });
   } catch (error) {
-    const message = error.code === 'ENOENT' ? '找不到安装命令，请确认 nvm 或 Windows winget 已安装，并重新打开工具。'
-      : error.cmd ? '安装命令执行失败，请检查网络、磁盘空间和安装权限后重试。' : error.message;
-    if (error.cmd) console.error('[node-versions]', error.stderr || error.message);
-    json(response, 400, { message });
+    const message = installationError(error);
+    if (error.cmd) console.error('[node-versions]', error.stderr || error.stdout || error.message);
+    json(response, 400, { message, details: installationDetails(error) });
   }
 }
-module.exports = { handle };
+module.exports = { handle, installationError, installationDetails };

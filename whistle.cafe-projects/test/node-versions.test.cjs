@@ -159,3 +159,22 @@ nvm() {
     } finally { fs.rmSync(directory, { recursive: true, force: true }); }
   });
 }
+
+
+test('installation failures retain nvm stdout and distinguish configuration, permissions and timeouts', () => {
+  const context = vm.createContext({ module: { exports: {} }, process: { platform: 'win32' }, require: name => {
+    if (name === './store.cjs' || name === './catalog.cjs') return {};
+    if (name.startsWith('../') || name.startsWith('../../')) return {};
+    return require(name);
+  } });
+  vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/server.cjs'), 'utf8'), context);
+  const message = context.module.exports.installationError;
+  const details = context.module.exports.installationDetails({ cmd: 'nvm.exe install 20.19.0', code: 1, stdout: 'download failed https://user:secret@example.test/file', stderr: 'archive missing' });
+  assert.match(details, /20.19.0/); assert.match(details, /退出码：1/); assert.match(details, /archive missing/); assert.ok(!details.includes('secret'));
+  assert.match(message({ cmd: 'nvm install', stdout: 'error installing 20.12.2: npm archive not found', code: 1 }), /npm archive not found/);
+  assert.match(message({ cmd: 'nvm install', stdout: 'open settings.txt: The system cannot find the file specified', code: 1 }), /配置文件 settings.txt 缺失/);
+  assert.match(message({ cmd: 'nvm install', stderr: 'Access is denied', code: 1 }), /没有写入权限/);
+  assert.match(message({ cmd: 'nvm install', killed: true }), /超时/);
+  assert.match(message({ cmd: 'nvm install', code: 1 }), /退出（1）/);
+  assert.ok(!message({ cmd: 'nvm install', stdout: 'download https://name:secret@example.test/archive failed' }).includes('secret'));
+});
