@@ -27,6 +27,9 @@
   const originalFetch = window.fetch;
   let profileReady = false;
   let loginReady = false;
+  let sessionReady = false;
+  let profileBlocked = false;
+  let nativeProfilePending = 0;
   let generation = 0;
   let profileTimer;
   let profilePolls = 0;
@@ -41,7 +44,7 @@
   let observer;
 
   function loggedIn() {
-    return profileReady || loginReady;
+    return !profileBlocked && nativeProfilePending === 0 && (profileReady || loginReady || sessionReady);
   }
   function matchesEntry(button, project) {
     const names = labels[project];
@@ -51,6 +54,13 @@
     try {
       const url = new URL(typeof value === 'string' ? value : value?.url, location.href);
       return url.origin === location.origin && url.pathname === PROFILE;
+    } catch { return false; }
+  }
+  function isSessionCheck(value) {
+    try {
+      const url = new URL(typeof value === 'string' ? value : value?.url, location.href);
+      return url.origin === location.origin
+        && url.pathname === '/cybercafe-ruiyun-api/publicapi/checkTokenCloud';
     } catch { return false; }
   }
   function isLogin(value) {
@@ -116,9 +126,18 @@
   }
   function acceptProfile(id, status, body) {
     if (disposed || id !== generation) return;
+    if (body?.returnCode === '000000') profileBlocked = Number(body.resultData?.forceChangePassword) === 1;
+    if (body?.returnCode === '070008') { sessionReady = false; loginReady = false; }
     profileReady = status >= 200 && status < 300 && body?.returnCode === '000000'
       && body.resultData != null && Number(body.resultData.forceChangePassword) !== 1;
     if (profileReady) { clearTimeout(profileTimer); schedule(); }
+  }
+  function acceptSessionCheck(status, body) {
+    if (disposed || status < 200 || status >= 300 || body?.returnCode !== '000000') return;
+    // The native auto-login has verified its existing token. Do not require a
+    // newly issued token: checkTokenCloud does not return one.
+    sessionReady = true;
+    schedule();
   }
   function acceptLogin(status, body) {
     if (disposed || status < 200 || status >= 300) return;
@@ -168,19 +187,22 @@
   function openWrapper(method, url, ...rest) {
     const result = originalOpen.call(this, method, url, ...rest);
     if (isProfile(url)) {
+      nativeProfilePending++;
       const id = ++generation;
       profileReady = false;
       this.addEventListener('loadend', () => {
+        nativeProfilePending = Math.max(0, nativeProfilePending - 1);
         try {
           const body = this.responseType === 'json' ? this.response : JSON.parse(this.responseText);
           acceptProfile(id, this.status, body);
         } catch { /* Unknown response format never triggers automatic navigation. */ }
       }, { once: true });
-    } else if (isLogin(url)) {
+    } else if (isSessionCheck(url) || isLogin(url)) {
       this.addEventListener('loadend', () => {
         try {
           const body = this.responseType === 'json' ? this.response : JSON.parse(this.responseText || 'null');
-          acceptLogin(this.status, body);
+          if (isSessionCheck(url)) acceptSessionCheck(this.status, body);
+          else acceptLogin(this.status, body);
         } catch { acceptLogin(this.status, null); }
       }, { once: true });
     }
@@ -189,9 +211,18 @@
   function fetchWrapper(...args) {
     const promise = originalFetch.apply(this, args);
     if (isProfile(args[0])) {
+      nativeProfilePending++;
       const id = ++generation;
       profileReady = false;
-      promise.then(response => response.clone().json().then(body => acceptProfile(id, response.status, body))).catch(() => {});
+      promise.then(async response => {
+        let body;
+        try { body = await response.clone().json(); } catch {}
+        nativeProfilePending = Math.max(0, nativeProfilePending - 1);
+        acceptProfile(id, response.status, body);
+        schedule();
+      }, () => { nativeProfilePending = Math.max(0, nativeProfilePending - 1); schedule(); });
+    } else if (isSessionCheck(args[0])) {
+      promise.then(response => response.clone().json().then(body => acceptSessionCheck(response.status, body))).catch(() => {});
     } else if (isLogin(args[0])) {
       promise.then(response => response.clone().json().then(body => acceptLogin(response.status, body)).catch(() => acceptLogin(response.status, null))).catch(() => {});
     }

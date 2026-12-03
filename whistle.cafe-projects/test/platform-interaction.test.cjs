@@ -99,12 +99,14 @@ function portalAdapterFixture({ forceChangePassword = 0, returnCode = '000000', 
     clearInterval(id) { timers.delete(id); },
   };
   vm.runInNewContext(fs.readFileSync(join(__dirname, '../features/navigation/portal.js'), 'utf8'), context);
-  const xhr = new XHR();
-  assert.equal(xhr.open('POST', '/cybercafe-ruiyun-api/cmsapi/v2/street/account/profile'), 'original');
-  xhr.status = 200;
-  xhr.responseType = 'json';
-  xhr.response = { returnCode, resultData: { forceChangePassword } };
-  if (profile) xhr.loadend?.();
+  if (profile) {
+    const xhr = new XHR();
+    assert.equal(xhr.open('POST', '/cybercafe-ruiyun-api/cmsapi/v2/street/account/profile'), 'original');
+    xhr.status = 200;
+    xhr.responseType = 'json';
+    xhr.response = { returnCode, resultData: { forceChangePassword } };
+    xhr.loadend?.();
+  }
   for (const [id, timer] of [...timers]) if (timer.delay === 0) { timers.delete(id); timer.callback(); }
   return { get clicked() { return clicked; }, attempted, restored: XHR.prototype.open === originalOpen, redirects, timers, context, listeners, observed, requests: () => requests };
 }
@@ -993,4 +995,38 @@ test('4A 地址适配仅覆盖已知主机、端口与入口路径', () => {
     vm.runInContext(adaptCmsLoginScript(`globalThis.address = "${address}";`), context);
     assert.equal(context.address, address);
   }
+});
+
+for (const project of ['power', 'hub']) test(`${project}: 已有有效登录态的 checkTokenCloud 成功后继续进入原模块`, () => {
+  const page = portalAdapterFixture({ project, profile: false, hash: '#/amsportal', buttonLabel: project === 'power' ? '算力管理模块v2.0' : '云网吧服务模块' });
+  const xhr = new page.context.XMLHttpRequest();
+  xhr.open('POST', '/cybercafe-ruiyun-api/publicapi/checkTokenCloud');
+  xhr.status = 200; xhr.responseType = 'json'; xhr.response = { returnCode: '000000' };
+  xhr.loadend?.();
+  page.context.location.hash = '#/freeLogin'; page.listeners.get('hashchange')?.();
+  for (const [id, timer] of [...page.timers]) if (timer.delay === 0) { page.timers.delete(id); timer.callback(); }
+  assert.equal(page.clicked, 1);
+});
+
+for (const restriction of [{ forceChangePassword: 1 }, { enabled: false }, { dialog: true }]) test(`已有登录态校验成功仍保留业务限制：${JSON.stringify(restriction)}`, () => {
+  const page = portalAdapterFixture({ project: 'power', buttonLabel: '算力管理模块v2.0', ...restriction });
+  const xhr = new page.context.XMLHttpRequest();
+  xhr.open('POST', '/cybercafe-ruiyun-api/publicapi/checkTokenCloud');
+  xhr.status = 200; xhr.responseType = 'json'; xhr.response = { returnCode: '000000' };
+  xhr.loadend?.();
+  for (const [id, timer] of [...page.timers]) if (timer.delay === 0) { page.timers.delete(id); timer.callback(); }
+  assert.equal(page.clicked, 0);
+});
+
+
+test('已有 token 校验成功时仍等待业务 profile，强制改密不能被抢先跳过', () => {
+  const page = portalAdapterFixture({ project: 'power', profile: false, buttonLabel: '算力管理模块v2.0' });
+  const profile = new page.context.XMLHttpRequest(); profile.open('POST', '/cybercafe-ruiyun-api/cmsapi/v2/street/account/profile');
+  const check = new page.context.XMLHttpRequest(); check.open('POST', '/cybercafe-ruiyun-api/publicapi/checkTokenCloud');
+  check.status = 200; check.responseType = 'json'; check.response = { returnCode: '000000' }; check.loadend();
+  for (const [id, timer] of [...page.timers]) if (timer.delay === 0) { page.timers.delete(id); timer.callback(); }
+  assert.equal(page.clicked, 0);
+  profile.status = 200; profile.responseType = 'json'; profile.response = { returnCode: '000000', resultData: { forceChangePassword: 1 } }; profile.loadend();
+  for (const [id, timer] of [...page.timers]) if (timer.delay === 0) { page.timers.delete(id); timer.callback(); }
+  assert.equal(page.clicked, 0);
 });
