@@ -293,3 +293,53 @@ test(`${shutdown}: real log session stops its service and detached-output worker
   for (const child of [pid, workerPid]) assert.throws(() => process.kill(child, 0), { code: 'ESRCH' });
 });
 }
+
+test('macOS Dock/Cmd+Q waits for cleanup and preserves the application delegate', {
+  skip: process.platform !== 'darwin', timeout: 30000,
+}, t => {
+  const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
+  const { tmpdir } = require('node:os');
+  const { join } = require('node:path');
+  const { execFileSync } = require('node:child_process');
+  const directory = mkdtempSync(join(tmpdir(), 'cafe-dock-quit-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const fixture = join(directory, 'test.m');
+  const executable = join(directory, 'test');
+  writeFileSync(fixture, String.raw`#import <AppKit/AppKit.h>
+#include <stdbool.h>
+#include <assert.h>
+extern bool cybercafe_install_quit_handler(void);
+static bool ready = false;
+static int requests = 0;
+bool cybercafe_exit_ready(void) { return ready; }
+void cybercafe_request_exit(void) { requests++; }
+@interface PreviewDelegate : NSObject <NSApplicationDelegate>
+@end
+@implementation PreviewDelegate
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)visible { return YES; }
+@end
+int main(void) {
+    @autoreleasepool {
+        NSApplication *app = NSApplication.sharedApplication;
+        [app setActivationPolicy:NSApplicationActivationPolicyProhibited];
+        PreviewDelegate *delegate = [PreviewDelegate new];
+        app.delegate = delegate;
+        assert(cybercafe_install_quit_handler());
+        id<NSApplicationDelegate> handler = app.delegate;
+        assert([handler applicationShouldTerminate:app] == NSTerminateCancel);
+        assert(requests == 1);
+        assert([handler applicationShouldHandleReopen:app hasVisibleWindows:YES]);
+        ready = true;
+        assert([handler applicationShouldTerminate:app] == NSTerminateNow);
+        assert(requests == 1);
+        assert(app.delegate == delegate);
+        puts("Dock/Cmd+Q hook: cleanup before exit; original delegate preserved");
+    }
+    return 0;
+}
+`);
+  execFileSync('xcrun', ['--sdk', 'macosx', 'clang', '-fobjc-arc', '-mmacosx-version-min=11.0',
+    '-framework', 'AppKit', require('node:path').resolve(__dirname, '../../desktop/src/lifecycle/macos_quit.m'),
+    fixture, '-o', executable], { timeout: 20000, stdio: 'pipe' });
+  assert.match(execFileSync(executable, { encoding: 'utf8', timeout: 5000 }), /cleanup before exit/);
+});

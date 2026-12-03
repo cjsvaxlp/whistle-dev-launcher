@@ -46,6 +46,8 @@ fn main() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![select_project_folder, exit_application])
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            lifecycle::install_system_quit(app.handle())?;
             menu::setup(app)?;
             menu::run_action(
                 app.handle(),
