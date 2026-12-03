@@ -2,6 +2,8 @@ name: Build desktop packages
 
 on:
   push:
+    branches:
+      - main
     tags:
       - '*'
   workflow_dispatch:
