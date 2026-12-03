@@ -3,10 +3,11 @@ set -eu
 
 workspace="${CAFE_WORKSPACE:-}"
 tool_dir=${0:A:h:h:h}
-workspace_file="${CAFE_STATE_DIR:-${CAFE_TOOLS_DIR:-$tool_dir}/.cafe-tools}/workspace"
-if [[ ! -s "$workspace_file" && -z "${CAFE_STATE_DIR:-}" ]]; then
-  workspace_file="$HOME/.cache/cafe-tools/workspace"
+state_dir="${CAFE_STATE_DIR:-${CAFE_TOOLS_DIR:-$tool_dir}/.cafe-tools}"
+if [[ -z "${CAFE_STATE_DIR:-}" && -f "${CAFE_TOOLS_DIR:-$tool_dir}/.installed" ]]; then
+  state_dir="$HOME/Library/Application Support/Cybercafe"
 fi
+workspace_file="$state_dir/workspace"
 if [[ -s "$workspace_file" ]]; then
   workspace=$(<"$workspace_file")
 fi
@@ -45,7 +46,7 @@ prefix="/$project/"
 if [[ -n "${CAFE_NODE_BIN:-}" ]]; then
   export PATH="${CAFE_NODE_BIN:h}:$PATH"
 fi
-state_file="${CAFE_STATE_DIR:-$HOME/.cache/cafe-tools}/state.json"
+state_file="$state_dir/state.json"
 if [[ -f "$state_file" ]] && command -v node >/dev/null 2>&1; then
   running_port=$(node -e '
     try {
