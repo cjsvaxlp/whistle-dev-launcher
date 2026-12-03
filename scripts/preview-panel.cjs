@@ -29,7 +29,7 @@ async function api(request, response, url) {
   const message = '预览操作已完成，未修改本机环境。';
   if (request.method === 'POST') {
     // Keep the split-button progress visible without stopping any real service.
-    if (action === 'restart-service') await new Promise(resolve => setTimeout(resolve, 3000));
+    if (['start', 'install-and-start', 'restart-service'].includes(action)) await new Promise(resolve => setTimeout(resolve, 3000));
     if (action === 'restart') state.token = (state.token[0] === 'a' ? 'b' : 'a').repeat(64);
     if (action === 'workspace') {
       state.workspace = body.get('directory') || '/preview/another-workspace';

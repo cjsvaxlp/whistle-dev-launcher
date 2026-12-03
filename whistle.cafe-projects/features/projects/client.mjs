@@ -42,6 +42,7 @@ const actionErrors = new Map();
 let retryAction = 'start';
 let selected = new URLSearchParams(location.search).get('project') || '';
 let busy = false;
+let pendingAction = '';
 let listKey = '';
 let loadError = '';
 let query = '';
@@ -227,7 +228,7 @@ function render() {
   const active = Boolean(info && info.active);
   const unmatched = Boolean(info && !info.active && info.unmatched);
   const installing = Boolean(info && info.installing);
-  const launching = Boolean(info && info.launching);
+  const launching = Boolean(info && info.launching) || (busy && ['start', 'install-and-start'].includes(pendingAction));
   const missingDeps = info?.deps?.status === 'missing';
   const stopping = active || Boolean(info?.canStop);
   start.dataset.action = stopping ? 'stop' : 'start';
@@ -268,7 +269,7 @@ function render() {
   restartService.hidden = !info?.canStop || !active;
   for (const button of [install, takeover, restartService]) button.disabled = busy || installing || launching;
   restartService.disabled ||= restartService.hidden;
-  serviceMenu.hidden = false;
+  serviceMenu.hidden = restartService.hidden;
   serviceMenu.querySelector('summary').setAttribute('aria-disabled', String(restartService.disabled));
   if (restartService.disabled) serviceMenu.open = false;
   const terminalState = active ? 'running'
@@ -389,6 +390,7 @@ async function projectAction(action, pending) {
   const project = selected;
   const workspace = snapshot?.workspace;
   busy = true;
+  pendingAction = action;
   if (action === 'restart-service') {
     serviceMenu.dataset.restarting = 'true';
     restartService.setAttribute('aria-busy', 'true');
@@ -436,6 +438,7 @@ async function projectAction(action, pending) {
       serviceMenu.querySelector('summary use').setAttribute('href', './shared/icons/chevron-down.svg#icon');
       serviceMenu.querySelector('summary svg').setAttribute('viewBox', '0 0 12 12');
     }
+    pendingAction = '';
     busy = false;
     render();
   }

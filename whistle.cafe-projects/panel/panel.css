@@ -272,9 +272,14 @@ h1 {
 }
 
 .service-actions { display: inline-flex; align-items: center; flex: none; gap: 8px; }
-.service-split { --service-color: var(--accent); position: relative; display: inline-flex; align-items: stretch; flex: none; width: 116px; height: 36px; }
+.service-split { --service-color: var(--accent); position: relative; display: inline-flex; align-items: stretch; flex: none; }
 .service-split:has(.start.danger) { --service-color: var(--destructive); }
-.service-split > .start { box-sizing: border-box; flex: 1; min-width: 0; white-space: nowrap; border-radius: 8px 0 0 8px; }
+.service-split > .start { box-sizing: border-box; flex: none; white-space: nowrap; border-radius: 8px; }
+.service-split > .start, #service-menu > summary { transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .service-split > .start, #service-menu > summary { transition: none; }
+}
+.service-split:has(details:not([hidden])) > .start { border-radius: 8px 0 0 8px; }
 #service-menu { position: static; }
 #service-menu[hidden] { display: none; }
 #service-menu > summary {
