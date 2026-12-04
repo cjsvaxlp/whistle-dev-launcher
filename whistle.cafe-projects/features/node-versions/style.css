@@ -128,3 +128,5 @@
 
 #node-version-options .node-auto-help { display:inline-flex; vertical-align:middle; margin-left:4px; color:var(--secondary); cursor:help; }
 #node-version-options .node-auto-help svg { display:block; }
+
+.node-source-tag[data-source="warning"] { color: var(--warning); }

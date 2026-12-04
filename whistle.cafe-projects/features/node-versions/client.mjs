@@ -44,12 +44,21 @@ export function bindNodeVersions() {
     for (const option of select.options) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = option.textContent;
+      const label = option.textContent.replace(/（(?:不兼容|安装不完整|已不存在)）/g, '');
+      button.textContent = label;
       if (!option.value || /（(?:nvm|本机)）/.test(option.textContent)) {
         const automatic = !option.value;
         const nvm = option.textContent.includes('（nvm）');
-        button.textContent = automatic ? option.textContent.replace(/（自动匹配）|^自动匹配$/g, '') : option.textContent.replace(/（(?:nvm|本机)）/, '');
+        button.textContent = automatic ? label.replace(/（自动匹配）|^自动匹配$/g, '') : label.replace(/（(?:nvm|本机)）/, '');
         const tag = document.createElement('span'); tag.className = 'node-source-tag'; tag.dataset.source = automatic ? 'auto' : nvm ? 'nvm' : 'local'; tag.textContent = automatic ? '自动匹配' : nvm ? 'nvm' : '本机';
+        button.append(tag);
+      }
+      const warning = option.textContent.match(/（(不兼容|安装不完整|已不存在)）/);
+      if (warning) {
+        const tag = document.createElement('span');
+        tag.className = 'node-source-tag';
+        tag.dataset.source = 'warning';
+        tag.textContent = warning[1];
         button.append(tag);
       }
       button.title = option.title || '';
