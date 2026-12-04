@@ -33,10 +33,12 @@
 #node-version-dialog .node-remove-button:not(:disabled):hover { background:var(--subtle); color:#d93d36; }
 #node-version-dialog .node-remove-button:disabled { opacity:.35; }
 
-#node-version-dialog .node-remove-button > svg { display:block; width:22px; height:22px; flex-shrink:0; }
+#node-version-dialog .node-remove-button > svg { display:block; width:19px; height:19px; flex-shrink:0; }
 
 #node-version-dialog #node-install-progress { margin:12px 0 0; padding:10px 12px; border-radius:8px; background:var(--subtle); color:var(--accent); font-size:13px; line-height:1.5; }
 #node-version-dialog #node-install-panel button[data-loading="true"] { display:inline-flex; align-items:center; justify-content:center; gap:7px; opacity:1; color:var(--accent); }
 #node-version-dialog #node-install-panel button[data-loading="true"]::before { content:''; width:13px; height:13px; flex-shrink:0; border:1.5px solid currentColor; border-right-color:transparent; border-radius:50%; animation:node-install-spin .8s linear infinite; }
 @keyframes node-install-spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) { #node-version-dialog #node-install-panel button[data-loading="true"]::before { animation:none; } }
+
+#node-version-dialog #node-removal-panel { margin-top:16px; }

@@ -69,7 +69,7 @@ export function bindNodeVersions() {
       const note = document.createElement('small'); note.textContent = reason || '可从本机 nvm 删除';
       const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary node-remove-button';
       button.setAttribute('aria-label', '删除 Node ' + item.version);
-      button.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/trash.svg#icon"/></svg>';
+      button.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/trash.svg#icon"/></svg>';
       button.disabled = locked || !protectionKnown || Boolean(reason); button.title = reason || '删除 ' + item.version;
       button.addEventListener('click', () => request('remove', false, item.version));
       row.append(label, note, button); list.append(row);
