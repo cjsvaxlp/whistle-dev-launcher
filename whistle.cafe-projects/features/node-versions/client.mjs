@@ -29,6 +29,16 @@ export function bindNodeVersions() {
       button.type = 'button';
       button.textContent = option.textContent;
       button.title = option.title || '';
+      if (option.value === '') {
+        const help = document.createElement('span');
+        help.className = 'node-auto-help';
+        help.title = '依据项目的 Node 版本要求，从本机已安装版本中选择。\n版本要求来自 .nvmrc、.node-version 或 package.json 中的 volta.node，并同时满足 engines.node。项目未指定时，会读取工作区的版本声明。\n优先使用与工具运行环境相同的兼容版本，否则选最高兼容版本；没有兼容版本时提示安装，不会自动下载。';
+        help.setAttribute('aria-label', help.title);
+        help.innerHTML = '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><use href="./shared/icons/info.svg#icon"/></svg>';
+        help.addEventListener('click', event => event.stopPropagation());
+        button.append(help);
+      }
+
       button.disabled = select.disabled || option.disabled;
       button.setAttribute('aria-pressed', String(option.value === savedChoice));
       button.addEventListener('click', async () => {
@@ -45,14 +55,21 @@ export function bindNodeVersions() {
     const list = document.querySelector('#node-removal-list');
     if (!list) return;
     document.querySelector('#node-removal-panel').hidden = !installedVersions.length;
+    const notice = document.querySelector('#node-removal-notice');
+    if (notice) {
+      notice.hidden = !installedVersions.some(item => typeof item.removeReason !== 'string');
+      notice.textContent = '暂时无法确认哪些版本正在使用。请点击顶部「重启 Whistle」，再刷新此列表。';
+    }
     list.replaceChildren();
     for (const item of installedVersions) {
       const row = document.createElement('div'); row.className = 'node-removal-row';
       const label = document.createElement('span'); label.textContent = item.version;
       const protectionKnown = typeof item.removeReason === 'string';
-      const reason = protectionKnown ? item.removeReason : '删除保护信息未更新，请重启 Whistle 后刷新。';
+      const reason = protectionKnown ? item.removeReason : '暂不可删除';
       const note = document.createElement('small'); note.textContent = reason || '可从本机 nvm 删除';
-      const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary'; button.textContent = '删除';
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary node-remove-button';
+      button.setAttribute('aria-label', '删除 Node ' + item.version);
+      button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/trash.svg#icon"/></svg>';
       button.disabled = locked || !protectionKnown || Boolean(reason); button.title = reason || '删除 ' + item.version;
       button.addEventListener('click', () => request('remove', false, item.version));
       row.append(label, note, button); list.append(row);

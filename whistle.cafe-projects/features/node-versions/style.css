@@ -117,3 +117,6 @@
 #project-node-runtime { white-space: nowrap; }
 
 #node-version-options { display: grid; gap: 2px; max-height: 240px; overflow-y: auto; }
+
+#node-version-options .node-auto-help { display:inline-flex; vertical-align:middle; margin-left:6px; color:var(--secondary); cursor:help; }
+#node-version-options .node-auto-help svg { display:block; }

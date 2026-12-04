@@ -192,7 +192,11 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   versionItems = [{ version: 'v20.20.2', source: 'nvm', compatible: true }];
   await document.querySelector('#node-version-refresh').listeners.click({ preventDefault() {}, stopPropagation() {} });
   const outdatedRow = document.querySelector('#node-removal-list').children[0];
-  assert.match(outdatedRow.children[1].textContent, /重启 Whistle/);
+  assert.equal(outdatedRow.children[1].textContent, '暂不可删除');
+  assert.match(document.querySelector('#node-removal-notice').textContent, /点击顶部「重启 Whistle」/);
+  assert.equal(document.querySelector('#node-removal-notice').hidden, false);
+  assert.equal(outdatedRow.children[2]['aria-label'], '删除 Node v20.20.2');
+  assert.match(outdatedRow.children[2].innerHTML, /trash.svg#icon/);
   assert.equal(outdatedRow.children[2].disabled, true, '旧插件缺少删除保护信息时不能默认允许删除');
   title.textContent = 'cybercafe-other';
   update(); await tick();

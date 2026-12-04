@@ -28,3 +28,7 @@
 #node-version-dialog .node-removal-row { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); }
 #node-version-dialog .node-removal-row small { flex:1; color:var(--secondary); overflow-wrap:anywhere; }
 #node-version-dialog .node-removal-row button { flex-shrink:0; }
+
+#node-version-dialog .node-remove-button { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; min-width:32px; padding:0; border:0; background:transparent; border-radius:8px; }
+#node-version-dialog .node-remove-button:not(:disabled):hover { background:var(--subtle); color:#d93d36; }
+#node-version-dialog .node-remove-button:disabled { opacity:.35; }

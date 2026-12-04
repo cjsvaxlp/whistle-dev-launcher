@@ -21,7 +21,7 @@ const panelAssets = new Map([
   ["/shared/http/connection-state.mjs", ["shared/http/connection-state.mjs", "text/javascript; charset=utf-8"]],
   ["/shared/dialog/style.css", ["shared/dialog/style.css", "text/css; charset=utf-8"]],
   ["/features/doctor/dialog.css", ["features/doctor/dialog.css", "text/css; charset=utf-8"]],
-  ...["alert", "check", "chevron-down", "chevron-right", "circle", "close", "folder", "info", "refresh", "star", "star-filled", "window-close", "window-maximize", "window-minimize", "window-restore"].map(name => [`/shared/icons/${name}.svg`, [`shared/icons/${name}.svg`, "image/svg+xml"]]),
+  ...["alert", "check", "chevron-down", "chevron-right", "circle", "close", "folder", "info", "refresh", "trash", "star", "star-filled", "window-close", "window-maximize", "window-minimize", "window-restore"].map(name => [`/shared/icons/${name}.svg`, [`shared/icons/${name}.svg`, "image/svg+xml"]]),
   ["/features/node-versions/assets/nodejs.svg", ["features/node-versions/assets/nodejs.svg", "image/svg+xml"]],
   ["/features/node-versions/style.css", ["features/node-versions/style.css", "text/css; charset=utf-8"]],
   ["/features/node-versions/dialog.css", ["features/node-versions/dialog.css", "text/css; charset=utf-8"]],
