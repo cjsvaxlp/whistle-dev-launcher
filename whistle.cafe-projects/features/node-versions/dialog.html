@@ -31,8 +31,9 @@
               </div>
               <p class="node-hint">安装完成后，当前项目后续安装依赖和启动将使用该版本。</p>
             </div>
+            <p id="node-install-progress" class="node-hint" role="status" aria-live="polite" hidden></p>
           </details>
-          <details class="node-group" id="node-removal-panel" hidden><summary>删除已安装版本</summary><p class="node-hint">从本机 nvm 卸载；使用中或项目已选的版本不可删除。</p><p class="node-hint" id="node-removal-notice" role="status" hidden></p><div id="node-removal-list"></div></details>
+          <details class="node-group" id="node-removal-panel" hidden><summary><svg class="node-install-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-right.svg#icon"/></svg><span>删除已安装版本</span></summary><p class="node-hint">从本机 nvm 卸载；使用中或项目已选的版本不可删除。</p><p class="node-hint" id="node-removal-notice" role="status" hidden></p><div id="node-removal-list"></div></details>
           <p id="node-version-status" role="status">选择项目后点击刷新。</p>
           <details id="node-install-error" hidden>
             <summary>操作失败详情</summary>

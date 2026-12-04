@@ -69,12 +69,13 @@ export function bindNodeVersions() {
       const note = document.createElement('small'); note.textContent = reason || '可从本机 nvm 删除';
       const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary node-remove-button';
       button.setAttribute('aria-label', '删除 Node ' + item.version);
-      button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/trash.svg#icon"/></svg>';
+      button.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/trash.svg#icon"/></svg>';
       button.disabled = locked || !protectionKnown || Boolean(reason); button.title = reason || '删除 ' + item.version;
       button.addEventListener('click', () => request('remove', false, item.version));
       row.append(label, note, button); list.append(row);
     }
   }
+  let activeAction = '';
   let refreshing = false;
   let projectBusy = false;
   let installationStage = '';
@@ -86,6 +87,19 @@ export function bindNodeVersions() {
   const path = () => './api/node-versions?' + new URLSearchParams({ project, workspace });
   function controls() {
     const locked = busy || confirming || projectBusy;
+    const installingNode = busy && activeAction.startsWith('install');
+    const progress = document.querySelector('#node-install-progress');
+    progress.hidden = !installingNode;
+    progress.textContent = activeAction === 'install' ? '正在安装 Node ' + document.querySelector('#node-version-input').value.trim() + '，请稍候…'
+      : activeAction === 'install-manager' ? '正在安装 nvm，请完成可能出现的系统授权…' : '正在匹配兼容版本，缺少时会下载安装，请稍候…';
+    status.hidden = installingNode;
+    for (const [id, action, label] of [['node-version-install', 'install', '安装指定版本'], ['node-version-match', 'install-matched', '匹配并安装'], ['node-manager-install', 'install-manager', '安装 nvm']]) {
+      const button = document.querySelector('#' + id);
+      const loading = installingNode && activeAction === action;
+      button.dataset.loading = String(loading);
+      button.setAttribute('aria-busy', String(loading));
+      button.textContent = loading ? '安装中…' : label;
+    }
     for (const button of buttons) button.disabled = locked || !project;
     document.querySelector('#node-project-task').hidden = !projectBusy;
     refresh.disabled = busy || confirming || !project;
@@ -164,7 +178,7 @@ export function bindNodeVersions() {
     if (!confirmed || current !== revision) return;
     if (action && projectBusy) { showInfo('当前项目已有任务正在执行，请等待任务结束。'); return; }
     const startedAt = Date.now();
-    busy = true; refreshing = !action; controls();
+    busy = true; activeAction = action || ''; refreshing = !action; controls();
     status.dataset.kind = '';
     if (action) { errorDetails.hidden = true; errorText.textContent = ''; }
     try {
@@ -240,7 +254,7 @@ export function bindNodeVersions() {
       // Keep a fast local refresh visible for one rotation.
       if (animate) await new Promise(resolve => setTimeout(resolve, Math.max(0, 800 - (Date.now() - startedAt))));
       if (current === revision) select.value = savedChoice;
-      busy = false; refreshing = false; controls();
+      busy = false; activeAction = ''; refreshing = false; controls();
       if (project && (current !== revision || (loadedRevision !== revision && action))) await request(null);
     }
   }
