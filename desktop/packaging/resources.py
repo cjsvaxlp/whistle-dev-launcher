@@ -45,7 +45,7 @@ def collect(destination, platform):
             relative = source.relative_to(runtime)
             if not source.is_file() or any(part in {"test", "node_modules"} for part in relative.parts):
                 continue
-            if not (runtime.name == "business" and source.suffix == ".json") and source.suffix not in {".cjs", ".mjs", ".js", ".html", ".css", ".svg"} and relative not in {Path("package.json"), Path("features/cleanup/generated.json")}:
+            if not (runtime.name == "business" and source.suffix == ".json") and source.suffix not in {".cjs", ".mjs", ".js", ".html", ".css", ".svg"} and not (relative.parts[:3] == ("features", "holidays", "assets") and source.suffix == ".png") and relative not in {Path("package.json"), Path("features/cleanup/generated.json")}:
                 continue
             output = destination / runtime.name / relative
             output.parent.mkdir(parents=True, exist_ok=True)

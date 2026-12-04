@@ -1,0 +1,6 @@
+.toolbar { position: relative; isolation: isolate; }
+.toolbar .brand { position: relative; }
+.holiday-background { position: absolute; top: 0; z-index: -1; height: 100%; width: auto; max-width: none; pointer-events: none; opacity: .5; }
+:root[data-theme="dark"] .holiday-background { opacity: .6; }
+.holiday-hat { display: none; pointer-events: none; }
+:root[data-holiday="christmas"] .holiday-hat { display: block; position: absolute; top: -12px; left: -2px; width: 30px; height: 21px; }
