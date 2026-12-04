@@ -486,7 +486,7 @@ function renderReadiness(info) {
   const preparing = Boolean(snapshot.syncPending && snapshot.proxyEnabled !== false && !loadError);
   const steps = document.querySelector('#readiness-steps');
   steps.replaceChildren();
-  for (const [label, done, pending] of [['服务已启动', service && !loadError], [preparing ? '正在准备代理…' : '代理已经开启', rules, preparing], ['测试链接已代理到本地资源', confirmed]]) {
+  for (const [label, done, pending] of [[preparing ? '正在准备代理…' : '代理已经开启', rules, preparing], ['测试链接已代理到本地资源', confirmed]]) {
     const item = document.createElement('li');
     item.dataset.complete = String(done);
     item.dataset.pending = String(Boolean(pending));

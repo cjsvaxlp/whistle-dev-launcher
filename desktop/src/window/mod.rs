@@ -104,6 +104,8 @@ fn open_panel(app: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("panel") {
         window.unminimize()?;
         window.show()?;
+        #[cfg(target_os = "macos")]
+        center_native_controls(&window);
         return window.set_focus();
     }
 
@@ -121,7 +123,7 @@ fn open_panel(app: &AppHandle) -> tauri::Result<()> {
         .inner_size(1100.0, 740.0)
         .min_inner_size(560.0, 400.0)
         .initialization_script(format!(
-            "if (location.origin === 'http://127.0.0.1:8899') {{ window.cafeDesktop = true; window.cafeDesktopTerminal = true; window.cafeDesktopAlignControls = true; window.cafeDesktopPlatform = '{}'; if (window.top === window.self) {{ const ready = () => {{ document.documentElement.dataset.desktopPlatform = window.cafeDesktopPlatform; window.dispatchEvent(new Event('cafe-desktop-ready')); }}; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, {{ once: true }}); else ready(); }} }}",
+            "if (location.origin === 'http://127.0.0.1:8899') {{ window.cafeDesktop = true; window.cafeDesktopTerminal = true; window.cafeDesktopPlatform = '{}'; if (window.top === window.self) {{ const ready = () => {{ document.documentElement.dataset.desktopPlatform = window.cafeDesktopPlatform; window.dispatchEvent(new Event('cafe-desktop-ready')); }}; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, {{ once: true }}); else ready(); }} }}",
             if cfg!(target_os = "macos") { "macos" } else { "windows" },
         ))
         .on_navigation(|url| {
@@ -145,7 +147,13 @@ fn open_panel(app: &AppHandle) -> tauri::Result<()> {
             _ => true,
         })
         .build()?;
+    #[cfg(target_os = "macos")]
+    center_native_controls(&window);
     window.on_window_event(move |event| {
+        #[cfg(target_os = "macos")]
+        if matches!(event, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
+            if let Some(window) = handle.get_webview_window("panel") { center_native_controls(&window); }
+        }
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
             confirm_close(&handle);
@@ -356,21 +364,14 @@ mod tests {
     }
 }
 
-// The page measures its toolbar; AppKit supplies the actual native button frames.
-#[tauri::command]
-pub fn align_window_controls(window: tauri::WebviewWindow, toolbar_height: f64) -> Result<(), String> {
-    if window.label() != "panel" || !toolbar_height.is_finite() || !(32.0..=500.0).contains(&toolbar_height) {
-        return Err("无效的工具栏尺寸".into());
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let target = window.clone();
-        window.run_on_main_thread(move || {
-            extern "C" { fn cybercafe_center_window_controls(window: *mut std::ffi::c_void, height: f64); }
-            if let Ok(native) = target.ns_window() {
-                unsafe { cybercafe_center_window_controls(native, toolbar_height); }
-            }
-        }).map_err(|error| error.to_string())?;
-    }
-    Ok(())
+// Window events cover resize, focus and restoration; no web-to-native sizing IPC.
+#[cfg(target_os = "macos")]
+fn center_native_controls(window: &tauri::WebviewWindow) {
+    let target = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        extern "C" { fn cybercafe_center_window_controls(window: *mut std::ffi::c_void); }
+        if let Ok(native) = target.ns_window() {
+            unsafe { cybercafe_center_window_controls(native); }
+        }
+    });
 }
