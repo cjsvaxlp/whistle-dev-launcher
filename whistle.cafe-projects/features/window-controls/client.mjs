@@ -31,7 +31,7 @@ export function bindWindowControls() {
   if (controls.dataset.bound) return;
   controls.dataset.bound = 'true';
 
-  if (window.cafeDesktopPlatform === 'macos') {
+  if (window.cafeDesktopPlatform === 'macos' && window.cafeDesktopAlignControls === true) {
     const toolbar = document.querySelector('.toolbar');
     if (toolbar) {
       let frame;
