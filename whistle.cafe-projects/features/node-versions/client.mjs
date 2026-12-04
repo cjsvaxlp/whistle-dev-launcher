@@ -278,7 +278,15 @@ export function bindNodeVersions() {
         }
         if (data.selected && !data.versions.some(item => item.version === data.selected)) select.append(new Option(data.selected + '（已不存在）', data.selected));
         select.value = data.selected;
-        document.querySelector('#node-dialog-version').textContent = data.effectiveVersion ? data.effectiveVersion + (data.selected ? '' : '（自动匹配）') : '暂不可用';
+        const dialogVersion = document.querySelector('#node-dialog-version');
+        dialogVersion.textContent = data.effectiveVersion || '暂不可用';
+        if (data.effectiveVersion && !data.selected) {
+          const tag = document.createElement('span');
+          tag.className = 'node-source-tag';
+          tag.dataset.source = 'auto';
+          tag.textContent = '自动匹配';
+          dialogVersion.append(tag);
+        }
         document.querySelector('#node-dialog-requirements').textContent = data.requirements.join(' 且 ') || '未声明';
         const failure = failures.get(failureKey());
         status.dataset.kind = failure ? 'error' : '';

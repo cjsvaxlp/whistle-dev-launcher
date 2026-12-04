@@ -48,6 +48,4 @@
       #c7fbff 350deg,
       var(--border) 360deg) border-box;
 }
-@media (prefers-color-scheme: dark) {
-  .inline-terminal[data-state="failed"] { border-color: #85504f; }
-}
+:root[data-theme="dark"] .inline-terminal[data-state="failed"] { border-color: #85504f; }

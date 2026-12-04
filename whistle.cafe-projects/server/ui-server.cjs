@@ -17,6 +17,7 @@ const { getRule, restartWhistle } = require('../features/whistle/server.cjs');
 const { renderHtml } = require('./templates.cjs');
 
 const panelAssets = new Map([
+  ["/shared/theme/theme.js", ["shared/theme/theme.js", "text/javascript; charset=utf-8"]],
   ["/shared/icons/logo.png", ["../desktop/icons/icon.png", "image/png"]],
   ["/shared/http/connection-state.mjs", ["shared/http/connection-state.mjs", "text/javascript; charset=utf-8"]],
   ["/shared/dialog/style.css", ["shared/dialog/style.css", "text/css; charset=utf-8"]],
