@@ -44,7 +44,7 @@
 }
 @media (max-width: 420px) { #node-version-dialog .node-environment-summary { grid-template-columns: 1fr; gap: 12px; } }
 
-#node-version-dialog .node-removal-row { display:flex; align-items:center; gap:12px; }
+#node-version-dialog .node-removal-row { display:flex; align-items:center; gap:12px; box-sizing:border-box; min-height:35px; }
 #node-version-dialog .node-removal-row + .node-removal-row { border-top:1px solid var(--border); }
 #node-version-dialog .node-removal-row small { flex:1; color:var(--secondary); overflow-wrap:anywhere; }
 #node-version-dialog .node-removal-row button { flex-shrink:0; }
