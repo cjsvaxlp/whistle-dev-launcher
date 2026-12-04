@@ -8,6 +8,7 @@
 #node-version-dialog #node-versions > summary .node-heading { font-size: 13px; }
 #node-version-dialog #node-version-status { margin: 12px 0; padding: 8px 12px; }
 #node-version-dialog .node-install-group { margin-top: 12px; padding-top: 12px; }
+#node-version-dialog .node-install-group > :not(summary) { margin-inline-start: 16px; }
 
 #node-version-dialog .node-environment-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 4px 0 12px; padding: 14px; background: var(--subtle); border-radius: 10px; }
 #node-version-dialog .node-environment-summary > div { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -43,17 +44,18 @@
 }
 @media (max-width: 420px) { #node-version-dialog .node-environment-summary { grid-template-columns: 1fr; gap: 12px; } }
 
-#node-version-dialog .node-removal-row { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); }
+#node-version-dialog .node-removal-row { display:flex; align-items:center; gap:12px; }
+#node-version-dialog .node-removal-row + .node-removal-row { border-top:1px solid var(--border); }
 #node-version-dialog .node-removal-row small { flex:1; color:var(--secondary); overflow-wrap:anywhere; }
 #node-version-dialog .node-removal-row button { flex-shrink:0; }
 
-#node-version-dialog .node-remove-button { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; min-width:36px; padding:0; border:0; background:transparent; border-radius:8px; }
+#node-version-dialog .node-remove-button { display:inline-flex; align-items:center; justify-content:center; width:36px; height:28px; min-width:36px; padding:0; border:0; background:transparent; border-radius:8px; }
 #node-version-dialog .node-remove-button:not(:disabled):hover { background:var(--subtle); color:#d93d36; }
 #node-version-dialog .node-remove-button:disabled { opacity:.35; }
 
 #node-version-dialog .node-remove-button > svg { display:block; width:19px; height:19px; flex-shrink:0; }
 
-#node-version-dialog #node-install-progress { margin:12px 0 0; padding:10px 12px; border-radius:8px; background:var(--subtle); color:var(--accent); font-size:13px; line-height:1.5; }
+#node-version-dialog #node-install-progress { margin-block:12px 0; padding:10px 12px; border-radius:8px; background:var(--subtle); color:var(--accent); font-size:13px; line-height:1.5; }
 #node-version-dialog #node-install-panel button[data-loading="true"] { display:inline-flex; align-items:center; justify-content:center; gap:7px; opacity:1; color:var(--accent); }
 #node-version-dialog #node-install-panel button[data-loading="true"]::before { content:''; width:13px; height:13px; flex-shrink:0; border:1.5px solid currentColor; border-right-color:transparent; border-radius:50%; animation:node-install-spin .8s linear infinite; }
 @keyframes node-install-spin { to { transform:rotate(360deg); } }
