@@ -49,9 +49,11 @@ export function bindNodeVersions() {
     for (const item of installedVersions) {
       const row = document.createElement('div'); row.className = 'node-removal-row';
       const label = document.createElement('span'); label.textContent = item.version;
-      const note = document.createElement('small'); note.textContent = item.removeReason || '可从本机 nvm 删除';
+      const protectionKnown = typeof item.removeReason === 'string';
+      const reason = protectionKnown ? item.removeReason : '删除保护信息未更新，请重启 Whistle 后刷新。';
+      const note = document.createElement('small'); note.textContent = reason || '可从本机 nvm 删除';
       const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary'; button.textContent = '删除';
-      button.disabled = locked || Boolean(item.removeReason); button.title = item.removeReason || '删除 ' + item.version;
+      button.disabled = locked || !protectionKnown || Boolean(reason); button.title = reason || '删除 ' + item.version;
       button.addEventListener('click', () => request('remove', false, item.version));
       row.append(label, note, button); list.append(row);
     }

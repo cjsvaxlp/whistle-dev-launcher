@@ -189,6 +189,11 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   const protectedRow = document.querySelector('#node-removal-list').children[0];
   assert.match(protectedRow.children[1].textContent, /Whistle 正在使用/);
   assert.equal(protectedRow.children[2].disabled, true, 'Whistle 运行版本标注并禁用删除');
+  versionItems = [{ version: 'v20.20.2', source: 'nvm', compatible: true }];
+  await document.querySelector('#node-version-refresh').listeners.click({ preventDefault() {}, stopPropagation() {} });
+  const outdatedRow = document.querySelector('#node-removal-list').children[0];
+  assert.match(outdatedRow.children[1].textContent, /重启 Whistle/);
+  assert.equal(outdatedRow.children[2].disabled, true, '旧插件缺少删除保护信息时不能默认允许删除');
   title.textContent = 'cybercafe-other';
   update(); await tick();
   assert.equal(document.querySelector('#node-install-error').hidden, true);
