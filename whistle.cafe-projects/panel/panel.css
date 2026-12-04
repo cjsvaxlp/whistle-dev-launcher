@@ -780,7 +780,7 @@ input, select, textarea { color: inherit; }
    the regular inset; wrapped controls leave the traffic-light area clear. */
 :root[data-desktop-platform=macos] .toolbar {
   min-height: 50px;
-  padding-left: 94px;
+  padding-left: 84px;
 }
 :root[data-desktop-platform=macos] .toolbar .brand { user-select: none; }
 
