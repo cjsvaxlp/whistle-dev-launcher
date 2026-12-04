@@ -39,7 +39,14 @@ function Notify {`);
   assert.deepEqual(values(), { AutoConfigURL: 'http://original/pac', ProxyEnable: 1 });
   action('apply');
   invoke(`Set-ItemProperty -LiteralPath ${quote(registry)} -Name AutoConfigURL -Value 'http://later/pac'`);
-  assert.throws(() => action('check'));
+  assert.throws(() => action('check'), error => {
+    const message = String(error.stderr);
+    assert.match(message, /系统代理已被其他软件更改/);
+    assert.doesNotMatch(message, /CategoryInfo|FullyQualifiedErrorId|所在位置|OperationStopped/);
+    const details = readFileSync(join(directory, 'windows-system-proxy-error.log'), 'utf8');
+    assert.match(details, /系统代理已被其他软件更改/);
+    return true;
+  });
   action('restore');
   assert.equal(values().AutoConfigURL, 'http://later/pac');
 });

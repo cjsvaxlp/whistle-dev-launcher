@@ -1,6 +1,7 @@
 param([string]$Action, [string]$StateDir)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+try {
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
 $pac = 'http://127.0.0.1:8899/plugin.cafe-projects/cybercafe.pac'
 $backup = Join-Path $StateDir 'windows-system-proxy-backup.json'
@@ -62,7 +63,7 @@ function Restore {
 if ($Action -eq 'restore') { Restore; exit 0 }
 $current = Get-ItemProperty -LiteralPath $key
 if ($Action -eq 'check') {
- if ($current.AutoConfigURL -ne $pac -or [CafeWinInet]::Flags() -ne 5) { throw '系统代理已被其他软件更改，请点击恢复 Whistle 代理。' }
+ if ($current.AutoConfigURL -ne $pac -or [CafeWinInet]::Flags() -ne 5) { throw '系统代理已被其他软件更改。请点击「恢复 Whistle 代理」后重试。' }
  exit 0
 }
 if (!(Test-Path -LiteralPath $backup) -or $current.AutoConfigURL -ne $pac -or [CafeWinInet]::Flags() -ne 5) {
@@ -83,3 +84,14 @@ try {
  New-ItemProperty -LiteralPath $key -Name ProxyEnable -Value 0 -PropertyType DWord -Force | Out-Null
  Notify
 } catch { Restore; throw }
+
+} catch {
+ # Keep diagnostic details out of the UI. Store only the latest failure.
+ $failure = $_
+ try {
+   New-Item -ItemType Directory -Path $StateDir -Force | Out-Null
+   [IO.File]::WriteAllText((Join-Path $StateDir 'windows-system-proxy-error.log'), ($failure | Out-String), [Text.UTF8Encoding]::new($false))
+ } catch { }
+ [Console]::Error.WriteLine($failure.Exception.Message)
+ exit 1
+}

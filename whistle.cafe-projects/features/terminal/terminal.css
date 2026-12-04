@@ -88,14 +88,12 @@ header strong { font-size: 13px; font-weight: 600; }
 #confirm-action::backdrop { background: rgb(2 6 23 / 65%); }
 #confirm-action .dialog-close { float: right; }
 
-@media (prefers-color-scheme: light) {
-  :root { color-scheme: light; }
-  body, .output { background: #fafafa; color: #1d1d1f; }
-  header, #confirm-action { background: #f2f2f7; color: #1d1d1f; border-color: #d1d1d6; }
-  .muted { color: #636366; }
-  .button { background: #fff; color: #1d1d1f; border-color: #d1d1d6; }
-  .button:hover { background: #e5e5ea; }
-  .button.danger { background: #b42318; border-color: #b42318; color: #fff; }
-  .button.danger:hover { background: #961b12; }
-  .notice, .diag { background: #fff2ce; color: #805500; border-color: #e8d49b; }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="light"] :is(body, .output) { background: #fafafa; color: #1d1d1f; }
+:root[data-theme="light"] :is(header, #confirm-action) { background: #f2f2f7; color: #1d1d1f; border-color: #d1d1d6; }
+:root[data-theme="light"] .muted { color: #636366; }
+:root[data-theme="light"] .button { background: #fff; color: #1d1d1f; border-color: #d1d1d6; }
+:root[data-theme="light"] .button:hover { background: #e5e5ea; }
+:root[data-theme="light"] .button.danger { background: #b42318; border-color: #b42318; color: #fff; }
+:root[data-theme="light"] .button.danger:hover { background: #961b12; }
+:root[data-theme="light"] :is(.notice, .diag) { background: #fff2ce; color: #805500; border-color: #e8d49b; }

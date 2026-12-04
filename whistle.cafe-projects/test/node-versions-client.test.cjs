@@ -223,6 +223,22 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   versionItems = [{ version: 'v20.19.0', node: '/nvm/node', source: 'nvm', compatible: true, available: false, unavailableReason: '缺少 node.exe', removeReason: '' }];
   await refresh.listeners.click({ preventDefault() {}, stopPropagation() {} });
   assert.equal(select.options.find(option => option.value === 'v20.19.0').disabled, true);
+  for (const [id, mode] of [['node-version-install', 'exact'], ['node-version-match', 'matched']]) {
+    let finish;
+    context.confirmAction = async () => true;
+    context.post = () => new Promise(resolve => { finish = () => resolve({ ok: true, json: async () => ({ message: '安装完成' }) }); });
+    method.value = mode; method.listeners.change();
+    document.querySelector('#node-version-input').value = '20.19.0';
+    const pending = document.querySelector('#' + id).listeners.click();
+    await tick();
+    assert.equal(document.querySelector('#' + id).textContent, '安装中…');
+    assert.equal(document.querySelector('#' + id).dataset.loading, 'true');
+    assert.equal(document.querySelector('#node-install-progress').hidden, false);
+    assert.equal(document.querySelector('#node-version-status').hidden, true, '安装期间不用滚到弹窗底部查看进度');
+    finish(); await pending;
+    assert.equal(document.querySelector('#' + id).dataset.loading, 'false');
+    assert.equal(document.querySelector('#node-install-progress').hidden, true);
+  }
   title.textContent = 'cybercafe-other';
   update(); await tick();
   assert.equal(document.querySelector('#node-install-error').hidden, true);
