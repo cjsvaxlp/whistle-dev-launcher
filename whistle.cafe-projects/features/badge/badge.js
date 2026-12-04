@@ -9,6 +9,8 @@
   const match = /^\/cybercafe-([a-z0-9-]+)\//.exec(window.location.pathname);
   if (!match) return;
   const project = match[1];
+  // Captured from this document's response, never inferred from a later probe.
+  const pageProof = document.querySelector('script[data-cafe-page-proof]')?.getAttribute('data-cafe-page-proof');
 
   const CONSOLE_URL = 'http://127.0.0.1:8899/plugin.cafe-projects/';
   const ENTRY_URL = new URL(window.__cafeBusiness.entryPath, window.__cafeBusiness.origin).href;
@@ -98,6 +100,7 @@
   }
 
   function describe() {
+    if (pageProof === '') return { kind: 'test', label: '测试部署' };
     if (!state || !state.updatedAt) {
       return { kind: 'offline', label: '同步未运行' };
     }
@@ -163,14 +166,10 @@
       state = await response.json();
       localConfirmed = false;
       const local = state.projects?.[project];
-      if (local && state.proxyEnabled !== false) {
-        const probe = await fetch(`/cybercafe-${project}/`, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000) });
-        const proof = probe.headers.get('x-cafe-local');
-        if (probe.ok && proof === `${project}-${local.port}-${local.pid || 0}`) {
-          const query = new URLSearchParams({ project, proof, since: local.since, workspace: state.workspaceId });
-          const report = await fetch('/__cafe/confirm?' + query, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
-          localConfirmed = report.ok;
-        }
+      if (local && state.proxyEnabled !== false && pageProof === `${project}-${local.port}-${local.pid || 0}`) {
+        const query = new URLSearchParams({ project, proof: pageProof, since: local.since, workspace: state.workspaceId });
+        const report = await fetch('/__cafe/confirm?' + query, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+        localConfirmed = report.ok;
       }
       failed = false;
     } catch {
