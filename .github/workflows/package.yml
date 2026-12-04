@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       build_branch:
-        description: '构建分支（指定发布 tag 时忽略）'
-        required: true
-        default: dev
+        description: '构建分支（默认 main；指定发布 tag 时忽略）'
+        required: false
+        default: main
         type: string
       release_tag:
-        description: '发布已有 tag（例如 v1.0.0）；留空仅构建指定分支'
+        description: '发布已有 tag（例如 v1.0.0）；留空仅构建，不发布'
         required: false
         type: string
 
@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || (github.event_name == 'workflow_dispatch' && format('refs/heads/{0}', inputs.build_branch || 'dev')) || github.ref }}
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || (github.event_name == 'workflow_dispatch' && format('refs/heads/{0}', inputs.build_branch || 'main')) || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -77,7 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || (github.event_name == 'workflow_dispatch' && format('refs/heads/{0}', inputs.build_branch || 'dev')) || github.ref }}
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || (github.event_name == 'workflow_dispatch' && format('refs/heads/{0}', inputs.build_branch || 'main')) || github.ref }}
       - name: Set up Rust
         run: rustup default stable
       - name: Read Rust compiler identity
