@@ -62,3 +62,11 @@
 @media (prefers-reduced-motion:reduce) { #node-version-dialog #node-install-panel button[data-loading="true"]::before { animation:none; } }
 
 #node-version-dialog #node-removal-panel { margin-top:16px; }
+
+#node-version-dialog .node-dialog-sticky-head { position:sticky; top:0; z-index:2; background:var(--surface); border-bottom:1px solid var(--border); }
+#node-version-dialog .node-dialog-sticky-head .modal-head { border-bottom:0; }
+#node-version-dialog .node-dialog-sticky-head :is(#node-install-progress, #node-version-status) { margin:0 16px 12px; padding:10px 12px; border-radius:8px; background:var(--subtle); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+#node-version-dialog #node-install-progress { display:flex; align-items:center; gap:8px; }
+#node-version-dialog #node-install-progress::before { content:''; width:14px; height:14px; flex:0 0 14px; border:1.5px solid currentColor; border-right-color:transparent; border-radius:50%; animation:node-install-spin .8s linear infinite; }
+#node-version-dialog #node-install-progress[hidden], #node-version-dialog #node-version-status[hidden], #node-version-dialog .node-dialog-sticky-head #node-version-status:empty { display:none; }
+@media (prefers-reduced-motion:reduce) { #node-version-dialog #node-install-progress::before { animation:none; } }

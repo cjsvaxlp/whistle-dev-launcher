@@ -247,3 +247,53 @@ for (const mode of ['absolute', 'environment', 'relative']) test(`Windows 按 se
   store.save('/project', 'v20.19.0'); assert.equal(store.selected('/project'), 'v20.19.0');
   assert.equal(fs.readFileSync(join(managerRoot, 'settings.txt'), 'utf8'), settings);
 });
+
+for (const mode of ['legacy', 'existing', 'wrong-version']) test('Windows 旧 nvm node64.exe 安装兼容：' + mode, async t => {
+  const { installWindowsNode } = require('../features/node-versions/windows-install.cjs');
+  const root = fs.mkdtempSync(join(tmpdir(), 'cafe old nvm '));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const managerRoot = join(root, 'manager'); fs.mkdirSync(managerRoot);
+  const base = join(root, 'separate-version-root');
+  const directory = join(base, 'v20.19.0'); fs.mkdirSync(directory, { recursive: true });
+  const legacy = join(directory, 'node64.exe'), node = join(directory, 'node.exe');
+  fs.writeFileSync(legacy, 'fixture-node64');
+  if (mode === 'existing') fs.writeFileSync(node, 'existing-node-untouched');
+  const settings = 'root: ' + base + '\r\npath: original-link\r\n';
+  fs.writeFileSync(join(managerRoot, 'settings.txt'), settings);
+  const calls = [];
+  const result = installWindowsNode(join(managerRoot, 'nvm.exe'), managerRoot, '20.19.0', async (command, args, options) => {
+    calls.push({ command, args });
+    assert.equal(options.windowsHide, true);
+    assert.equal(options.env.NVM_SYMLINK, 'original-link');
+    assert.ok(!args.includes('use'), '不能切换全局 Node');
+    if (command === legacy) {
+      assert.deepEqual(args, ['--version']);
+      return { stdout: mode === 'wrong-version' ? 'v18.17.0\r\n' : 'v20.19.0\r\n', stderr: '' };
+    }
+    assert.deepEqual(args, ['install', '20.19.0']);
+    return { stdout: 'Installation complete. nvm use 20.19.0', stderr: '' };
+  }, { NVM_SYMLINK: 'original-link' }, base);
+  if (mode === 'wrong-version') {
+    await assert.rejects(result, /版本与请求不符/);
+    assert.equal(fs.existsSync(node), false);
+  } else {
+    await result;
+    assert.equal(fs.readFileSync(node, 'utf8'), mode === 'existing' ? 'existing-node-untouched' : 'fixture-node64');
+  }
+  assert.equal(fs.readFileSync(legacy, 'utf8'), 'fixture-node64');
+  assert.equal(fs.readFileSync(join(managerRoot, 'settings.txt'), 'utf8'), settings);
+  assert.equal(calls.length, mode === 'existing' ? 1 : 2);
+  fs.writeFileSync(join(managerRoot, 'nvm.exe'), 'fixture-manager');
+  const context = vm.createContext({ module: { exports: {} }, process: { platform: 'win32', pid: process.pid, env: { NVM_HOME: managerRoot, PATH: '' } }, require: name => {
+    if (name === '../workspace/store.cjs') return { stateDir: root, readWorkspace: () => '/workspace' };
+    return require(name);
+  } });
+  vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/store.cjs'), 'utf8'), context);
+  const store = context.module.exports;
+  assert.equal(store.versions().length, mode === 'wrong-version' ? 0 : 1);
+  if (mode !== 'wrong-version') {
+    assert.equal(store.versions()[0].node, node, '安装后使用真实扫描器识别 node.exe');
+    store.save('/project', 'v20.19.0');
+    assert.equal(store.selected('/project'), 'v20.19.0');
+  }
+});

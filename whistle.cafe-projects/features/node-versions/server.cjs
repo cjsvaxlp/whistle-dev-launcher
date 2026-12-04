@@ -100,7 +100,7 @@ async function handle(request, response, url) {
         const version = await catalog.match(ranges, semver, requested);
         if (process.platform === 'win32') {
           const root = store.root();
-          const result = await require('./windows-install.cjs').installWindowsNode(store.manager(), root, version, run, process.env);
+          const result = await require('./windows-install.cjs').installWindowsNode(store.manager(), root, version, run, process.env, store.versionsRoot?.() || root);
           // Some nvm-windows failures only print an error and exit successfully.
           if (!store.versions().some(item => item.source === 'nvm' && item.version === 'v' + version)) {
             console.error('[node-versions]', result.stderr || result.stdout || 'nvm did not install the requested version');
