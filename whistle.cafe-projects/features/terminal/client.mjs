@@ -7,6 +7,7 @@ let workspace = params.get('workspace') || '';
 let workspaceChanged = false;
 const title = document.querySelector('#title');
 const status = document.querySelector('#status');
+status.hidden = params.get('embedded') === '1';
 const dot = document.querySelector('#dot');
 const output = document.querySelector('#output');
 const diags = document.querySelector('#diags');
@@ -31,6 +32,7 @@ document.title = `终端 · cybercafe-${project}`;
 
 function setStatus(text, state) {
   if (status.textContent !== text) status.textContent = text;
+  dot.title = text;
   const className = 'dot' + (state ? ' ' + state : '');
   if (dot.className !== className) dot.className = className;
 }
@@ -87,8 +89,10 @@ async function refresh() {
     }
     if (data.job && data.job.status === 'running') {
       setStatus(data.job.type === 'install' ? '正在安装依赖…' : '正在运行…', 'on');
+    } else if (data.job?.status === 'failed' || data.startup?.stage === 'failed') {
+      setStatus(data.job?.type === 'install' ? '依赖安装失败' : '服务启动失败', 'warn');
     } else if (data.source === 'none') {
-      setStatus('服务未运行', 'warn');
+      setStatus('服务未运行', '');
     } else if (data.source === 'external' || data.pid) {
       setStatus('运行中', 'on');
     } else {
@@ -118,7 +122,7 @@ async function serviceAction(button, action, message, pendingText) {
   button.disabled = true;
   try {
     if (!await confirmAction(message)) return;
-    setStatus(pendingText, 'warn');
+    setStatus(pendingText, '');
     const response = await post(`./api/${action}/${encodeURIComponent(project)}`, undefined, { workspace });
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || '操作失败');

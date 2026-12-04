@@ -12,12 +12,12 @@ on:
         type: boolean
         default: false
       build_branch:
-        description: '构建分支（指定发布 tag 时忽略）'
+        description: '构建分支（默认 dev；指定发布 tag 时忽略）'
         required: true
         default: dev
         type: string
       release_tag:
-        description: '发布已有 tag（例如 v1.0.0）；留空仅构建指定分支'
+        description: '发布已有 tag（例如 v1.0.0）；留空仅构建，不发布'
         required: false
         type: string
 

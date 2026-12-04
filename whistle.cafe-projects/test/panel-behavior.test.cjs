@@ -444,12 +444,12 @@ function render(overrides = {}, projectOverrides = {}, error) {
 }
 
 test('只有服务、规则和浏览器均确认时才标记测试链接已代理', () => {
-  assert.equal(render().get('#readiness-steps').children[2].dataset.complete, 'true');
+  assert.equal(render().get('#readiness-steps').children[1].dataset.complete, 'true');
   for (const override of [{ stale: true }, { syncError: '同步失败' }, { proxyEnabled: false }]) {
     const nodes = render(override);
-    assert.equal(nodes.get('#readiness-steps').children[2].dataset.complete, 'false');
+    assert.equal(nodes.get('#readiness-steps').children[1].dataset.complete, 'false');
   }
-  assert.equal(render({}, { active: false }).get('#readiness-steps').children[2].dataset.complete, 'false');
+  assert.equal(render({}, { active: false }).get('#readiness-steps').children[1].dataset.complete, 'false');
 });
 test('启动失败保留实际原因，操作重试保留原动作', () => {
   const nodes = render({}, { active: false, startup: { stage: 'failed', message: '端口被占用，请停止占用进程' } });
@@ -460,7 +460,7 @@ test('启动失败保留实际原因，操作重试保留原动作', () => {
   assert.equal(action.get('#issue-detail').textContent, '停止失败');
 });
 test('等待浏览器确认时保持未完成，同步错误可进入体检', () => {
-  assert.equal(render({}, { browser: {} }).get('#readiness-steps').children[2].dataset.complete, 'false');
+  assert.equal(render({}, { browser: {} }).get('#readiness-steps').children[1].dataset.complete, 'false');
   const nodes = render({ syncError: '规则写入失败' });
   assert.equal(nodes.get('#issue-detail').textContent, '规则写入失败');
   assert.equal(nodes.get('#issue-retry').hidden, true);
@@ -469,7 +469,7 @@ test('等待浏览器确认时保持未完成，同步错误可进入体检', ()
 test('主动关闭代理时不把旧同步状态显示为同步故障', () => {
   const nodes = render({ proxyEnabled: false, stale: true, syncError: '旧错误' });
   assert.equal(nodes.get('#project-issue').hidden, true);
-  assert.equal(nodes.get('#readiness-steps').children[1].dataset.complete, 'false');
+  assert.equal(nodes.get('#readiness-steps').children[0].dataset.complete, 'false');
 });
 
 test('清理生成文件后尚未完成首次同步时不短暂显示同步过期警告', () => {
@@ -477,13 +477,13 @@ test('清理生成文件后尚未完成首次同步时不短暂显示同步过�
   assert.equal(initial.get('#project-issue').hidden, true);
   const restarting = render({ proxyEnabled: true, stale: true, updatedAt: Date.now() - 60000, syncPending: true, syncError: null });
   assert.equal(restarting.get('#project-issue').hidden, true, '启动自动同步时不把上次缓存当作本次失败');
-  assert.equal(restarting.get('#readiness-steps').children[1].textContent, '正在准备代理…');
-  assert.equal(restarting.get('#readiness-steps').children[1].dataset.pending, 'true');
+  assert.equal(restarting.get('#readiness-steps').children[0].textContent, '正在准备代理…');
+  assert.equal(restarting.get('#readiness-steps').children[0].dataset.pending, 'true');
   const failed = render({ proxyEnabled: true, stale: true, updatedAt: Date.now() - 60000, syncPending: false, syncError: '同步请求失败' });
   assert.equal(failed.get('#project-issue').hidden, false);
   const expired = render({ proxyEnabled: true, stale: true, updatedAt: Date.now() - 60000, syncError: null });
   assert.equal(expired.get('#project-issue').hidden, false);
-  assert.equal(expired.get('#readiness-steps').children[1].dataset.pending, 'false');
+  assert.equal(expired.get('#readiness-steps').children[0].dataset.pending, 'false');
 });
 
 test('Windows 窗口按钮在平台标记提前或延迟到达时均显示，只绑定一次操作', async () => {

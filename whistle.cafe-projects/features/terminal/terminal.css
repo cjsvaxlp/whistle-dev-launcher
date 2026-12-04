@@ -23,7 +23,7 @@ header { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; 
 header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header .muted, header .button { flex: none; white-space: nowrap; }
 header strong { font-size: 13px; font-weight: 600; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; flex: none; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #8e8e93; flex: none; }
 .dot.on { background: #22c55e; }
 .dot.warn { background: #f59e0b; }
 .muted { color: #94a3b8; font-size: 12px; }
