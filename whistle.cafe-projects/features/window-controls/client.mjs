@@ -31,6 +31,24 @@ export function bindWindowControls() {
   if (controls.dataset.bound) return;
   controls.dataset.bound = 'true';
 
+  if (window.cafeDesktopPlatform === 'macos') {
+    const toolbar = document.querySelector('.toolbar');
+    if (toolbar) {
+      let frame;
+      const align = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          window.__TAURI__.core.invoke('align_window_controls', {
+            toolbarHeight: toolbar.getBoundingClientRect().height,
+          }).catch((error) => showError(`窗口按钮对齐失败：${error.message || error}`));
+        });
+      };
+      new ResizeObserver(align).observe(toolbar);
+      window.addEventListener('resize', align);
+      align();
+    }
+  }
+
   // Bind explicitly so blank toolbar space and its brand drag consistently.
   const toolbar = document.querySelector('.toolbar');
   toolbar?.addEventListener('mousedown', (event) => {

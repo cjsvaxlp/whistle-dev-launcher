@@ -113,10 +113,7 @@ fn open_panel(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .hidden_title(true)
-        // Align the native buttons with the 50px toolbar center. Wry takes
-        // a titlebar inset (including the native button frame), not a top offset.
-        .traffic_light_position(tauri::LogicalPosition::new(14.0, 27.0));
+        .hidden_title(true);
     #[cfg(target_os = "windows")]
     let builder = builder.decorations(false);
     let window = builder
@@ -357,4 +354,23 @@ mod tests {
         ));
         assert!(!is_log_download(&log.parse().unwrap()));
     }
+}
+
+// The page measures its toolbar; AppKit supplies the actual native button frames.
+#[tauri::command]
+pub fn align_window_controls(window: tauri::WebviewWindow, toolbar_height: f64) -> Result<(), String> {
+    if window.label() != "panel" || !toolbar_height.is_finite() || !(32.0..=500.0).contains(&toolbar_height) {
+        return Err("无效的工具栏尺寸".into());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let target = window.clone();
+        window.run_on_main_thread(move || {
+            extern "C" { fn cybercafe_center_window_controls(window: *mut std::ffi::c_void, height: f64); }
+            if let Ok(native) = target.ns_window() {
+                unsafe { cybercafe_center_window_controls(native, toolbar_height); }
+            }
+        }).map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }

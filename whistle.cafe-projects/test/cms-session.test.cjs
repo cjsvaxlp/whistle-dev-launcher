@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
 const { projectPageUrl } = require('../shared/config/config.cjs');
-const source = fs.readFileSync(join(__dirname, '../features/navigation/cms-session.js'), 'utf8');
-const returnSource = fs.readFileSync(join(__dirname, '../features/navigation/return.js'), 'utf8');
+const source = fs.readFileSync(join(__dirname, '../../business/navigation/cms-session.js'), 'utf8');
+const returnSource = fs.readFileSync(join(__dirname, '../../business/navigation/return.js'), 'utf8');
 const KEY = '__cafe_cms_session_v1';
 const TOKEN = 'Token_berCafe', USER = 'userinfo_berCafe', PINIA = 'cybercafe_newcms_user';
 const user = { phone: 'test-phone', nickname: 'tester', oldRouteIds: ['1', '1-1'], routeIds: ['2', '2-1'], roleIds: ['role'], configKeys: ['key'] };
@@ -177,7 +177,7 @@ test('storage failures leave native application startup usable', () => {
 });
 
 test('injected login sharing runs before return adapter and is mapped into bundled resources', async () => {
-  const html = fs.readFileSync(join(__dirname, '../features/navigation/return.html'), 'utf8');
+  const html = fs.readFileSync(join(__dirname, '../../business/navigation/return.html'), 'utf8');
   assert.ok(html.indexOf('/__cafe/cms-session.js') < html.indexOf('/__cafe/return.js'));
   const { buildRule } = await import('../features/proxy/sync.mjs');
   const rules = buildRule(['cms', 'newcms'], {});
@@ -185,7 +185,7 @@ test('injected login sharing runs before return adapter and is mapped into bundl
 });
 
 test('return loader requests the sharing script only for tool-opened CMS or NewCMS', () => {
-  const html = fs.readFileSync(join(__dirname, '../features/navigation/return.html'), 'utf8')
+  const html = fs.readFileSync(join(__dirname, '../../business/navigation/return.html'), 'utf8')
     .replace(/^<script>\s*/, '').replace(/<\/script>\s*$/, '');
   for (const project of ['cms', 'newcms', 'store', 'hub', 'power']) for (const active of [false, true]) {
     const writes = [], window = { name: '' };
@@ -241,7 +241,7 @@ test('sharing updates do not redirect authenticated tabs or native ticket exchan
 });
 
 function adapt(source) {
-  for (const [pattern, value] of Object.entries(require('../features/navigation/cms-login-replacements.json'))) {
+  for (const [pattern, value] of Object.entries(require('../../business/navigation/cms-login-replacements.json'))) {
     const end = pattern.lastIndexOf('/');
     source = source.replace(new RegExp(pattern.slice(1, end), pattern.slice(end + 1)), value);
   }

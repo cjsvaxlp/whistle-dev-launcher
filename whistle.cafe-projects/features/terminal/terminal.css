@@ -7,7 +7,7 @@ body {
   margin: 0;
   background: #1c1c1e;
   color: #d7e0ea;
-  font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 13px/1.6 "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 header {
   display: flex;

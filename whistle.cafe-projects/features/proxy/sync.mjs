@@ -18,21 +18,14 @@ const { stateDir, readWorkspace, workspaceId, isLocalProxyEnabled } = workspaceC
 const whistleOrigin = process.env.CAFE_WHISTLE_ORIGIN || 'http://127.0.0.1:8899';
 const stateFile = join(stateDir, 'state.json');
 
-const HOST = 'cloudgametest2.migufun.com:18443';
+const { host: HOST, prefixOf } = require('../../../business/config.cjs');
+const { navigationRules, apiRules } = require('../../../business/rules.cjs');
 const RULE_NAME = 'Cafe 自动代理';
 const MARKER = '# cafe-tools managed: cafe-auto-proxy';
 const POWERSHELL = join(process.env.SystemRoot || 'C:\\Windows',
   'System32/WindowsPowerShell/v1.0/powershell.exe');
-const LOGIN_TARGETS_JS = join(here, '../../shared/config/login-targets.js');
-const RETURN_HTML = join(here, '../navigation/return.html');
-const RETURN_JS = join(here, '../navigation/return.js');
-const CMS_SESSION_JS = join(here, '../navigation/cms-session.js');
-const CMS_LOGIN_REPLACEMENTS = join(here, '../navigation/cms-login-replacements.json');
-const PORTAL_HTML = join(here, '../navigation/portal.html');
-const PORTAL_JS = join(here, '../navigation/portal.js');
 const BADGE_HTML = join(here, '../badge/badge.html');
 const PROJECT_RE = /^cybercafe-[a-z0-9-]+$/;
-const prefixOf = project => `/cybercafe-${project}/`;
 
 // Whistle 的 file/htmlAppend 会把 `协议://` 之后的部分当作路径：
 // macOS 绝对路径以 / 开头，正好拼成 file:///Users/...；Windows 需要 file://C:/...。
@@ -288,27 +281,13 @@ export function buildRule(projects, locals, compat = {}) {
     '# 由 cafe-tools 自动同步，请勿手动编辑',
     `${HOST} enable://capture`,
     `${HOST}/__cafe/confirm cafe-projects://browser-report cache://no-store`,
-    `${HOST}/__cafe/login-targets.js ${ruleUrl('file', LOGIN_TARGETS_JS)}`,
-    `${HOST}/__cafe/return.js ${ruleUrl('file', RETURN_JS)}`,
-    `${HOST}/__cafe/cms-session.js ${ruleUrl('file', CMS_SESSION_JS)}`,
-    `${HOST}/__cafe/portal.js ${ruleUrl('file', PORTAL_JS)}`,
     `${HOST}/__cafe/badge.js cafe-projects://badge-js`,
     `${HOST}/__cafe/badge.css cafe-projects://badge-css`,
     `${HOST}/__cafe/state.json ${ruleUrl('file', stateFile)}`,
-    `/^https?:\\/\\/${HOST.replaceAll('.', '\\.')}\\/cybercafe-(?:cms|newcms)\\/[^?]*\\.js(?:\\?.*)?$/ ${ruleUrl('resReplace', CMS_LOGIN_REPLACEMENTS)}`,
+    ...navigationRules(projects, ruleUrl),
   ];
-  for (const project of new Set([...projects, 'power', 'cms', 'newcms'])) {
-    lines.push(`${HOST}${prefixOf(project)} ${ruleUrl('htmlPrepend', project === 'power' ? PORTAL_HTML : RETURN_HTML)}`);
-  }
   for (const project of projects) {
     lines.push(`${HOST}${prefixOf(project)} htmlAppend://{cafe-badge-html}`);
-  }
-  // Store the current project before the business app redirects to the shared
-  // power login. The cookie survives that redirect; power/cms/newcms are
-  // handled separately so this does not overwrite their login target.
-  for (const project of projects) {
-    if (project === 'power' || project === 'cms' || project === 'newcms') continue;
-    lines.push(`${HOST}${prefixOf(project)} resCookies://cafe_project=cybercafe-${project};path=/;max-age=900;secure;samesite=lax`);
   }
   // Whistle can match the generic HTTP rule on WebSocket upgrades too. Put HMR first.
   for (const project of Object.keys(locals)) {
@@ -321,13 +300,7 @@ export function buildRule(projects, locals, compat = {}) {
     }
     lines.push(`${HOST}${prefixOf(project)} http://${host}:${port}${prefixOf(project)} reqHeaders://host=${host}:${port} cache://no-store resHeaders://x-cafe-local=${project}-${port}-${pid || 0}`);
   }
-  // CMS 的 /cmsapi 由本地 devServer 代理到 console API。只代理页面本身而
-  // 不代理 /cmsapi 时，请求会落到远端 nginx，验证码等接口返回 405。
-  if (locals.cms) {
-    const { port, pid, host = '127.0.0.1' } = locals.cms;
-    lines.push(`# cms api: /cmsapi → ${host}:${port} (local devServer proxy)`);
-    lines.push(`${HOST}/cmsapi/ http://${host}:${port}/cmsapi/ reqHeaders://host=${host}:${port} cache://no-store resHeaders://x-cafe-local=cms-api-${port}-${pid || 0}`);
-  }
+  lines.push(...apiRules(locals));
   for (const project of Object.keys(compat)) {
     const { port, pid, host = '127.0.0.1' } = compat[project];
     lines.push(`# compat: cybercafe-${project} → ${host}:${port} (base /)`);

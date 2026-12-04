@@ -6,6 +6,44 @@ const { tmpdir } = require('node:os');
 const vm = require('node:vm');
 
 for (const platform of ['darwin', 'win32']) {
+  test(`${platform}: Node 删除接口要求确认并转交保护检查`, async () => {
+    let reason = '', active = false;
+    const calls = [];
+    const context = vm.createContext({ module: { exports: {} }, process: { platform, env: {} }, console, URLSearchParams,
+      require: name => {
+        if (name === 'node:child_process') return { execFile() { assert.fail('删除应转交 removal 模块'); } };
+        if (name.endsWith('/http.cjs')) return { authorized: () => true, json: (res, status, data) => Object.assign(res, { status, data }) };
+        if (name === '../projects/store.cjs') return { listProjects: () => ['demo'], readState: () => ({ projects: {} }) };
+        if (name === '../projects/server.cjs') return { isProjectBusy: () => false, nodeRemovalBusyReason: () => active ? '请先停止项目' : '' };
+        if (name === '../terminal/launcher.cjs') return { hasLaunchedServices: () => active };
+        if (name === '../workspace/store.cjs') return { readWorkspace: () => '/work' };
+        if (name === '../runtime/runtime.cjs') return { nodeRequirements: () => ({ ranges: [], semver: {} }) };
+        if (name === './catalog.cjs') return {};
+        if (name === './removal.cjs') return { isRemoving: () => false, async removeVersion(store, version, run, busyReason) { if (reason || busyReason()) throw new Error(reason || busyReason()); calls.push(version); } };
+        if (name === './store.cjs') return {};
+        return require(name);
+      },
+    });
+    vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/server.cjs'), 'utf8'), context);
+    async function remove(confirmed = 'yes') {
+      const response = {};
+      await context.module.exports.handle({ method: 'POST', async *[Symbol.asyncIterator]() { yield 'action=remove&version=v20.19.0&confirmed=' + confirmed; } }, response, new URL('http://local/api/node-versions?project=demo'));
+      return response;
+    }
+    assert.equal((await remove('no')).status, 409);
+    reason = 'Whistle 正在使用';
+    assert.match((await remove()).data.message, /Whistle/);
+    reason = ''; active = true;
+    assert.match((await remove()).data.message, /先停止/);
+    assert.equal(calls.length, 0);
+    active = false;
+    assert.equal((await remove()).status, 200);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0], 'v20.19.0');
+  });
+}
+
+for (const platform of ['darwin', 'win32']) {
   test(`${platform}: nvm selections isolated by workspace; missing and incompatible versions fail`, t => {
     const directory = fs.mkdtempSync(join(tmpdir(), 'cafe-node-versions-'));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
@@ -37,6 +75,8 @@ for (const platform of ['darwin', 'win32']) {
     assert.equal(store.selected('/project'), '');
     workspace = '/clone-a';
     store.save('/project', '');
+    context.process.version = 'v22.14.0';
+    context.process.version = undefined;
     store.save('/project', 'v22.14.0');
     fs.unlinkSync(executable);
     assert.throws(() => store.choose('/project', [], semver), /已被删除/);

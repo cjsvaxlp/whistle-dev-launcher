@@ -29,6 +29,7 @@ function harness(file, extra = {}) {
     addEventListener(name, handler) { this.listeners[name] = handler; },
     dispatchEvent(event) { this.listeners[event.type]?.(event); },
   };
+  document.querySelector('#cafe-business-config').textContent = JSON.stringify(require('../../business/config.json'));
   const values = new Map();
   const context = vm.createContext({
     document, window: { addEventListener() {} }, URLSearchParams, location: { search: '' },

@@ -56,7 +56,7 @@ function unavailableVersions() {
     return fs.readdirSync(base).filter(name => /^v\d+\.\d+\.\d+$/.test(name))
       .filter(version => !fs.existsSync(join(base, version, 'node.exe')))
       .map(version => ({ version, source: 'nvm', available: false,
-        node: join(base, version, 'node.exe'), unavailableReason: '版本目录存在，但缺少 node.exe，请重新安装该版本。' }));
+        node: join(base, version, 'node.exe'), unavailableReason: '版本目录存在，但缺少 node.exe，请重新安装该版本' }));
   } catch (error) { if (error.code !== 'ENOENT') throw error; return []; }
 }
 function versions() {

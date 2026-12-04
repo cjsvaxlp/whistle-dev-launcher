@@ -35,6 +35,17 @@ test('plugin protocol responds without redirect and shares confirmation with pan
   server.listen(0, '127.0.0.1'); panel.listen(0, '127.0.0.1');
   await Promise.all([once(server, 'listening'), once(panel, 'listening')]);
   const origin = 'http://127.0.0.1:' + server.address().port;
+  const businessResponse = await fetch(origin + '/__cafe/login-targets.js');
+  assert.equal(businessResponse.status, 200);
+  const scope = { window: {}, Object };
+  require('node:vm').runInNewContext(await businessResponse.text(), scope);
+  const business = require('../../business/config.cjs');
+  assert.equal(scope.window.__cafeBusiness.origin, business.config.origin);
+  assert.deepEqual(JSON.parse(JSON.stringify(scope.window.__cafeLoginTargets)), business.loginTargets);
+  const html = await (await fetch('http://127.0.0.1:' + panel.address().port + '/')).text();
+  const embedded = /<script id="cafe-business-config" type="application\/json">([^]*?)<\/script>/.exec(html);
+  assert.ok(embedded, '面板必须包含同一份业务配置');
+  assert.deepEqual(JSON.parse(embedded[1]), business.config);
   for (const [asset, type] of [['badge.js', 'text/javascript'], ['badge.css', 'text/css']]) {
     const resource = await fetch(origin + '/__cafe/' + asset);
     assert.equal(resource.status, 200);

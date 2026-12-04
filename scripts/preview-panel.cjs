@@ -76,7 +76,7 @@ async function api(request, response, url) {
             '错误输出：\ncurl: (60) SSL certificate problem: unable to get local issuer certificate\nBinary download failed.\n请检查网络、证书或镜像设置后重试'].join('\n\n'),
         });
       }
-      if (body.get('action') === 'delete') {
+      if (body.get('action') === 'remove') {
         if (version === 'v22.23.2' || [...selections.values()].includes(version)) return json(response, 409, { message: '此版本正在使用，请先切换版本' });
         const index = nodeVersions.indexOf(version);
         if (index >= 0) nodeVersions.splice(index, 1);
@@ -109,7 +109,7 @@ async function api(request, response, url) {
   if (action === 'proxy-mode') return json(response, 200, { mode: state.mode, browserEnabled: state.browserEnabled, supported: true, status: { mode: state.mode, pending: false } });
   if (action === 'node-versions') {
     const selected = selections.get(url.searchParams.get('project')) || '';
-    return json(response, 200, { installed: true, selected, effectiveVersion: selected || 'v22.23.2', autoVersion: 'v22.23.2', requirements: ['^20.19.0 || >=22.12.0'], versions: nodeVersions.map(version => ({ version, compatible: true, source: 'nvm', node: '/preview/node/' + version })) });
+    return json(response, 200, { installed: true, selected, effectiveVersion: selected || 'v22.23.2', autoVersion: 'v22.23.2', requirements: ['^20.19.0 || >=22.12.0'], versions: nodeVersions.map(version => ({ version, compatible: true, source: 'nvm', removeReason: version === 'v22.23.2' ? 'Whistle 正在使用此版本，不能删除' : '', node: '/preview/node/' + version })) });
   }
   if (action === 'doctor') return json(response, 200, { ok: true, proxyMode: state.mode, checks: [
     { id: 'node', label: 'Whistle 运行环境', detail: '运行正常（预览）' },

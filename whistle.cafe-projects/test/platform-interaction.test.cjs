@@ -98,7 +98,7 @@ function portalAdapterFixture({ forceChangePassword = 0, returnCode = '000000', 
     setInterval(callback, delay) { timers.set(++nextTimer, { callback, delay }); return nextTimer; },
     clearInterval(id) { timers.delete(id); },
   };
-  vm.runInNewContext(fs.readFileSync(join(__dirname, '../features/navigation/portal.js'), 'utf8'), context);
+  vm.runInNewContext(fs.readFileSync(join(__dirname, '../../business/navigation/portal.js'), 'utf8'), context);
   if (profile) {
     const xhr = new XHR();
     assert.equal(xhr.open('POST', '/cybercafe-ruiyun-api/cmsapi/v2/street/account/profile'), 'original');
@@ -183,7 +183,7 @@ function returnPage(href, values = new Map(), name = '', referrer = '', targets 
     },
   };
   const originalClear = Storage.prototype.clear;
-  vm.runInNewContext(fs.readFileSync(join(__dirname, '../features/navigation/return.js'), 'utf8'), { window, location, history, document, URL, Date });
+  vm.runInNewContext(fs.readFileSync(join(__dirname, '../../business/navigation/return.js'), 'utf8'), { window, location, history, document, URL, Date });
   return { window, location, history, redirects, events, sessionStorage, originalClear, documentEvents,
     flushRouteTimers() { const callbacks = [...routeTimers.values()]; routeTimers.clear(); for (const callback of callbacks) callback(); } };
 }
@@ -467,7 +467,7 @@ test('门户属性监听只覆盖门户节点，父节点仅监听直接增删',
 
 test('登录脚本入口仅在测试域名、顶层工具标签页载入资源', () => {
   for (const file of ['return.html', 'portal.html']) {
-    const source = fs.readFileSync(join(__dirname, '../features/navigation/', file), 'utf8').replace(/^<script>\s*/, '').replace(/<\/script>\s*$/, '');
+    const source = fs.readFileSync(join(__dirname, '../../business/navigation/', file), 'utf8').replace(/^<script>\s*/, '').replace(/<\/script>\s*$/, '');
     for (const active of [false, true]) {
       const writes = [];
       const window = { name: '' }; window.top = window.self = window;
@@ -591,7 +591,7 @@ test('CMS route rejection in the same document cannot restart tool-driven login 
 });
 
 function adaptCmsLoginScript(source) {
-  const replacements = require('../features/navigation/cms-login-replacements.json');
+  const replacements = require('../../business/navigation/cms-login-replacements.json');
   for (const [pattern, value] of Object.entries(replacements)) {
     const end = pattern.lastIndexOf('/');
     source = source.replace(new RegExp(pattern.slice(1, end), pattern.slice(end + 1)), value);
@@ -681,9 +681,14 @@ test('desktop resource collection includes the CMS login adapter for installed a
     join(__dirname, '../../desktop/packaging/resources.py'), '--platform', 'windows', '--output', directory,
   ], { encoding: 'utf8', timeout: 55000 });
   assert.equal(result.status, 0, result.stderr);
-  const copied = fs.readFileSync(join(directory, 'whistle.cafe-projects/features/navigation/cms-login-replacements.json'), 'utf8');
-  assert.deepEqual(JSON.parse(copied), require('../features/navigation/cms-login-replacements.json'));
-  assert.ok(fs.existsSync(join(directory, 'whistle.cafe-projects/features/navigation/cms-session.js')), '安装包必须包含 CMS 登录共享脚本');
+  const copied = fs.readFileSync(join(directory, 'business/navigation/cms-login-replacements.json'), 'utf8');
+  assert.deepEqual(JSON.parse(copied), require('../../business/navigation/cms-login-replacements.json'));
+  assert.ok(fs.existsSync(join(directory, 'business/navigation/cms-session.js')), '安装包必须包含 CMS 登录共享脚本');
+  const config = JSON.parse(fs.readFileSync(join(directory, 'business/config.json'), 'utf8'));
+  assert.deepEqual(config, require('../../business/config.json'));
+  const packaged = require(join(directory, 'business/config.cjs'));
+  assert.equal(packaged.entryUrl, require('../../business/config.cjs').entryUrl);
+  assert.equal(fs.existsSync(join(directory, 'business/README.md')), false, '配置指南不进入运行资源');
 });
 
 for (const toolEntry of [true, false]) for (const ticket of [true, false]) {
@@ -804,7 +809,7 @@ test('明确回跳地址优先于项目标记，登录中没有新标记时保�
   assert.equal(login.window.__cafeReturn.read().url, origin + target);
 });
 
-const allLoginTargets = require('../shared/config/login-targets.js');
+const allLoginTargets = require('../../business/config.cjs').loginTargets;
 for (const [project, target] of Object.entries(allLoginTargets)) test(`${project}: 项目入口携带正确目标且不把工具参数带入业务回跳`, () => {
   const origin = 'https://cloudgametest2.migufun.com:18443';
   const entry = new URL(projectPageUrl(project));

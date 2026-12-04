@@ -301,10 +301,10 @@ scheduleSync(1500);
 
 function nodeRemovalBusyReason() {
   if (changingWorkspace || isStoppingServices() || operations.size
-      || [...jobs.values()].some(job => job.status === 'running') || hasPendingWorkspaceStartup()) return '请等待项目操作或安装任务结束后再删除 Node 版本。';
+      || [...jobs.values()].some(job => job.status === 'running') || hasPendingWorkspaceStartup()) return '请等待项目操作或安装任务结束后再删除 Node 版本';
   const state = readState();
   if (require('../terminal/launcher.cjs').hasLaunchedServices()
-      || [...Object.values(state?.projects || {}), ...Object.values(state?.unmatched || {})].some(entry => isRunning(Number(entry.pid)))) return '删除 Node 版本前，请先停止项目运行。';
+      || [...Object.values(state?.projects || {}), ...Object.values(state?.unmatched || {})].some(entry => isRunning(Number(entry.pid)))) return '删除 Node 版本前，请先停止项目运行';
   return '';
 }
 
@@ -326,7 +326,7 @@ async function projectAction(request, response, action, project) {
   if (require('../cleanup/server.cjs').isCleaning()) {
     return json(response, 409, { message: '正在清理生成文件，请稍后再操作' });
   }
-  if (['start', 'install', 'switch-node'].includes(action) && require('../node-versions/removal.cjs').isRemoving()) return json(response, 409, { message: '正在删除 Node 版本，请稍后再启动或安装项目。' });
+  if (['start', 'install', 'switch-node'].includes(action) && require('../node-versions/removal.cjs').isRemoving()) return json(response, 409, { message: '正在删除 Node 版本，请稍后再启动或安装项目' });
   const lifecycle = action !== 'favorite' && action !== 'touch';
   if (lifecycle) {
     if (isProjectBusy(project)) {
