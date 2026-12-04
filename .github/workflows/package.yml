@@ -3,6 +3,14 @@ name: Build desktop packages
 on:
   workflow_dispatch:
     inputs:
+      build_macos:
+        description: '构建 macOS（M 系列）'
+        type: boolean
+        default: true
+      build_windows:
+        description: '构建 Windows（x64）'
+        type: boolean
+        default: false
       build_branch:
         description: '构建分支（指定发布 tag 时忽略）'
         required: true
@@ -19,6 +27,7 @@ permissions:
 jobs:
   macos:
     name: macOS Apple Silicon
+    if: inputs.build_macos
     runs-on: macos-latest
     timeout-minutes: 45
     env:
@@ -67,6 +76,7 @@ jobs:
 
   windows-native:
     name: Windows x64 Tauri NSIS installer
+    if: inputs.build_windows
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -144,7 +154,7 @@ jobs:
 
   release:
     name: Publish tag installers
-    if: inputs.release_tag != ''
+    if: ${{ !cancelled() && inputs.release_tag != '' && (inputs.build_macos || inputs.build_windows) && (!inputs.build_macos || needs.macos.result == 'success') && (!inputs.build_windows || needs['windows-native'].result == 'success') }}
     needs: [macos, windows-native]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -157,6 +167,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RELEASE_TAG: ${{ inputs.release_tag }}
+      BUILD_MACOS: ${{ inputs.build_macos }}
+      BUILD_WINDOWS: ${{ inputs.build_windows }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -168,16 +180,27 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          macos=(dist/*.dmg)
-          windows=(dist/*-Windows-x64-Setup.exe)
-          if (( ${#macos[@]} != 1 || ${#windows[@]} != 1 )); then
-            echo 'Expected one macOS DMG and one Windows EXE installer.' >&2
+          installers=(dist/*.dmg dist/*-Windows-x64-Setup.exe)
+          macos_count=0
+          windows_count=0
+          for installer in "${installers[@]:-}"; do
+            case "$installer" in
+              *.dmg) macos_count=$((macos_count + 1)) ;;
+              *.exe) windows_count=$((windows_count + 1)) ;;
+            esac
+          done
+          expected_macos=0
+          expected_windows=0
+          if [[ "$BUILD_MACOS" == true ]]; then expected_macos=1; fi
+          if [[ "$BUILD_WINDOWS" == true ]]; then expected_windows=1; fi
+          if (( macos_count != expected_macos || windows_count != expected_windows )); then
+            echo 'Installer artifacts do not match the selected platforms' >&2
             exit 1
           fi
-          # Keep a new release in draft until both installers are uploaded.
+          # Keep a new release in draft until all selected installers are uploaded.
           if ! gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
             gh release create "$RELEASE_TAG" --verify-tag --draft \
               --title "$RELEASE_TAG" --generate-notes
           fi
-          gh release upload "$RELEASE_TAG" "${macos[@]}" "${windows[@]}" --clobber
+          gh release upload "$RELEASE_TAG" "${installers[@]}" --clobber
           gh release edit "$RELEASE_TAG" --draft=false
