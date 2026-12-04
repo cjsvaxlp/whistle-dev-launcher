@@ -38,7 +38,7 @@ export function bindNodeVersions() {
   document.querySelector('#close-node-versions').addEventListener('click', () => dialog.close());
   document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
   menu.addEventListener('keydown', event => { if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); } });
-  menu.addEventListener('toggle', () => { if (menu.open && loadedRevision !== revision) request(null); });
+  menu.addEventListener('toggle', () => { if (menu.open) request(null); });
   function renderOptions() {
     options.replaceChildren();
     for (const option of select.options) {
@@ -52,6 +52,17 @@ export function bindNodeVersions() {
         const tag = document.createElement('span'); tag.className = 'node-source-tag'; tag.dataset.source = automatic ? 'auto' : nvm ? 'nvm' : 'local'; tag.textContent = automatic ? '自动匹配' : nvm ? 'nvm' : '本机';
         button.append(tag);
       }
+      button.title = option.title || '';
+      if (option.value === '') {
+        const help = document.createElement('span');
+        help.className = 'node-auto-help';
+        help.title = '依据项目的 Node 版本要求，从本机已安装版本中选择。\n版本要求来自 .nvmrc、.node-version 或 package.json 中的 volta.node，并同时满足 engines.node。项目未指定时，会读取工作区的版本声明。\n优先使用与工具运行环境相同的兼容版本，否则选最高兼容版本；没有兼容版本时提示安装，不会自动下载';
+        help.setAttribute('aria-label', help.title);
+        help.innerHTML = '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><use href="./shared/icons/info.svg#icon"/></svg>';
+        help.addEventListener('click', event => event.stopPropagation());
+        button.append(help);
+      }
+
       button.disabled = select.disabled || option.disabled;
       button.setAttribute('aria-pressed', String(option.value === savedChoice));
       button.addEventListener('click', async () => {
@@ -86,7 +97,7 @@ export function bindNodeVersions() {
     entry.disabled = busy || confirming || !project;
     renderOptions();
     markFailure();
-    installedList.querySelectorAll('button').forEach(button => { button.disabled = locked || Boolean(button.title); });
+    installedList.querySelectorAll('button').forEach(button => { button.disabled = locked || button.dataset.blocked === 'true'; });
     const exact = method.value === 'exact';
     const input = document.querySelector('#node-version-input');
     input.hidden = !exact;
@@ -154,7 +165,7 @@ export function bindNodeVersions() {
     const targetKey = failureKey();
     confirming = true;
     let confirmed;
-    try { confirmed = action === 'delete'
+    try { confirmed = action === 'remove'
       ? await confirmAction(`删除 Node ${version}？这会从本机 nvm 中卸载该版本`, { title: '删除 Node 版本', label: '删除版本' })
       : !action?.startsWith('install') || await confirmAction(action === 'install-manager'
       ? '安装 nvm 到当前用户环境？Windows 使用官方 winget 软件包，可能需要系统授权。不会切换 Whistle 的 Node'
@@ -195,8 +206,8 @@ export function bindNodeVersions() {
         }
         return;
       }
-      status.textContent = action === 'delete' ? '正在删除版本…' : action?.startsWith('install') ? '正在安装，请保持面板打开…' : '正在读取…';
-      const response = action ? await post(path(), new URLSearchParams({ action, version: action === 'delete' ? version : action === 'install' ? document.querySelector('#node-version-input').value.trim() : select.value }))
+      status.textContent = action === 'remove' ? '正在删除版本…' : action?.startsWith('install') ? '正在安装，请保持面板打开…' : '正在读取…';
+      const response = action ? await post(path(), new URLSearchParams({ action, confirmed: action === 'remove' ? 'yes' : 'no', version: action === 'remove' ? version : action === 'install' ? document.querySelector('#node-version-input').value.trim() : select.value }))
         : await fetch(path(), { cache: 'no-store', signal: AbortSignal.timeout(10000) });
       const data = await response.json();
       if (!response.ok) {
@@ -226,7 +237,7 @@ export function bindNodeVersions() {
         select.replaceChildren(new Option(autoVersion ? `${autoVersion}（自动匹配）` : '自动匹配', ''));
         for (const item of data.versions) {
           if (autoVersion && item.version === autoVersion && data.selected !== item.version) continue;
-          const option = new Option(item.version + (item.source === 'local' ? '（本机）' : '（nvm）'), item.version); option.title = item.node; if (!item.compatible) { option.textContent += '（不兼容）'; option.disabled = true; } select.append(option);
+          const option = new Option(item.version + (item.source === 'local' ? '（本机）' : '（nvm）'), item.version); option.title = item.unavailableReason ? item.unavailableReason + '\n' + item.node : item.node; if (item.available === false) { option.textContent += '（安装不完整）'; option.disabled = true; } else if (!item.compatible) { option.textContent += '（不兼容）'; option.disabled = true; } select.append(option);
         }
         if (data.selected && !data.versions.some(item => item.version === data.selected)) select.append(new Option(data.selected + '（已不存在）', data.selected));
         select.value = data.selected;
@@ -239,8 +250,14 @@ export function bindNodeVersions() {
           const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'secondary node-version-delete';
           remove.setAttribute('aria-label', '删除 Node ' + item.version);
           remove.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/trash.svg#icon"/></svg>';
-          remove.title = item.source !== 'nvm' ? '仅支持删除 nvm 管理的版本' : item.version === data.selected ? '请先切换当前项目版本' : '';
-          remove.addEventListener('click', () => request('delete', false, item.version));
+          const reason = typeof item.removeReason === 'string' ? item.removeReason : '暂时无法确认使用状态，请重启 Whistle 后刷新';
+          remove.title = reason || '删除 ' + item.version;
+          remove.dataset.blocked = String(Boolean(reason));
+          remove.disabled = Boolean(reason);
+          if (reason) {
+            const note = document.createElement('small'); note.className = 'node-removal-reason'; note.textContent = reason; label.append(note);
+          }
+          remove.addEventListener('click', () => request('remove', false, item.version));
           row.append(label, remove); installedList.append(row);
         }
         document.querySelector('#node-dialog-version').textContent = data.effectiveVersion ? data.effectiveVersion + (data.selected ? '' : '（自动匹配）') : '暂不可用';

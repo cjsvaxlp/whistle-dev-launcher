@@ -6,6 +6,7 @@ const { readFileSync } = require('node:fs');
 test('Node 管理选择项目读取一次，保留已保存选择，轮询不重复扫描，取消安装不执行', async () => {
   const elements = new Map(), events = {}, reads = [], writes = [];
   let effectiveVersion = 'v20.0.0', selectedVersion = 'v20.0.0', taskRunning = false;
+  let versionItems = [{ version: 'v20.0.0', node: '/nvm/node', source: 'nvm', compatible: true, removeReason: '' }];
   function element() { return { textContent: '', value: '', disabled: false, open: false, listeners: {}, dataset: {},
     setAttribute(name, value) { this[name] = value; },
     querySelector() { return document.querySelector('#summary'); },
@@ -23,7 +24,7 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
     Option: function(text, value) { this.textContent = text; this.value = value; },
     showInfo() {}, showError(message) { assert.fail(message); }, confirmAction: async () => false,
     fetch: async path => { reads.push(path); return { ok: true, json: async () => ({ installed: true, requirements: [], effectiveVersion, projectBusy: taskRunning,
-      selected: selectedVersion, versions: [{ version: 'v20.0.0', node: '/nvm/node', compatible: true }] }) }; },
+      selected: selectedVersion, versions: versionItems.map(item => ({ ...item })) }) }; },
     post: async (path, body, options) => { writes.push({ path, body, options }); return { ok: true, json: async () => ({ message: 'saved' }) }; },
   });
   const source = readFileSync(require.resolve('../features/node-versions/client.mjs'), 'utf8')
@@ -173,7 +174,8 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   let deleteConfirmed = false, deleted = false;
   context.confirmAction = async (message, options) => { assert.match(message, /删除 Node/); assert.equal(options.label, '删除版本'); return deleteConfirmed; };
   context.post = async (path, body) => {
-    assert.equal(body.get('action'), 'delete');
+    assert.equal(body.get('action'), 'remove');
+    assert.equal(body.get('confirmed'), 'yes');
     assert.equal(body.get('version'), 'v20.0.0');
     deleted = true;
     return { ok: true, json: async () => ({ message: '已删除' }) };
@@ -181,7 +183,7 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   context.fetch = async path => {
     const response = await originalFetch(path), data = await response.json();
     data.versions = deleted ? [] : data.versions;
-    data.versions.push({ version: 'v22.14.0', source: 'nvm', node: '/nvm/new-node', compatible: true });
+    data.versions.push({ version: 'v22.14.0', source: 'nvm', node: '/nvm/new-node', compatible: true, removeReason: '' });
     return { ok: true, json: async () => data };
   };
   await installedList.children[0].children[1].listeners.click();
@@ -207,6 +209,20 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   await document.querySelector('#open-node-versions').listeners.click();
   assert.equal(document.querySelector('#project-node-runtime').dataset.installFailed, 'false');
   assert.match(document.querySelector('#node-install-error-text').textContent, /certificate error/);
+  context.fetch = originalFetch;
+  versionItems = [{ version: 'v22.19.0', node: '/nvm/node', source: 'nvm', compatible: true, removeReason: 'Whistle 正在使用此版本，不能删除' }];
+  await refresh.listeners.click({ preventDefault() {}, stopPropagation() {} });
+  let protectedRow = installedList.children[0];
+  assert.match(protectedRow.children[0].children.at(-1).textContent, /Whistle/);
+  assert.equal(protectedRow.children[1].disabled, true);
+  versionItems = [{ version: 'v20.20.2', node: '/nvm/node', source: 'nvm', compatible: true }];
+  await refresh.listeners.click({ preventDefault() {}, stopPropagation() {} });
+  protectedRow = installedList.children[0];
+  assert.match(protectedRow.children[1].title, /重启 Whistle/);
+  assert.equal(protectedRow.children[1].disabled, true, '缺少后端保护信息时不能默认允许删除');
+  versionItems = [{ version: 'v20.19.0', node: '/nvm/node', source: 'nvm', compatible: true, available: false, unavailableReason: '缺少 node.exe', removeReason: '' }];
+  await refresh.listeners.click({ preventDefault() {}, stopPropagation() {} });
+  assert.equal(select.options.find(option => option.value === 'v20.19.0').disabled, true);
   title.textContent = 'cybercafe-other';
   update(); await tick();
   assert.equal(document.querySelector('#node-install-error').hidden, true);

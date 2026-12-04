@@ -49,3 +49,6 @@
   #node-version-dialog details[name="node-management"]::details-content { transition: none; }
 }
 @media (max-width: 420px) { #node-version-dialog .node-environment-summary { grid-template-columns: 1fr; gap: 12px; } }
+
+.node-installed-version { flex-wrap: wrap; }
+.node-installed-version .node-removal-reason { flex-basis: 100%; color: var(--secondary); font-size: 11px; line-height: 16px; }
