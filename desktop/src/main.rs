@@ -11,7 +11,6 @@ mod services;
 mod window;
 
 use tauri::RunEvent;
-use window::align_window_controls;
 
 #[tauri::command]
 fn exit_application(app: tauri::AppHandle, window: tauri::WebviewWindow, native_confirmation: Option<bool>) -> Result<(), String> {
@@ -45,7 +44,7 @@ fn select_project_folder() -> Option<String> {
 
 fn main() {
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![select_project_folder, exit_application, align_window_controls])
+        .invoke_handler(tauri::generate_handler![select_project_folder, exit_application])
         .setup(|app| {
             #[cfg(target_os = "macos")]
             lifecycle::install_system_quit(app.handle())?;
