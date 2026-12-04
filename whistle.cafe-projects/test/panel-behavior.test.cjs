@@ -517,6 +517,19 @@ test('Windows 窗口按钮在平台标记提前或延迟到达时均显示，只
   }
 });
 
+test('旧 macOS 桌面端没有对齐能力时不调用新增命令', () => {
+  const controls = { dataset: {}, addEventListener() {}, querySelector: () => ({}) };
+  const window = { cafeDesktopPlatform: 'macos',
+    __TAURI__: { window: { getCurrentWindow: () => ({}) }, core: { invoke: () => assert.fail('旧桌面端不能调用新增命令') } },
+    addEventListener() {} };
+  const document = { documentElement: { dataset: {} }, addEventListener() {},
+    querySelector: selector => selector === '.window-controls' ? controls : { addEventListener() {} } };
+  const source = readFileSync(require.resolve('../features/window-controls/client.mjs'), 'utf8')
+    .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
+  vm.runInNewContext(source + '\nbindWindowControls();', { window, document, showError: error => assert.fail(error) });
+  assert.equal(controls.dataset.bound, 'true');
+});
+
 test('退出确认取消不退出，确认去重，失败回调可以重试退出', async () => {
   const capability = JSON.parse(readFileSync(join(__dirname, '../../desktop/capabilities/panel-drag.json'), 'utf8'));
   const build = readFileSync(join(__dirname, '../../desktop/build.rs'), 'utf8');
