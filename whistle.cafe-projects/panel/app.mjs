@@ -13,6 +13,7 @@ async function startPanel() {
       import('../features/node-versions/client.mjs'),
       import('../features/window-controls/client.mjs'),
       import('../shared/theme/theme.js'),
+      import('../features/holidays/client.mjs'),
     ]);
   } catch (error) {
     showBootFailure(error);
@@ -29,8 +30,11 @@ async function startPanel() {
     { bindWorkspaceActions },
     { bindNodeVersions },
     { bindWindowControls },
+    ,
+    { bindHolidays },
   ] = loaded;
 
+  bindHolidays();
   bindWindowControls();
   const { showDoctor } = bindDoctor({ load });
   bindRules();

@@ -17,6 +17,7 @@ const { getRule, restartWhistle } = require('../features/whistle/server.cjs');
 const { renderHtml } = require('./templates.cjs');
 
 const panelAssets = new Map([
+  ...["client.mjs", "style.css", "assets/santa-hat.svg", "assets/christmas.png", "assets/spring.png", "assets/mid-autumn.png", "assets/dragon-boat.png", "assets/halloween.png", "assets/diwali.png"].map(file => [`/features/holidays/${file}`, [`features/holidays/${file}`, file.endsWith(".png") ? "image/png" : file.endsWith(".svg") ? "image/svg+xml" : file.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8"]]),
   ["/shared/theme/theme.js", ["shared/theme/theme.js", "text/javascript; charset=utf-8"]],
   ["/shared/icons/logo.png", ["../desktop/icons/icon.png", "image/png"]],
   ["/shared/http/connection-state.mjs", ["shared/http/connection-state.mjs", "text/javascript; charset=utf-8"]],

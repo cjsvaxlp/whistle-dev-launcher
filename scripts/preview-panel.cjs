@@ -15,7 +15,12 @@ const projects = ['hub', 'inter', 'monitor', 'store', 'newcms'].map((name, i) =>
 const selections = new Map();
 const nodeVersions = ['v22.23.2', 'v20.19.0'];
 let failNodeInstall = false;
-const previewScript = `document.addEventListener('click', async event => {
+const previewScript = `import('/features/holidays/client.mjs').then(({ holidays }) => {
+  const select = document.querySelector('#preview-holiday');
+  if (!select) return;
+  for (const holiday of holidays) select.add(new Option(holiday.label, holiday.id));
+  select.addEventListener('change', () => window.dispatchEvent(new CustomEvent('cafe-preview-holiday', { detail: select.value })));
+}); document.addEventListener('click', async event => {
   if (event.target.closest('[data-preview-node-error]')) {
     await fetch('/__preview/node-install-failure', { method: 'POST' });
     document.querySelector('#open-node-versions').click();
@@ -151,6 +156,10 @@ http.createServer(async (request, response) => {
   const file = resolve(root, relative);
   if (!file.startsWith(root + sep)) return json(response, 403, { message: '路径无效' });
   try {
+    if (file.endsWith('.png')) {
+      response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+      return response.end(readFileSync(file));
+    }
     const type = /\.(?:mjs|js)$/.test(file) ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
     let text = readFileSync(file, 'utf8');
     if (type === 'text/html') {
@@ -158,7 +167,7 @@ http.createServer(async (request, response) => {
       text = text.replaceAll('CAFE_CSRF', state.token);
       text = text.replace('</title>', '</title><link rel="icon" type="image/png" href="/__preview/icon.png">');
       text = text.replace(/<header\b/, '<script src="/__preview/demo.js" defer></script><header');
-      if (relative === 'panel/index.html') text = text.replace('<header class="toolbar">', '<aside style="flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:var(--warning-bg);color:var(--warning);font:12px/1.5 -apple-system,sans-serif"><span>交互预览 · 操作仅更新演示状态，不影响本机服务与代理</span><button type="button" data-preview-toast="info">普通提示</button><button type="button" data-preview-toast="error">错误提示</button><button type="button" data-preview-node-error>Node 安装失败</button></aside><header class="toolbar">');
+      if (relative === 'panel/index.html') text = text.replace('<header class="toolbar">', '<aside style="flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px;background:var(--warning-bg);color:var(--warning);font:12px/1.5 -apple-system,sans-serif"><span>交互预览 · 操作仅更新演示状态，不影响本机服务与代理</span><button type="button" data-preview-toast="info">普通提示</button><button type="button" data-preview-toast="error">错误提示</button><button type="button" data-preview-node-error>Node 安装失败</button><label>节日背景 <select id="preview-holiday"><option value="auto">按月份自动</option><option value="none">不显示</option></select></label></aside><header class="toolbar">');
     }
     response.writeHead(200, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store' });
     response.end(text);
