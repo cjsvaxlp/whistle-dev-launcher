@@ -68,6 +68,14 @@ w2 start -H 127.0.0.1 -p 8899</code></pre></li><li>打开 <a href="http://127.0.
       </div>
     </details>
     <section class="faq section-width" aria-labelledby="faq-title"><h2 id="faq-title">你可能想知道</h2>
+      <details><summary>页面徽标有哪几种状态？<span aria-hidden="true">＋</span></summary>
+        <p><strong>测试部署</strong>：页面标记为测试部署，或本地代理总开关已关闭</p>
+        <p><strong>本地 · store · :15173</strong>：当前页面响应与本地服务实例匹配，并已确认；展开后显示“本地接管”，项目名和端口随实际情况变化</p>
+        <p><strong>规则就绪 · 页面待确认</strong>：本地服务已就绪，但尚未确认当前页面来自该实例，检查代理与同步状态后刷新页面</p>
+        <p><strong>状态过期 · :15173</strong>：本地实例的同步状态超过 30 秒未更新或时间无效，在体检中检查同步与 Whistle 状态</p>
+        <p><strong>同步未运行</strong>：没有可用同步状态，或同步状态过期且没有对应本地实例，检查 Whistle 与插件</p>
+        <p>徽标只说明当前页面，不代表所有标签页；没有经过 Whistle 或脚本被浏览器策略拦截时，不会显示徽标。当前测试入口没有独立远端模式，后续请求仍会匹配本地规则，需要对比测试部署时可关闭代理总开关再刷新，但会影响其他代理标签页。<a href="https://github.com/__REPOSITORY__/blob/__DEFAULT_BRANCH__/使用说明.md#徽标">查看完整徽标说明</a></p>
+      </details>
       <details><summary>需要配置浏览器代理吗？<span aria-hidden="true">＋</span></summary><p>根据体检提示选择接入方式。浏览器代理设置位于「体检 → Advanced」，旁边的 ⓘ 提供 ZeroOmega 安装及分流说明。只将测试域名的 18443 端口指向 127.0.0.1:8899，其他流量沿用你的配置。退出应用后，将扩展切回系统代理。</p></details>
       <details><summary>macOS 提示 Apple 无法验证应用，怎么办？<span aria-hidden="true">＋</span></summary><p>当前安装包尚未经过 Apple 公证。确认来自本项目后，打开「系统设置 → 隐私与安全性」，在应用拦截提示旁选择「仍要打开」。请参阅 <a href="https://support.apple.com/zh-cn/102445">Apple 官方说明</a>。</p></details>
       <details><summary>关闭应用，服务会一起停止吗？<span aria-hidden="true">＋</span></summary><p>桌面端会清理工具启动的项目服务与终端任务，恢复工具修改的代理，并停止工具启动且仍由它管理的 Whistle。Web 端关闭标签页后服务继续运行，需在面板停止项目，再执行 w2 stop。</p></details>

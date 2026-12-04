@@ -35,13 +35,15 @@ test('generated rules expose local markers and the same-origin report route', as
   assert.doesNotMatch(rules, /__cafe\/confirm http:\/\/127\.0\.0\.1:8899/);
   assert.match(rules, /resHeaders:\/\/x-cafe-local=demo-5173-456/);
   assert.match(rules, /resHeaders:\/\/x-cafe-local=compat-5174-789/);
+  assert.match(rules, /cafe-badge-html-demo[\s\S]*data-cafe-page-proof="demo-5173-456"/);
+  assert.match(rules, /cafe-badge-html-compat[\s\S]*data-cafe-page-proof="compat-5174-789"/);
 });
 
 test('badge injection and assets do not depend on native file paths', async () => {
   const { buildRule } = await import('../features/proxy/sync.mjs');
   const rules = buildRule(['cms'], {});
   assert.match(rules, /htmlAppend:\/\/\{cafe-badge-html\}/);
-  assert.match(rules, /``` cafe-badge-html\n<script src="\/__cafe\/badge.js" defer>/);
+  assert.match(rules, /``` cafe-badge-html\n<script src="\/__cafe\/badge.js" data-cafe-page-proof="" defer>/);
   assert.match(rules, /__cafe\/badge.js cafe-projects:\/\/badge-js/);
   assert.match(rules, /__cafe\/badge.css cafe-projects:\/\/badge-css/);
 });

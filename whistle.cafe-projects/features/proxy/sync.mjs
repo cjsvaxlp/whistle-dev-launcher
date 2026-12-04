@@ -286,8 +286,16 @@ export function buildRule(projects, locals, compat = {}) {
     `${HOST}/__cafe/state.json ${ruleUrl('file', stateFile)}`,
     ...navigationRules(projects, ruleUrl),
   ];
+  const badgeHtml = readFileSync(BADGE_HTML, 'utf8');
+  const badgeBlocks = [];
   for (const project of projects) {
-    lines.push(`${HOST}${prefixOf(project)} htmlAppend://{cafe-badge-html}`);
+    const local = locals[project] || compat[project];
+    const name = local ? `cafe-badge-html-${project}` : 'cafe-badge-html';
+    lines.push(`${HOST}${prefixOf(project)} htmlAppend://{${name}}`);
+    if (local) {
+      const proof = `${project}-${local.port}-${local.pid || 0}`;
+      badgeBlocks.push('``` ' + name, badgeHtml.replace('data-cafe-page-proof=""', `data-cafe-page-proof="${proof}"`), '```');
+    }
   }
   // Whistle can match the generic HTTP rule on WebSocket upgrades too. Put HMR first.
   for (const project of Object.keys(locals)) {
@@ -308,7 +316,7 @@ export function buildRule(projects, locals, compat = {}) {
     lines.push(`${HOST}${prefixOf(project)} http://${host}:${port}/ reqHeaders://host=${host}:${port} cache://no-store resHeaders://x-cafe-local=${project}-${port}-${pid || 0}`);
     lines.push(`${HOST}${prefixOf(project)} ${ruleUrl('resReplace', compatFile(project))}`);
   }
-  lines.push('``` cafe-badge-html', readFileSync(BADGE_HTML, 'utf8'), '```');
+  lines.push('``` cafe-badge-html', badgeHtml, '```', ...badgeBlocks);
   return lines.join('\n');
 }
 
