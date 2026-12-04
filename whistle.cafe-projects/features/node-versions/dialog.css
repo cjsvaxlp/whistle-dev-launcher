@@ -1,4 +1,4 @@
-#node-version-dialog { width: min(520px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 32px)); overflow: hidden; border-radius: 16px; }
+#node-version-dialog { width: min(520px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 32px)); overflow: hidden; border-radius: 12px; }
 #node-version-dialog[open] { display: flex; flex-direction: column; }
 #node-version-dialog > .modal-head { flex: none; }
 #node-version-dialog .dialog-close { margin-left: auto; }
@@ -9,7 +9,7 @@
 #node-version-dialog #node-version-status { margin: 12px 0; padding: 8px 12px; }
 #node-version-dialog .node-install-group { margin-top: 12px; padding-top: 12px; }
 
-#node-version-dialog .node-environment-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 4px 0 12px; padding: 14px; background: var(--subtle); border-radius: 10px; }
+#node-version-dialog .node-environment-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 4px 0 12px; padding: 16px; background: var(--subtle); border-radius: 10px; }
 #node-version-dialog .node-environment-summary > div { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 #node-version-dialog .node-environment-summary > div > span { color: var(--secondary); font-size: 12px; }
 #node-version-dialog .node-environment-summary strong { color: var(--text); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
@@ -26,8 +26,8 @@
 #node-versions #node-installed-panel > .node-hint { margin-left: 16px; }
 .node-installed-row { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .node-installed-version { display: inline-flex; align-items: center; gap: 4px; }
-.node-version-delete { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 8px; border: 0; background: transparent; color: var(--secondary); }
-.node-version-delete svg { display: block; width: 20px; height: 20px; flex: none; }
+#node-versions button.node-version-delete { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 26px; width: 26px; height: 26px; min-height: 26px; padding: 5px; border: 0; background: transparent; color: var(--secondary); }
+.node-version-delete svg { display: block; width: 16px; height: 16px; flex: none; }
 .node-version-delete:not(:disabled):hover { color: var(--danger, #d93d36); background: var(--subtle); }
 @supports (interpolate-size: allow-keywords) {
   #node-version-dialog details[name="node-management"] {
@@ -51,7 +51,7 @@
 @media (max-width: 420px) { #node-version-dialog .node-environment-summary { grid-template-columns: 1fr; gap: 12px; } }
 
 .node-installed-version { flex-wrap: wrap; }
-.node-installed-version .node-removal-reason { flex-basis: 100%; color: var(--secondary); font-size: 11px; line-height: 16px; }
+.node-installed-version .node-removal-reason { flex-basis: 100%; color: var(--secondary); font-size: 12px; line-height: 16px; }
 
 #node-version-dialog #node-install-progress { margin-block:12px 0; padding:10px 12px; border-radius:8px; background:var(--subtle); color:var(--accent); font-size:13px; line-height:1.5; }
 #node-version-dialog #node-install-panel button[data-loading="true"] { display:inline-flex; align-items:center; justify-content:center; gap:7px; opacity:1; color:var(--accent); }

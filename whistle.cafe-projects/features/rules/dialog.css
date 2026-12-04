@@ -3,7 +3,7 @@
   max-width: none;
   height: min(700px, 85dvh);
   max-height: 85dvh;
-  border-radius: 18px;
+  border-radius: 12px;
   overflow: hidden;
 }
 #rule-dialog[open] { display: flex; flex-direction: column; }
