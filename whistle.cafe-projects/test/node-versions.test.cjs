@@ -6,29 +6,31 @@ const { tmpdir } = require('node:os');
 const vm = require('node:vm');
 
 for (const platform of ['darwin', 'win32']) {
-  test(`${platform}: Node 删除校验占用，仅调用 nvm 卸载并验证结果`, async () => {
-    let reason = '', active = false, removed = false;
+  test(`${platform}: Node 删除接口要求确认并转交保护检查`, async () => {
+    let reason = '', active = false;
     const calls = [];
     const context = vm.createContext({ module: { exports: {} }, process: { platform, env: {} }, console, URLSearchParams,
       require: name => {
-        if (name === 'node:child_process') return { execFile(command, args, options, callback) { calls.push([command, args]); removed = true; callback(null, '', ''); } };
+        if (name === 'node:child_process') return { execFile() { assert.fail('删除应转交 removal 模块'); } };
         if (name.endsWith('/http.cjs')) return { authorized: () => true, json: (res, status, data) => Object.assign(res, { status, data }) };
         if (name === '../projects/store.cjs') return { listProjects: () => ['demo'], readState: () => ({ projects: {} }) };
-        if (name === '../projects/server.cjs') return { isProjectBusy: () => false };
+        if (name === '../projects/server.cjs') return { isProjectBusy: () => false, nodeRemovalBusyReason: () => active ? '请先停止项目' : '' };
         if (name === '../terminal/launcher.cjs') return { hasLaunchedServices: () => active };
         if (name === '../workspace/store.cjs') return { readWorkspace: () => '/work' };
         if (name === '../runtime/runtime.cjs') return { nodeRequirements: () => ({ ranges: [], semver: {} }) };
         if (name === './catalog.cjs') return {};
-        if (name === './store.cjs') return { deletionReason: () => reason, manager: () => '/nvm/manager', root: () => '/nvm', versions: () => removed ? [] : [{ version: 'v20.19.0', source: 'nvm' }] };
+        if (name === './removal.cjs') return { isRemoving: () => false, async removeVersion(store, version, run, busyReason) { if (reason || busyReason()) throw new Error(reason || busyReason()); calls.push(version); } };
+        if (name === './store.cjs') return {};
         return require(name);
       },
     });
     vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/server.cjs'), 'utf8'), context);
-    async function remove() {
+    async function remove(confirmed = 'yes') {
       const response = {};
-      await context.module.exports.handle({ method: 'POST', async *[Symbol.asyncIterator]() { yield 'action=delete&version=v20.19.0'; } }, response, new URL('http://local/api/node-versions?project=demo'));
+      await context.module.exports.handle({ method: 'POST', async *[Symbol.asyncIterator]() { yield 'action=remove&version=v20.19.0&confirmed=' + confirmed; } }, response, new URL('http://local/api/node-versions?project=demo'));
       return response;
     }
+    assert.equal((await remove('no')).status, 409);
     reason = 'Whistle 正在使用';
     assert.match((await remove()).data.message, /Whistle/);
     reason = ''; active = true;
@@ -37,9 +39,7 @@ for (const platform of ['darwin', 'win32']) {
     active = false;
     assert.equal((await remove()).status, 200);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0][0], platform === 'win32' ? '/nvm/manager' : '/bin/bash');
-    assert.ok(calls[0][1].some(arg => arg.includes('uninstall')));
-    assert.equal(calls[0][1].at(-1), '20.19.0');
+    assert.equal(calls[0], 'v20.19.0');
   });
 }
 
@@ -52,7 +52,8 @@ for (const platform of ['darwin', 'win32']) {
     const context = vm.createContext({ module: { exports: {} }, process: { platform, pid: process.pid, env: { NVM_DIR: root, NVM_HOME: root } }, require: name => {
       if (name === 'node:os') return { homedir: () => directory };
       if (name === '../workspace/store.cjs') return { stateDir: directory, readWorkspace: () => workspace };
-      return require(name);
+      if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
+    return require(name);
     } });
     vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/store.cjs'), 'utf8'), context);
     const store = context.module.exports;
@@ -69,17 +70,12 @@ for (const platform of ['darwin', 'win32']) {
     assert.equal(store.choose('/project', [], semver).node, executable);
     store.save('/project', 'v22.14.0');
     assert.equal(store.selected('/project'), 'v22.14.0');
-    assert.match(store.deletionReason('v22.14.0'), /先切换/);
-    assert.match(store.deletionReason('../other'), /无效/);
     assert.throws(() => store.choose('/project', ['v20.0.0'], semver), /不符合/);
     workspace = '/clone-b';
     assert.equal(store.selected('/project'), '');
-    assert.match(store.deletionReason('v22.14.0'), /先切换/, '其他工作区的选择也受保护');
     workspace = '/clone-a';
     store.save('/project', '');
-    assert.equal(store.deletionReason('v22.14.0'), '');
     context.process.version = 'v22.14.0';
-    assert.match(store.deletionReason('v22.14.0'), /Whistle/);
     context.process.version = undefined;
     store.save('/project', 'v22.14.0');
     fs.unlinkSync(executable);
@@ -98,7 +94,8 @@ for (const platform of ['darwin', 'win32']) {
       version: process.version, execPath: process.execPath, env: { NVM_DIR: join(directory, 'missing'), NVM_HOME: join(directory, 'missing'), PATH: '' } }, require: name => {
       if (name === 'node:os') return { homedir: () => directory };
       if (name === '../workspace/store.cjs') return { stateDir: directory, readWorkspace: () => '/workspace' };
-      return require(name);
+      if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
+    return require(name);
     } });
     vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/store.cjs'), 'utf8'), context);
     const store = context.module.exports;
@@ -121,7 +118,8 @@ test('Windows nvm installer uses a hidden direct winget process and silent flags
       if (name === './catalog.cjs') return {};
       if (name === './store.cjs') return { installed: () => false };
       if (name === '../runtime/runtime.cjs') return { nodeRequirements: () => ({ ranges: [], semver: {} }) };
-      return require(name);
+      if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
+    return require(name);
     },
   });
   vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/server.cjs'), 'utf8'), context);
@@ -180,7 +178,8 @@ nvm() {
         if (name === './store.cjs') return { installed: () => true, versions: () => installed ? [{ version: 'v20.19.0', source: 'nvm' }] : [], manager: () => platform === 'win32' ? 'nvm.exe' : script,
           root: () => directory, selected: () => '', save: (project, version) => { assert.ok(installed); saved.push(version); } };
         if (name === '../runtime/runtime.cjs') return { nodeRequirements: () => ({ ranges: [], semver: {} }) };
-        return require(name);
+        if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
+    return require(name);
       },
     });
     try {
@@ -213,6 +212,7 @@ test('installation failures retain nvm stdout and distinguish configuration, per
   const context = vm.createContext({ module: { exports: {} }, process: { platform: 'win32' }, require: name => {
     if (name === './store.cjs' || name === './catalog.cjs') return {};
     if (name.startsWith('../') || name.startsWith('../../')) return {};
+    if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
     return require(name);
   } });
   vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/server.cjs'), 'utf8'), context);
@@ -256,4 +256,84 @@ for (const fail of [false, true]) test(`Windows legacy mirror uses temporary set
   if (fail) await assert.rejects(install, /download failed/); else await install;
   assert.equal(fs.readFileSync(join(root, 'settings.txt'), 'utf8'), original);
   assert.equal(fs.existsSync(home), false);
+});
+
+for (const mode of ['absolute', 'environment', 'relative']) test(`Windows 按 settings.txt 的真实 root 识别新增版本（${mode}）`, t => {
+  const directory = fs.mkdtempSync(join(tmpdir(), 'cafe nvm roots '));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const managerRoot = join(directory, 'manager'), versionsRoot = join(directory, 'versions');
+  fs.mkdirSync(managerRoot); fs.mkdirSync(versionsRoot);
+  fs.writeFileSync(join(managerRoot, 'nvm.exe'), '');
+  const rootValue = mode === 'absolute' ? versionsRoot : mode === 'environment' ? '%Node_Versions%' : '../versions';
+  const settings = '\ufeffroot: ' + rootValue + '\r\narch: 64\r\n';
+  fs.writeFileSync(join(managerRoot, 'settings.txt'), settings);
+  const context = vm.createContext({ module: { exports: {} }, process: { platform: 'win32', pid: process.pid,
+    env: { NVM_HOME: managerRoot, NODE_VERSIONS: versionsRoot, PATH: '' } }, require: name => {
+    if (name === 'node:os') return { homedir: () => directory };
+    if (name === '../workspace/store.cjs') return { stateDir: directory, readWorkspace: () => '/workspace' };
+    if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
+    return require(name);
+  } });
+  vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/store.cjs'), 'utf8'), context);
+  const store = context.module.exports;
+  assert.equal(store.root(), managerRoot); assert.equal(store.versionsRoot(), versionsRoot);
+  assert.equal(store.versions().length, 0);
+  fs.mkdirSync(join(versionsRoot, 'v20.19.0'));
+  assert.equal(store.versions().length, 0, '只有目录不能认定安装成功');
+  assert.equal(store.unavailableVersions()[0].version, 'v20.19.0');
+  fs.writeFileSync(join(versionsRoot, 'v20.19.0', 'node.exe'), '');
+  assert.equal(store.versions()[0].version, 'v20.19.0', '同一进程立即识别新安装，不必重启');
+  assert.equal(store.unavailableVersions().length, 0);
+  store.save('/project', 'v20.19.0'); assert.equal(store.selected('/project'), 'v20.19.0');
+  assert.equal(fs.readFileSync(join(managerRoot, 'settings.txt'), 'utf8'), settings);
+});
+
+for (const mode of ['legacy', 'existing', 'wrong-version']) test('Windows 旧 nvm node64.exe 安装兼容：' + mode, async t => {
+  const { installWindowsNode } = require('../features/node-versions/windows-install.cjs');
+  const root = fs.mkdtempSync(join(tmpdir(), 'cafe old nvm '));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const managerRoot = join(root, 'manager'); fs.mkdirSync(managerRoot);
+  const base = join(root, 'separate-version-root');
+  const directory = join(base, 'v20.19.0'); fs.mkdirSync(directory, { recursive: true });
+  const legacy = join(directory, 'node64.exe'), node = join(directory, 'node.exe');
+  fs.writeFileSync(legacy, 'fixture-node64');
+  if (mode === 'existing') fs.writeFileSync(node, 'existing-node-untouched');
+  const settings = 'root: ' + base + '\r\npath: original-link\r\n';
+  fs.writeFileSync(join(managerRoot, 'settings.txt'), settings);
+  const calls = [];
+  const result = installWindowsNode(join(managerRoot, 'nvm.exe'), managerRoot, '20.19.0', async (command, args, options) => {
+    calls.push({ command, args });
+    assert.equal(options.windowsHide, true);
+    assert.equal(options.env.NVM_SYMLINK, 'original-link');
+    assert.ok(!args.includes('use'), '不能切换全局 Node');
+    if (command === legacy) {
+      assert.deepEqual(args, ['--version']);
+      return { stdout: mode === 'wrong-version' ? 'v18.17.0\r\n' : 'v20.19.0\r\n', stderr: '' };
+    }
+    assert.deepEqual(args, ['install', '20.19.0']);
+    return { stdout: 'Installation complete. nvm use 20.19.0', stderr: '' };
+  }, { NVM_SYMLINK: 'original-link' }, base);
+  if (mode === 'wrong-version') {
+    await assert.rejects(result, /版本与请求不符/);
+    assert.equal(fs.existsSync(node), false);
+  } else {
+    await result;
+    assert.equal(fs.readFileSync(node, 'utf8'), mode === 'existing' ? 'existing-node-untouched' : 'fixture-node64');
+  }
+  assert.equal(fs.readFileSync(legacy, 'utf8'), 'fixture-node64');
+  assert.equal(fs.readFileSync(join(managerRoot, 'settings.txt'), 'utf8'), settings);
+  assert.equal(calls.length, mode === 'existing' ? 1 : 2);
+  fs.writeFileSync(join(managerRoot, 'nvm.exe'), 'fixture-manager');
+  const context = vm.createContext({ module: { exports: {} }, process: { platform: 'win32', pid: process.pid, env: { NVM_HOME: managerRoot, PATH: '' } }, require: name => {
+    if (name === '../workspace/store.cjs') return { stateDir: root, readWorkspace: () => '/workspace' };
+    return require(name);
+  } });
+  vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/store.cjs'), 'utf8'), context);
+  const store = context.module.exports;
+  assert.equal(store.versions().length, mode === 'wrong-version' ? 0 : 1);
+  if (mode !== 'wrong-version') {
+    assert.equal(store.versions()[0].node, node, '安装后使用真实扫描器识别 node.exe');
+    store.save('/project', 'v20.19.0');
+    assert.equal(store.selected('/project'), 'v20.19.0');
+  }
 });

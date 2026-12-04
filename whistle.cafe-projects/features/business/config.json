@@ -1,0 +1,78 @@
+{
+  "origin": "https://cloudgametest2.migufun.com:18443",
+  "projectPrefix": "cybercafe-",
+  "entryPath": "/cybercafe-power/#/amsportal",
+  "projects": {
+    "power": {
+      "route": "/freeLogin",
+      "target": "/cybercafe-power/#/resource/system/server",
+      "portal": true,
+      "entryNote": "登录统一服务平台后，将自动进入账号可访问的算力管理页面"
+    },
+    "service": {
+      "route": "/noPower",
+      "target": "/cybercafe-service/#/project/view/list",
+      "portal": true,
+      "entryNote": "登录后由统一服务平台完成会话交换并返回运营分析页面"
+    },
+    "open": {
+      "route": "/noPower",
+      "target": "/cybercafe-open/#/resource/instance",
+      "portal": true,
+      "entryNote": "登录后由统一服务平台完成会话交换并返回算力开放页面"
+    },
+    "client": {
+      "route": "/Home",
+      "target": "/cybercafe-client/#/Home"
+    },
+    "web-client": {
+      "route": "/Home",
+      "target": "/cybercafe-web-client/#/Home"
+    },
+    "h5": {
+      "route": "/download",
+      "target": "/cybercafe-h5/#/download"
+    },
+    "game": {
+      "route": "/gameList/menu",
+      "target": "/cybercafe-game/#/gameList/menu"
+    },
+    "cms": {
+      "route": "/testLogin",
+      "target": "/cybercafe-cms/#/businessManagement/product/productList",
+      "cms": true,
+      "entryNote": "使用 CMS 测试账号登录。需要使用 4A 时，请从 4A 的应用资源进入"
+    },
+    "newcms": {
+      "route": "/noPower",
+      "target": "/cybercafe-newcms/#/bercafe/product/productlist",
+      "cms": true,
+      "entryNote": "用 CMS 测试账号登录后，将在同一标签页返回新业管页面"
+    },
+    "cloud": {
+      "route": "/login",
+      "target": "/cybercafe-cloud/#/login"
+    },
+    "external": {
+      "route": "/amsportal",
+      "target": "/cybercafe-external/#/amsportal"
+    },
+    "hub": {
+      "route": "/enterprise/manage",
+      "target": "/cybercafe-hub/#/enterprise/manage",
+      "entryNote": "首次打开如需登录，登录后将完成会话交换并返回云网吧服务页面"
+    },
+    "store": {
+      "route": "/merchant/store/list",
+      "target": "/cybercafe-store/#/merchant/store/list"
+    },
+    "inter": {
+      "route": "/noPower",
+      "target": "/cybercafe-inter/#/noPower"
+    },
+    "monitor": {
+      "route": "/noPower",
+      "target": "/cybercafe-monitor/#/noPower"
+    }
+  }
+}

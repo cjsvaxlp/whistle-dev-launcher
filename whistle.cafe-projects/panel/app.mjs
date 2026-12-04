@@ -12,6 +12,7 @@ async function startPanel() {
       import('../features/workspace/actions.mjs'),
       import('../features/node-versions/client.mjs'),
       import('../features/window-controls/client.mjs'),
+      import('../shared/theme/theme.js'),
     ]);
   } catch (error) {
     showBootFailure(error);

@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --canvas: #f5f5f7;
   --surface: #fff;
   --text: #1d1d1f;
@@ -27,34 +27,33 @@
   --scroll-hover: #8d95a3;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #1c1c1e;
-    --surface: #2c2c2e;
-    --text: #f5f5f7;
-    --border: #414145;
-    --control-border: #545458;
-    --muted: #c2c2c7;
-    --secondary: #aeaeb2;
-    --disabled: #8e8e93;
-    --subtle: #242426;
-    --hover: #3a3a3c;
-    --selected: #183c63;
-    --accent: #007aff;
-    --browser-mode: #bf5af2;
-    --link: #64a8ff;
-    --success: #6bda8a;
-    --warning: #ffd179;
-    --error: #ff8a80;
-    --destructive: #b8322b;
-    --error-bg: #4a2527;
-    --warning-bg: #493b22;
-    --info-bg: #203d60;
-    --disabled-bg: #363638;
-    --success-bg: #203e2a;
-    --scroll: #636366;
-    --scroll-hover: #8e8e93;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #1c1c1e;
+  --surface: #2c2c2e;
+  --text: #f5f5f7;
+  --border: #414145;
+  --control-border: #545458;
+  --muted: #c2c2c7;
+  --secondary: #aeaeb2;
+  --disabled: #8e8e93;
+  --subtle: #242426;
+  --hover: #3a3a3c;
+  --selected: #183c63;
+  --accent: #007aff;
+  --browser-mode: #bf5af2;
+  --link: #64a8ff;
+  --success: #6bda8a;
+  --warning: #ffd179;
+  --error: #ff8a80;
+  --destructive: #b8322b;
+  --error-bg: #4a2527;
+  --warning-bg: #493b22;
+  --info-bg: #203d60;
+  --disabled-bg: #363638;
+  --success-bg: #203e2a;
+  --scroll: #636366;
+  --scroll-hover: #8e8e93;
 }
 
 * {
@@ -605,6 +604,11 @@ input, select, textarea { color: inherit; }
   padding-block: 0;
 }
 .toolbar > .ghost, .toolbar > .entry { padding-inline: 12px; }
+.toolbar > #theme-toggle { display: inline-grid; place-items: center; flex: 0 0 32px; width: 32px; padding: 0; }
+#theme-toggle svg { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#theme-toggle[data-mode="light"] [data-mode="light"],
+#theme-toggle[data-mode="dark"] [data-mode="dark"],
+#theme-toggle[data-mode="system"] [data-mode="system"] { display: block; }
 .toolbar .proxy-control { display: flex; align-items: center; }
 .toolbar .proxy-mode-picker label {
   display: flex;
@@ -776,7 +780,7 @@ input, select, textarea { color: inherit; }
    the regular inset; wrapped controls leave the traffic-light area clear. */
 :root[data-desktop-platform=macos] .toolbar {
   min-height: 50px;
-  padding-left: 94px;
+  padding-left: 84px;
 }
 :root[data-desktop-platform=macos] .toolbar .brand { user-select: none; }
 

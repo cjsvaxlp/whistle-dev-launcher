@@ -11,7 +11,7 @@
   const project = match[1];
 
   const CONSOLE_URL = 'http://127.0.0.1:8899/plugin.cafe-projects/';
-  const ENTRY_URL = 'https://cloudgametest2.migufun.com:18443/cybercafe-power/#/amsportal';
+  const ENTRY_URL = new URL(window.__cafeBusiness.entryPath, window.__cafeBusiness.origin).href;
   const STALE_AFTER = 30000;
   const COLLAPSED_KEY = 'cafe-badge-collapsed';
 

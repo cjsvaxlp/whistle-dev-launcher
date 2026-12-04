@@ -8,6 +8,7 @@ const { promisify } = require('node:util');
 const { pluginDir, readWorkspace, tools, stateDir, isWindows, POWERSHELL } = require('../../shared/config/config.cjs');
 const { installPolicy, runtimePath } = require('../runtime/runtime.cjs');
 const run = promisify(execFile);
+const { testHost, prefixOf } = require('../../../business/config.cjs');
 const launched = new Map();
 
 function hasDevDependency(directory, vite) {
@@ -91,8 +92,8 @@ async function openWindowsTerminal(project, file, launchId, runtime) {
   const mode = ['.env.test', 'env/.env.test'].some(file => existsSync(join(directory, file)))
     ? 'test'
     : 'development';
-  const prefix = '/cybercafe-' + project + '/';
-  const host = 'cloudgametest2.migufun.com';
+  const prefix = prefixOf(project);
+  const host = testHost;
   const args = vite
     ? ['--mode', mode, '--host', '127.0.0.1', '--base', prefix]
     : [

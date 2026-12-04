@@ -13,14 +13,14 @@ for (const platform of ['windows', 'macos']) {
       classList: { add() {}, remove() {}, toggle() {} } });
     const document = { hidden: false, createElement: node, documentElement: node(),
       addEventListener: (name, fn) => { docEvents[name] = fn; } };
-    const window = { __cafeBadgeTiming: timing, cafeDesktopPlatform: platform,
+    const window = { __cafeBusiness: require('../../business/config.json'), __cafeBadgeTiming: timing, cafeDesktopPlatform: platform,
       location: { pathname: '/cybercafe-demo/' },
       addEventListener: (name, fn) => { events[name] = fn; },
       setInterval: (fn, delay) => { assert.equal(delay, timing.refreshInterval); timers.set(++sequence, fn); return sequence; },
       clearInterval: id => timers.delete(id) };
     window.top = window.self = window;
     vm.runInNewContext(fs.readFileSync(require.resolve('../features/badge/badge.js'), 'utf8'), {
-      window, document, localStorage: { getItem() {}, setItem() {} }, Date, AbortSignal,
+      window, document, localStorage: { getItem() {}, setItem() {} }, Date, AbortSignal, URL,
       fetch: () => { reads++; return new Promise(resolve => { finish = () => resolve({ ok: true, json: async () => ({}) }); }); },
     });
     const settle = async () => { finish(); for (let i = 0; i < 5; i++) await Promise.resolve(); };

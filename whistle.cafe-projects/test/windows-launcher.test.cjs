@@ -45,6 +45,7 @@ function fixture(vite, paths, failStop = false) {
       },
     };
     if (name === 'node:fs') return { existsSync: file => vite ? !file.endsWith('webpack.dev.conf.js') : !/vite\.config|\.env\.test/.test(file) };
+    if (name.endsWith('/business/config.cjs')) return require('../../business/config.cjs');
     if (name.endsWith('/config.cjs')) return config;
     if (name.endsWith('/runtime.cjs')) return { runtimePath: () => '/selected-node/bin', installPolicy: () => ({}) };
     return require(name);

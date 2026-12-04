@@ -8,8 +8,13 @@ on:
       - '*'
   workflow_dispatch:
     inputs:
+      build_branch:
+        description: '构建分支（指定发布 tag 时忽略）'
+        required: true
+        default: dev
+        type: string
       release_tag:
-        description: '发布已有 tag（例如 v1.0.0）；留空仅构建当前分支'
+        description: '发布已有 tag（例如 v1.0.0）；留空仅构建指定分支'
         required: false
         type: string
 
@@ -19,7 +24,7 @@ permissions:
 jobs:
   macos:
     name: macOS Apple Silicon
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/.cafe-tools/desktop-target
@@ -27,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || (github.event_name == 'workflow_dispatch' && format('refs/heads/{0}', inputs.build_branch || 'dev')) || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -47,9 +52,9 @@ jobs:
             ${{ env.CARGO_TARGET_DIR }}
           # Config/compiler changes get a new cache; source changes reuse the
           # latest compatible dependencies and save the updated build afterward.
-          key: ${{ runner.os }}-${{ runner.arch }}-cargo-v4-macos11-${{ steps.rust-compiler.outputs.commit }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock') }}-${{ hashFiles('desktop/src/**', 'desktop/build.rs', 'desktop/tauri*.json', 'desktop/capabilities/**', 'desktop/ui/**', 'desktop/icons/**', 'whistle.cafe-projects/features/cleanup/generated.json') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-v7-macoslatest-min11-${{ steps.rust-compiler.outputs.commit }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock') }}-${{ hashFiles('desktop/src/**', 'desktop/build.rs', 'desktop/tauri*.json', 'desktop/capabilities/**', 'desktop/ui/**', 'desktop/icons/**', 'whistle.cafe-projects/features/cleanup/generated.json') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-cargo-v4-macos11-${{ steps.rust-compiler.outputs.commit }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock') }}-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-v7-macoslatest-min11-${{ steps.rust-compiler.outputs.commit }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock') }}-
       - name: Test plugin
         run: npm --prefix whistle.cafe-projects test
       - name: Test desktop
@@ -74,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || (github.event_name == 'workflow_dispatch' && format('refs/heads/{0}', inputs.build_branch || 'dev')) || github.ref }}
       - name: Set up Rust
         run: rustup default stable
       - name: Read Rust compiler identity

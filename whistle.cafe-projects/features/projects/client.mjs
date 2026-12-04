@@ -11,16 +11,7 @@ const list = document.querySelector('#projects');
 const title = document.querySelector('#title');
 const meta = document.querySelector('#meta');
 const projectEntryNote = document.querySelector('#project-entry-note');
-const portalEntryNotes = {
-  power: '登录统一服务平台后，将自动进入账号可访问的算力管理页面',
-  hub: '首次打开如需登录，登录后将完成会话交换并返回云网吧服务页面',
-  open: '登录后由统一服务平台完成会话交换，并返回算力开放页面',
-  service: '登录后由统一服务平台完成会话交换，并返回运营分析页面',
-};
-const cmsEntryNotes = {
-  cms: '使用 CMS 测试账号登录。需要使用 4A 时，请从 4A 的应用资源进入',
-  newcms: '用 CMS 测试账号登录后，将在同一标签页返回新业管页面',
-};
+const business = JSON.parse(document.querySelector('#cafe-business-config').textContent);
 const start = document.querySelector('#start');
 const install = document.querySelector('#install');
 const deleteDependencies = document.querySelector('#delete-dependencies');
@@ -244,9 +235,7 @@ function render() {
   deleteDependencies.hidden = !info;
   deleteDependencies.disabled = !info || busy || installing || launching || unmatched || missingDeps;
   install.textContent = info && info.deps.status === 'stale' ? '重新安装依赖' : '安装依赖';
-  const cmsEntryNoteText = Object.hasOwn(cmsEntryNotes, info?.name) ? cmsEntryNotes[info.name] : '';
-  const portalEntryNoteText = Object.hasOwn(portalEntryNotes, info?.name) ? portalEntryNotes[info.name] : '';
-  const entryNoteText = cmsEntryNoteText || portalEntryNoteText;
+  const entryNoteText = business.projects[info?.name]?.entryNote || '';
   projectEntryNote.hidden = !entryNoteText;
   projectEntryNote.textContent = entryNoteText;
   const openLabel = '打开项目页面';

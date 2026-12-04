@@ -1,5 +1,9 @@
 <dialog class="dialog-surface" autofocus id="node-version-dialog" aria-labelledby="node-page-title">
+  <div class="node-dialog-sticky-head">
   <header class="modal-head"><h2 id="node-page-title">Node 版本管理</h2><button class="dialog-close" id="close-node-versions" type="button" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="./shared/icons/close.svg#icon"/></svg></button></header>
+  <p id="node-install-progress" role="status" aria-live="polite" hidden></p>
+  <p id="node-version-status" role="status"></p>
+  </div>
       <details id="node-versions" open>
         <summary>
           <span class="node-heading" id="node-dialog-project">当前项目</span>
@@ -37,7 +41,6 @@
               <p class="node-hint">安装完成后，当前项目后续安装依赖和启动将使用该版本</p>
             </div>
           </details>
-          <p id="node-version-status" role="status">选择项目后点击刷新</p>
           <details id="node-install-error" name="node-management" hidden>
             <summary><svg class="node-install-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-right.svg#icon"/></svg><span>查看失败日志</span><button class="secondary" id="node-install-error-copy" type="button" aria-label="复制失败日志" title="复制失败日志"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/copy.svg#icon"/></svg></button></summary>
             <pre id="node-install-error-text" tabindex="0" aria-label="Node 操作失败日志"></pre>
