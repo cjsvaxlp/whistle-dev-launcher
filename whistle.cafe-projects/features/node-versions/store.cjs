@@ -35,10 +35,34 @@ function localVersions() {
   localCache = { signature, at: Date.now(), items };
   return items;
 }
+function versionsRoot() {
+  const managerRoot = root();
+  if (!win) return join(managerRoot, 'versions/node');
+  try {
+    const settings = fs.readFileSync(join(managerRoot, 'settings.txt'), 'utf8');
+    const configured = /^\s*root\s*:\s*(.*?)\s*$/im.exec(settings)?.[1];
+    if (configured) {
+      const environment = Object.fromEntries(Object.entries(process.env).map(([key, value]) => [key.toLowerCase(), value]));
+      const expanded = configured.replace(/%([^%]+)%/g, (match, key) => environment[key.toLowerCase()] ?? match);
+      if (!/%[^%]+%/.test(expanded)) return resolve(managerRoot, expanded);
+    }
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  return managerRoot;
+}
+function unavailableVersions() {
+  if (!win || !installed()) return [];
+  const base = versionsRoot();
+  try {
+    return fs.readdirSync(base).filter(name => /^v\d+\.\d+\.\d+$/.test(name))
+      .filter(version => !fs.existsSync(join(base, version, 'node.exe')))
+      .map(version => ({ version, source: 'nvm', available: false,
+        node: join(base, version, 'node.exe'), unavailableReason: '版本目录存在，但缺少 node.exe，请重新安装该版本。' }));
+  } catch (error) { if (error.code !== 'ENOENT') throw error; return []; }
+}
 function versions() {
   const items = [];
   if (installed()) {
-    const base = win ? root() : join(root(), 'versions/node');
+    const base = versionsRoot();
     try {
       items.push(...fs.readdirSync(base).filter(name => /^v\d+\.\d+\.\d+$/.test(name)).map(version => ({ version, source: 'nvm',
         node: join(base, version, ...(win ? ['node.exe'] : ['bin/node'])) })).filter(item => fs.existsSync(item.node)));
@@ -57,6 +81,17 @@ function save(directory, version) {
   const temp = file + '.' + process.pid + '.tmp';
   fs.writeFileSync(temp, JSON.stringify(data), { mode: 0o600 }); fs.renameSync(temp, file);
 }
+function users(version) {
+  const names = [];
+  for (const [key, value] of Object.entries(prefs())) {
+    if (value !== version) continue;
+    try {
+      const [, directory] = JSON.parse(key);
+      if (typeof directory === 'string' && fs.existsSync(join(directory, 'package.json'))) names.push(directory.split(/[\\/]/).pop());
+    } catch { /* Ignore obsolete or invalid project records. */ }
+  }
+  return [...new Set(names)];
+}
 function choose(directory, ranges, semver, wanted = selected(directory)) {
   const all = versions();
   const matches = item => ranges.every(range => semver.satisfies(item.version, range));
@@ -73,4 +108,4 @@ function choose(directory, ranges, semver, wanted = selected(directory)) {
   });
   return current || compatible[0];
 }
-module.exports = { root, manager, installed, versions, selected, save, choose };
+module.exports = { root, manager, installed, versionsRoot, versions, unavailableVersions, selected, save, choose, users };

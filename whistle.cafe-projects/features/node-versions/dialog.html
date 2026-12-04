@@ -32,9 +32,10 @@
               <p class="node-hint">安装完成后，当前项目后续安装依赖和启动将使用该版本。</p>
             </div>
           </details>
+          <details class="node-group" id="node-removal-panel" hidden><summary>删除已安装版本</summary><p class="node-hint">删除的是本机 nvm 中的全局版本，所有项目都会受影响。正在使用或项目已选择的版本不能删除。</p><div id="node-removal-list"></div></details>
           <p id="node-version-status" role="status">选择项目后点击刷新。</p>
           <details id="node-install-error" hidden>
-            <summary>安装失败详情</summary>
+            <summary>操作失败详情</summary>
             <pre id="node-install-error-text" tabindex="0"></pre>
             <button class="secondary" id="node-install-error-copy" type="button">复制详情</button>
           </details>

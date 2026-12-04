@@ -24,3 +24,7 @@
 #node-version-dialog #node-install-error-copy { margin: 0 12px 12px; }
 #node-version-dialog .node-switch-note { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
 @media (max-width: 420px) { #node-version-dialog .node-environment-summary { grid-template-columns: 1fr; gap: 12px; } }
+
+#node-version-dialog .node-removal-row { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); }
+#node-version-dialog .node-removal-row small { flex:1; color:var(--secondary); overflow-wrap:anywhere; }
+#node-version-dialog .node-removal-row button { flex-shrink:0; }

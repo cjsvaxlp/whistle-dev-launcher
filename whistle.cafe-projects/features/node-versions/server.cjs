@@ -8,6 +8,7 @@ const store = require('./store.cjs');
 const catalog = require('./catalog.cjs');
 const run = promisify(execFile);
 let installing = false;
+const removal = require('./removal.cjs');
 function installationError(error) {
   if (error.incomplete) return error.message;
   if (error.code === 'ENOENT') return '找不到安装命令，请确认 nvm 或 Windows winget 已安装，并重新打开工具。';
@@ -41,17 +42,27 @@ async function handle(request, response, url) {
   if (!listProjects().includes(project)) return json(response, 404, { message: '项目不存在。' });
   if (url.searchParams.get('workspace') && url.searchParams.get('workspace') !== workspace) return json(response, 409, { message: '工作区已切换，请刷新。' });
   const directory = join(workspace, 'cybercafe-' + project);
+  let operation = 'install';
   try {
     const { ranges, semver } = require('../runtime/runtime.cjs').nodeRequirements(directory);
     if (request.method === 'GET') {
+      const busyReason = require('../projects/server.cjs').nodeRemovalBusyReason?.() || '';
       let effectiveVersion = '', runtimeError = '';
       try { effectiveVersion = require('../runtime/runtime.cjs').nodeRuntime(directory).version; }
       catch (error) { runtimeError = error.message; }
-      return json(response, 200, { requirements: ranges, installed: store.installed(), versions: store.versions().map(item => ({ ...item, compatible: ranges.every(range => semver.satisfies(item.version, range)) })), selected: store.selected(directory), effectiveVersion, runtimeError, installing, projectBusy: require('../projects/server.cjs').isProjectBusy(project) });
+      return json(response, 200, { requirements: ranges, installed: store.installed(), versions: [...store.versions(), ...(store.unavailableVersions?.() || [])].map(item => ({ ...item, compatible: ranges.every(range => semver.satisfies(item.version, range)), removeReason: removal.reason(item, store, busyReason) })), selected: store.selected(directory), effectiveVersion, runtimeError, installing, projectBusy: require('../projects/server.cjs').isProjectBusy(project) });
     }
     let raw = ''; for await (const chunk of request) { raw += chunk; if (raw.length > 4096) throw new Error('请求过大。'); }
     const body = new URLSearchParams(raw);
+    if (removal.isRemoving()) throw new Error('正在删除 Node 版本，请稍后重试。');
     if (require('../projects/server.cjs').isProjectBusy(project)) return json(response, 409, { message: '当前项目正在安装依赖或启动，请等待任务结束后再修改 Node 版本。' });
+    if (body.get('action') === 'remove') {
+      operation = 'remove';
+      if (installing) throw new Error('正在安装 Node，请完成后再删除版本。');
+      if (body.get('confirmed') !== 'yes') return json(response, 409, { message: '删除全局 Node 版本前需要确认。' });
+      await removal.removeVersion(store, body.get('version'), run, () => require('../projects/server.cjs').nodeRemovalBusyReason?.() || '');
+      return json(response, 200, { message: 'Node 版本已删除，列表将自动更新。' });
+    }
     if (body.get('action') === 'install-manager') {
       if (store.installed()) return json(response, 200, { message: 'nvm 已安装。' });
       if (installing) throw new Error('已有安装任务正在执行。');
@@ -70,7 +81,7 @@ async function handle(request, response, url) {
           await run('/bin/bash', ['-c', await script.text()], { timeout: 300000, env: { ...process.env, NVM_DIR: store.root(), PROFILE: '/dev/null' } });
         }
       } finally { installing = false; }
-      return json(response, 200, { message: '安装完成。Windows 请重新打开工具以加载 NVM_HOME，然后刷新。' });
+      return json(response, 200, { message: process.platform === 'win32' ? 'nvm 已安装。如仍未识别，请重新打开工具后刷新。' : 'nvm 已安装，可继续安装 Node 版本。' });
     }
     if (['install', 'install-matched'].includes(body.get('action'))) {
       if (installing) throw new Error('正在安装，请稍后刷新。');
@@ -81,7 +92,7 @@ async function handle(request, response, url) {
       if (available.length) {
         if (workspace !== readWorkspace()) throw new Error('工作区已切换，请重试。');
         store.save(directory, available[0].version);
-        return json(response, 200, { message: '已选择本机兼容版本 ' + available[0].version + '，无需下载；下次启动生效。' });
+        return json(response, 200, { message: '已选择本机兼容版本 ' + available[0].version + '，无需下载。' });
       }
       if (!store.installed()) throw new Error('未安装 nvm，且本机 Node 不符合项目要求；不会自动安装 nvm，请选择兼容的本机版本或手动安装 nvm。');
       installing = true;
@@ -108,18 +119,18 @@ async function handle(request, response, url) {
           store.save(directory, 'v' + version);
         }
       } finally { installing = false; }
-      return json(response, 200, { message: '匹配版本已安装，下次启动生效，请刷新版本列表。' });
+      return json(response, 200, { message: 'Node 版本已安装，列表将自动更新。' });
     }
     if (workspace !== readWorkspace()) throw new Error('工作区已变化，请重新选择项目。');
     if (body.get('action') !== 'save') throw new Error('未知的 Node 版本操作。');
     const choice = body.get('version') || '';
     if (choice && !ranges.every(range => semver.satisfies(choice, range))) throw new Error('所选版本不符合项目要求：' + ranges.join(' 且 '));
     store.save(directory, choice);
-    json(response, 200, { message: '已保存，下次启动生效。运行中的服务保持不变。' });
+    json(response, 200, { message: '已保存，用于当前项目后续安装依赖和启动。运行中的服务保持不变。' });
   } catch (error) {
-    const message = installationError(error);
+    const message = operation === 'remove' ? (error.cmd ? 'Node 版本删除失败，请查看失败详情。' : error.message) : installationError(error);
     if (error.cmd) console.error('[node-versions]', error.stderr || error.stdout || error.message);
-    json(response, 400, { message, details: installationDetails(error) });
+    json(response, 400, { message, details: installationDetails(error), operation });
   }
 }
 module.exports = { handle, installationError, installationDetails };

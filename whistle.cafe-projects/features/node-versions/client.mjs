@@ -7,7 +7,7 @@ export function bindNodeVersions() {
   const errorDetails = document.querySelector('#node-install-error');
   const errorText = document.querySelector('#node-install-error-text');
   document.querySelector('#node-install-error-copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(errorText.textContent); showInfo('已复制安装失败详情。'); }
+    try { await navigator.clipboard.writeText(errorText.textContent); showInfo('已复制失败详情。'); }
     catch { showError('复制失败，请手动选择详情复制。'); }
   });
   const select = document.querySelector('#node-version-select');
@@ -21,13 +21,14 @@ export function bindNodeVersions() {
   document.querySelector('#close-node-versions').addEventListener('click', () => dialog.close());
   document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
   menu.addEventListener('keydown', event => { if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); } });
-  menu.addEventListener('toggle', () => { if (menu.open && loadedRevision !== revision) request(null); });
+  menu.addEventListener('toggle', () => { if (menu.open) request(null); });
   function renderOptions() {
     options.replaceChildren();
     for (const option of select.options) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = option.textContent;
+      button.title = option.title || '';
       button.disabled = select.disabled || option.disabled;
       button.setAttribute('aria-pressed', String(option.value === savedChoice));
       button.addEventListener('click', async () => {
@@ -37,6 +38,22 @@ export function bindNodeVersions() {
         await request('save');
       });
       options.append(button);
+    }
+  }
+  let installedVersions = [];
+  function renderRemovals(locked) {
+    const list = document.querySelector('#node-removal-list');
+    if (!list) return;
+    document.querySelector('#node-removal-panel').hidden = !installedVersions.length;
+    list.replaceChildren();
+    for (const item of installedVersions) {
+      const row = document.createElement('div'); row.className = 'node-removal-row';
+      const label = document.createElement('span'); label.textContent = item.version;
+      const note = document.createElement('small'); note.textContent = item.removeReason || '可从本机 nvm 删除';
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary'; button.textContent = '删除';
+      button.disabled = locked || Boolean(item.removeReason); button.title = item.removeReason || '删除 ' + item.version;
+      button.addEventListener('click', () => request('remove', false, item.version));
+      row.append(label, note, button); list.append(row);
     }
   }
   let refreshing = false;
@@ -61,6 +78,7 @@ export function bindNodeVersions() {
     menu.querySelector('summary').setAttribute('aria-disabled', String(select.disabled));
     entry.disabled = busy || confirming || !project;
     renderOptions();
+    renderRemovals(locked || !project);
     const exact = method.value === 'exact';
     const input = document.querySelector('#node-version-input');
     input.hidden = !exact;
@@ -90,7 +108,7 @@ export function bindNodeVersions() {
         document.querySelector('#node-dialog-version').textContent = '正在读取…';
         document.querySelector('#node-dialog-requirements').textContent = '正在读取…';
         errorDetails.hidden = true; errorText.textContent = '';
-        savedChoice = ''; managerInstalled = false; method.value = 'matched';
+        installedVersions = []; savedChoice = ''; managerInstalled = false; method.value = 'matched';
         projectRuntime.hidden = !project;
         projectRuntime.textContent = 'Node';
         menu.open = false;
@@ -109,7 +127,7 @@ export function bindNodeVersions() {
       controls();
     });
   });
-  async function request(action, animate = false) {
+  async function request(action, animate = false, removedVersion = '') {
     if (isExpectedDisconnect()) return;
     if (busy || confirming || !project) return;
     if (action && projectBusy) { showInfo('当前项目正在安装依赖或启动，请等待任务结束后再切换版本。'); return; }
@@ -120,7 +138,7 @@ export function bindNodeVersions() {
     const current = revision;
     confirming = true;
     let confirmed;
-    try { confirmed = !action?.startsWith('install') || await confirmAction(action === 'install-manager'
+    try { confirmed = action === 'remove' ? await confirmAction('从本机 nvm 删除 Node ' + removedVersion + '？所有项目将无法再使用这个版本。项目源码和依赖不会删除。', { title: '删除 Node 版本', label: '删除版本' }) : !action?.startsWith('install') || await confirmAction(action === 'install-manager'
       ? '安装 nvm 到当前用户环境？Windows 使用官方 winget 软件包，可能需要系统授权。不会切换 Whistle 的 Node。'
       : '下载并安装指定 Node 版本到 nvm？不会停止现有项目或删除依赖。'); }
     finally { confirming = false; }
@@ -154,13 +172,13 @@ export function bindNodeVersions() {
           loadedRevision = -1;
           installationStage = 'installing';
           status.dataset.kind = 'success';
-        status.textContent = data.message; showInfo(data.message);
+          status.textContent = data.message; showInfo(data.message);
           document.dispatchEvent(new CustomEvent('cafe-node-dependencies-installing', { detail: { project: target, workspace: targetWorkspace } }));
         }
         return;
       }
-      status.textContent = action?.startsWith('install') ? '正在安装，请保持面板打开…' : '正在读取…';
-      const response = action ? await post(path(), new URLSearchParams({ action, version: action === 'install' ? document.querySelector('#node-version-input').value.trim() : select.value }))
+      status.textContent = action === 'remove' ? '正在删除 Node ' + removedVersion + '…' : action?.startsWith('install') ? '正在安装，请保持面板打开…' : '正在读取…';
+      const response = action ? await post(path(), new URLSearchParams({ action, confirmed: action === 'remove' ? 'yes' : 'no', version: action === 'remove' ? removedVersion : action === 'install' ? document.querySelector('#node-version-input').value.trim() : select.value }))
         : await fetch(path(), { cache: 'no-store', signal: AbortSignal.timeout(10000) });
       const data = await response.json();
       if (!response.ok) {
@@ -177,6 +195,7 @@ export function bindNodeVersions() {
       }
       else {
         loadedRevision = current;
+        installedVersions = data.versions.filter(item => item.source === 'nvm');
         managerInstalled = data.installed; savedChoice = data.selected || '';
         projectBusy = data.projectBusy === true;
         projectRuntime.hidden = false;
@@ -189,7 +208,7 @@ export function bindNodeVersions() {
         select.replaceChildren(new Option(autoVersion ? `${autoVersion}（自动匹配）` : '自动匹配', ''));
         for (const item of data.versions) {
           if (autoVersion && item.version === autoVersion && data.selected !== item.version) continue;
-          const option = new Option(item.version + (item.source === 'local' ? '（本机）' : '（nvm）'), item.version); option.title = item.node; if (!item.compatible) { option.textContent += '（不兼容）'; option.disabled = true; } select.append(option);
+          const option = new Option(item.version + (item.source === 'local' ? '（本机）' : '（nvm）'), item.version); option.title = item.unavailableReason ? item.unavailableReason + '\n' + item.node : item.node; if (item.available === false) { option.textContent += '（安装不完整）'; option.disabled = true; } else if (!item.compatible) { option.textContent += '（不兼容）'; option.disabled = true; } select.append(option);
         }
         if (data.selected && !data.versions.some(item => item.version === data.selected)) select.append(new Option(data.selected + '（已不存在）', data.selected));
         select.value = data.selected;
@@ -197,13 +216,13 @@ export function bindNodeVersions() {
         document.querySelector('#node-dialog-requirements').textContent = data.requirements.join(' 且 ') || '未声明';
         status.textContent = data.runtimeError || (data.installed ? '' : '未检测到 nvm，可先使用兼容的本机 Node。');
       }
-    } catch (error) { if (isExpectedConnectionError(error)) return; if (current === revision) { status.dataset.kind = 'error'; status.textContent = error.message || '操作未完成，请重试。'; if (error.details) { errorText.textContent = error.details; errorDetails.hidden = false; errorDetails.open = false; } if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试。'; showError(error.details ? 'Node 安装失败，请查看弹窗中的失败详情。' : error.message); } }
+    } catch (error) { if (isExpectedConnectionError(error)) return; if (current === revision) { status.dataset.kind = 'error'; status.textContent = error.message || '操作未完成，请重试。'; if (error.details) { errorText.textContent = error.details; errorDetails.hidden = false; errorDetails.open = false; } if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试。'; showError(error.details ? 'Node 操作失败，请查看弹窗中的失败详情。' : error.message); } }
     finally {
       // Keep a fast local refresh visible for one rotation.
       if (animate) await new Promise(resolve => setTimeout(resolve, Math.max(0, 800 - (Date.now() - startedAt))));
       if (current === revision) select.value = savedChoice;
       busy = false; refreshing = false; controls();
-      if (project && (current !== revision || (loadedRevision !== revision && action))) request(null);
+      if (project && (current !== revision || (loadedRevision !== revision && action))) await request(null);
     }
   }
   for (const [id, action] of [['refresh', null], ['install', 'install'], ['manager', 'install-manager'], ['match', 'install-matched']]) {

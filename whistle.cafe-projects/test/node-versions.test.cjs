@@ -14,7 +14,8 @@ for (const platform of ['darwin', 'win32']) {
     const context = vm.createContext({ module: { exports: {} }, process: { platform, pid: process.pid, env: { NVM_DIR: root, NVM_HOME: root } }, require: name => {
       if (name === 'node:os') return { homedir: () => directory };
       if (name === '../workspace/store.cjs') return { stateDir: directory, readWorkspace: () => workspace };
-      return require(name);
+      if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
+    return require(name);
     } });
     vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/store.cjs'), 'utf8'), context);
     const store = context.module.exports;
@@ -51,7 +52,8 @@ for (const platform of ['darwin', 'win32']) {
       version: process.version, execPath: process.execPath, env: { NVM_DIR: join(directory, 'missing'), NVM_HOME: join(directory, 'missing'), PATH: '' } }, require: name => {
       if (name === 'node:os') return { homedir: () => directory };
       if (name === '../workspace/store.cjs') return { stateDir: directory, readWorkspace: () => '/workspace' };
-      return require(name);
+      if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
+    return require(name);
     } });
     vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/store.cjs'), 'utf8'), context);
     const store = context.module.exports;
@@ -74,7 +76,8 @@ test('Windows nvm installer uses a hidden direct winget process and silent flags
       if (name === './catalog.cjs') return {};
       if (name === './store.cjs') return { installed: () => false };
       if (name === '../runtime/runtime.cjs') return { nodeRequirements: () => ({ ranges: [], semver: {} }) };
-      return require(name);
+      if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
+    return require(name);
     },
   });
   vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/server.cjs'), 'utf8'), context);
@@ -133,7 +136,8 @@ nvm() {
         if (name === './store.cjs') return { installed: () => true, versions: () => installed ? [{ version: 'v20.19.0', source: 'nvm' }] : [], manager: () => platform === 'win32' ? 'nvm.exe' : script,
           root: () => directory, selected: () => '', save: (project, version) => { assert.ok(installed); saved.push(version); } };
         if (name === '../runtime/runtime.cjs') return { nodeRequirements: () => ({ ranges: [], semver: {} }) };
-        return require(name);
+        if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
+    return require(name);
       },
     });
     try {
@@ -166,6 +170,7 @@ test('installation failures retain nvm stdout and distinguish configuration, per
   const context = vm.createContext({ module: { exports: {} }, process: { platform: 'win32' }, require: name => {
     if (name === './store.cjs' || name === './catalog.cjs') return {};
     if (name.startsWith('../') || name.startsWith('../../')) return {};
+    if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
     return require(name);
   } });
   vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/server.cjs'), 'utf8'), context);
@@ -209,4 +214,34 @@ for (const fail of [false, true]) test(`Windows legacy mirror uses temporary set
   if (fail) await assert.rejects(install, /download failed/); else await install;
   assert.equal(fs.readFileSync(join(root, 'settings.txt'), 'utf8'), original);
   assert.equal(fs.existsSync(home), false);
+});
+
+for (const mode of ['absolute', 'environment', 'relative']) test(`Windows 按 settings.txt 的真实 root 识别新增版本（${mode}）`, t => {
+  const directory = fs.mkdtempSync(join(tmpdir(), 'cafe nvm roots '));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const managerRoot = join(directory, 'manager'), versionsRoot = join(directory, 'versions');
+  fs.mkdirSync(managerRoot); fs.mkdirSync(versionsRoot);
+  fs.writeFileSync(join(managerRoot, 'nvm.exe'), '');
+  const rootValue = mode === 'absolute' ? versionsRoot : mode === 'environment' ? '%Node_Versions%' : '../versions';
+  const settings = '\ufeffroot: ' + rootValue + '\r\narch: 64\r\n';
+  fs.writeFileSync(join(managerRoot, 'settings.txt'), settings);
+  const context = vm.createContext({ module: { exports: {} }, process: { platform: 'win32', pid: process.pid,
+    env: { NVM_HOME: managerRoot, NODE_VERSIONS: versionsRoot, PATH: '' } }, require: name => {
+    if (name === 'node:os') return { homedir: () => directory };
+    if (name === '../workspace/store.cjs') return { stateDir: directory, readWorkspace: () => '/workspace' };
+    if (name === './removal.cjs') return { reason: () => '', isRemoving: () => false };
+    return require(name);
+  } });
+  vm.runInContext(fs.readFileSync(require.resolve('../features/node-versions/store.cjs'), 'utf8'), context);
+  const store = context.module.exports;
+  assert.equal(store.root(), managerRoot); assert.equal(store.versionsRoot(), versionsRoot);
+  assert.equal(store.versions().length, 0);
+  fs.mkdirSync(join(versionsRoot, 'v20.19.0'));
+  assert.equal(store.versions().length, 0, '只有目录不能认定安装成功');
+  assert.equal(store.unavailableVersions()[0].version, 'v20.19.0');
+  fs.writeFileSync(join(versionsRoot, 'v20.19.0', 'node.exe'), '');
+  assert.equal(store.versions()[0].version, 'v20.19.0', '同一进程立即识别新安装，不必重启');
+  assert.equal(store.unavailableVersions().length, 0);
+  store.save('/project', 'v20.19.0'); assert.equal(store.selected('/project'), 'v20.19.0');
+  assert.equal(fs.readFileSync(join(managerRoot, 'settings.txt'), 'utf8'), settings);
 });
