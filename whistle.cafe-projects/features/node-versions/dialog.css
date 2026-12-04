@@ -12,8 +12,9 @@
 
 #node-version-dialog .node-environment-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 4px 0 12px; padding: 14px; background: var(--subtle); border-radius: 10px; }
 #node-version-dialog .node-environment-summary > div { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-#node-version-dialog .node-environment-summary span { color: var(--secondary); font-size: 12px; }
+#node-version-dialog .node-environment-summary > div > span { color: var(--secondary); font-size: 12px; }
 #node-version-dialog .node-environment-summary strong { color: var(--text); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+#node-dialog-version .node-source-tag { margin-inline-start: 4px; }
 #node-version-dialog #node-version-status:empty { display: none; }
 #node-version-dialog #node-version-status[data-kind="error"] { color: var(--text); border-left: 3px solid #d93d36; }
 #node-version-dialog #node-install-error { margin: 8px 0 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
