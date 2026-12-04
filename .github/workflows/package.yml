@@ -1,9 +1,6 @@
 name: Build desktop packages
 
 on:
-  push:
-    tags:
-      - '*'
   workflow_dispatch:
     inputs:
       build_branch:
@@ -30,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || (github.event_name == 'workflow_dispatch' && format('refs/heads/{0}', inputs.build_branch || 'dev')) || github.ref }}
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || format('refs/heads/{0}', inputs.build_branch || 'dev') }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -77,7 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || (github.event_name == 'workflow_dispatch' && format('refs/heads/{0}', inputs.build_branch || 'dev')) || github.ref }}
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || format('refs/heads/{0}', inputs.build_branch || 'dev') }}
       - name: Set up Rust
         run: rustup default stable
       - name: Read Rust compiler identity
@@ -147,19 +144,19 @@ jobs:
 
   release:
     name: Publish tag installers
-    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    if: inputs.release_tag != ''
     needs: [macos, windows-native]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     concurrency:
-      group: release-${{ inputs.release_tag || github.ref_name }}
+      group: release-${{ inputs.release_tag }}
       cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
       - uses: actions/download-artifact@v4
         with:

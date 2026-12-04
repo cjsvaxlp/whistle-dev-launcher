@@ -125,14 +125,14 @@ cargo test --locked --manifest-path desktop/Cargo.toml
 
 推荐 GitHub Actions：选择 **Build desktop packages → Run workflow**，完成后从 Artifacts 下载 macOS Apple Silicon DMG 或 Windows x64 EXE，保留 14 天。本机无需 Rust。
 
-推送 tag 会构建该 tag，并在两端均成功后上传至 GitHub Release：
+桌面打包和官网部署均仅手动触发，推送 main、其他分支或 tag 都不会自动构建。发布版本时，先创建并推送 tag：
 
 ```sh
 git tag v1.0.1
 git push origin v1.0.1
 ```
 
-手动运行时，`release_tag` 留空只生成 Artifacts；填写已有 tag 则构建并发布该版本。先提交需要发布的修改，再打 tag；重新运行旧 tag 不会包含新代码。
+在 Actions 中手动运行 **Build desktop packages → Run workflow**，`build_branch` 默认 `dev`；`release_tag` 留空只构建所选分支并生成 Artifacts，填写已有 tag 则优先构建该 tag，并在 macOS 和 Windows 均成功后上传至 GitHub Release。先提交需要发布的修改，再打 tag；重新运行旧 tag 不会包含新代码。
 
 正式构建共用 Rust 体积优化配置（大小优化、Thin LTO、移除符号）；两端在 Actions 中压缩脚本资源，macOS 授权助手使用 Swift 大小优化。macOS 主程序、Info.plist 和授权助手统一使用最低部署版本（默认 11.0，支持 M1 最初搭载的 macOS 11 及以上版本），不会随构建机系统版本自动提高；测试会检查实际授权助手二进制的最低版本及签名。实际安装包大小以构建结果为准。Rust 缓存按系统、架构、编译器、Cargo 配置和构建输入区分；源码变化时复用兼容的依赖缓存，成功后保存新的编译结果。首次构建或编译配置变更仍需重新编译。
 
