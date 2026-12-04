@@ -14,7 +14,7 @@ fn app_contents() -> Result<PathBuf, String> {
         .ok()
         .and_then(|path| path.parent()?.parent().map(Path::to_path_buf))
         .filter(|path| path.join("Info.plist").is_file())
-        .ok_or_else(|| "请通过启动桌面端脚本运行 Cybercafe.app。".into())
+        .ok_or_else(|| "请通过启动桌面端脚本运行 Cybercafe.app".into())
 }
 
 fn tools_directory(contents: &Path) -> Result<PathBuf, String> {
@@ -28,14 +28,14 @@ fn tools_directory(contents: &Path) -> Result<PathBuf, String> {
         .nth(3)
         .filter(|path| path.join("whistle.cafe-projects").is_dir())
         .map(Path::to_path_buf)
-        .ok_or_else(|| "找不到工具目录，请通过仓库中的启动脚本打开应用。".into())
+        .ok_or_else(|| "找不到工具目录，请通过仓库中的启动脚本打开应用".into())
 }
 
 pub fn state_directory() -> Result<PathBuf, String> {
     if let Some(dir) = env::var_os("CAFE_STATE_DIR") { return Ok(PathBuf::from(dir)); }
     let tools = tools_directory(&app_contents()?)?;
     if tools.join(".installed").is_file() {
-        Ok(PathBuf::from(env::var_os("HOME").ok_or("无法读取用户目录。")?).join("Library/Application Support/Cybercafe"))
+        Ok(PathBuf::from(env::var_os("HOME").ok_or("无法读取用户目录")?).join("Library/Application Support/Cybercafe"))
     } else { Ok(tools.join(".cafe-tools")) }
 }
 
@@ -113,18 +113,18 @@ fn find_w2(contents: &Path) -> Result<PathBuf, String> {
     }
     let found = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
     if found.is_absolute() && found.is_file() { return Ok(found); }
-    Err("Whistle 安装后未找到 w2，请检查 npm 全局安装目录。".into())
+    Err("Whistle 安装后未找到 w2，请检查 npm 全局安装目录".into())
 }
 
 fn ensure_plugin(contents: &Path, w2: &Path, path: &std::ffi::OsStr) -> Result<(), String> {
     let tools = tools_directory(contents)?;
     let plugin = tools.join("whistle.cafe-projects");
     if !plugin.is_dir() {
-        return Err("工具目录里缺少 whistle.cafe-projects 插件。".into());
+        return Err("工具目录里缺少 whistle.cafe-projects 插件".into());
     }
     let bin = w2
         .parent()
-        .ok_or_else(|| "找不到 Node 安装目录。".to_string())?;
+        .ok_or_else(|| "找不到 Node 安装目录".to_string())?;
     let npm = bin.join("npm");
     let output = if npm.is_file() {
         Command::new(&npm)
@@ -138,11 +138,11 @@ fn ensure_plugin(contents: &Path, w2: &Path, path: &std::ffi::OsStr) -> Result<(
     }
     .map_err(|error| format!("查找全局 node_modules 失败：{error}"))?;
     if !output.status.success() {
-        return Err("查找全局 node_modules 失败，请确认 npm 可用。".into());
+        return Err("查找全局 node_modules 失败，请确认 npm 可用".into());
     }
     let root = String::from_utf8_lossy(&output.stdout).trim().to_string();
     if root.is_empty() {
-        return Err("npm root -g 没有返回路径。".into());
+        return Err("npm root -g 没有返回路径".into());
     }
     let target = PathBuf::from(root).join("whistle.cafe-projects");
     if target.exists() {
@@ -151,14 +151,14 @@ fn ensure_plugin(contents: &Path, w2: &Path, path: &std::ffi::OsStr) -> Result<(
             Ok(())
         } else {
             Err(format!(
-                "全局已存在另一份 whistle.cafe-projects：{}。请先移除它。",
+                "全局已存在另一份 whistle.cafe-projects：{}。请先移除它",
                 target.display()
             ))
         };
     }
     std::os::unix::fs::symlink(&plugin, &target).map_err(|error| {
         format!(
-            "链接插件失败：{error}。请手动把 {} 链接到 {}。",
+            "链接插件失败：{error}。请手动把 {} 链接到 {}",
             plugin.display(),
             target.display()
         )
@@ -230,7 +230,7 @@ pub fn start() -> Result<Status, String> {
     if panel_seen {
         return Ok(Status::PanelUnavailable);
     }
-    Err("Whistle 启动后未监听 8899。".into())
+    Err("Whistle 启动后未监听 8899".into())
 }
 
 pub fn stop() -> Result<Status, String> { stop_managed(false) }
@@ -248,7 +248,7 @@ fn stop_managed(only_owned: bool) -> Result<Status, String> {
         return if status() == Status::Offline {
             Ok(Status::Offline)
         } else {
-            Err("当前 Whistle 由其他程序启动，请在原启动位置停止。".into())
+            Err("当前 Whistle 由其他程序启动，请在原启动位置停止".into())
         };
     };
     if listener_pid() != Some(pid) {
@@ -257,7 +257,7 @@ fn stop_managed(only_owned: bool) -> Result<Status, String> {
         return if status() == Status::Offline {
             Ok(Status::Offline)
         } else {
-            Err("Whistle 实例已变更，请在原启动位置停止。".into())
+            Err("Whistle 实例已变更，请在原启动位置停止".into())
         };
     }
     super::process_tree::stop(pid)?;
@@ -287,18 +287,18 @@ fn project_request(route: &str, token: Option<&str>) -> Result<(u16, serde_json:
     let response = command.arg(format!("{PANEL_URL}{route}")).output()
         .map_err(|error| format!("无法连接本机插件：{error}"))?;
     if !response.status.success() {
-        return Err("无法连接本机 Whistle，请确认服务仍在运行。".into());
+        return Err("无法连接本机 Whistle，请确认服务仍在运行".into());
     }
     let text = String::from_utf8_lossy(&response.stdout);
-    let (body, code) = text.rsplit_once('\n').ok_or("插件响应无效。")?;
-    let code = code.trim().parse::<u16>().map_err(|_| "插件响应状态无效。")?;
+    let (body, code) = text.rsplit_once('\n').ok_or("插件响应无效")?;
+    let code = code.trim().parse::<u16>().map_err(|_| "插件响应状态无效")?;
     let data = serde_json::from_str(body).unwrap_or(serde_json::Value::Null);
     Ok((code, data))
 }
 
 fn project_error(code: u16, data: &serde_json::Value) -> String {
     data["message"].as_str().map(str::to_owned)
-        .unwrap_or_else(|| format!("插件返回 HTTP {code}，请更新应用并重启 Whistle。"))
+        .unwrap_or_else(|| format!("插件返回 HTTP {code}，请更新应用并重启 Whistle"))
 }
 
 pub fn stop_project_services() -> Result<(), String> {
@@ -309,7 +309,7 @@ pub fn stop_project_services() -> Result<(), String> {
 pub(super) fn request(route: &str, post: bool) -> Result<serde_json::Value, String> {
     let token_data = if post { Some(request("api/token", false)?) } else { None };
     let token = match &token_data {
-        Some(data) => Some(data["token"].as_str().ok_or("无法获取本机 Whistle 操作令牌。")?),
+        Some(data) => Some(data["token"].as_str().ok_or("无法获取本机 Whistle 操作令牌")?),
         None => None,
     };
     let (code, data) = project_request(route, token)?;

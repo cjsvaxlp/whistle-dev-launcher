@@ -84,11 +84,11 @@ async function resolveWorkspacePath(selected) {
 
 async function selectWorkspace(request, response) {
   if (!authorized(request)) {
-    json(response, 403, { message: '请从本机 Whistle 面板保存。' });
+    json(response, 403, { message: '请从本机 Whistle 面板保存' });
     return;
   }
   if (savingWorkspace) {
-    json(response, 409, { message: '正在保存，请稍后重试。' });
+    json(response, 409, { message: '正在保存，请稍后重试' });
     return;
   }
 
@@ -119,12 +119,12 @@ async function selectWorkspace(request, response) {
       return;
     }
     if (!isAbsolute(selected) || /[\x00-\x1f]/.test(selected)) {
-      json(response, 400, { message: '所选目录的路径无效。' });
+      json(response, 400, { message: '所选目录的路径无效' });
       return;
     }
     const directory = await resolveWorkspacePath(selected);
     if (!directory) {
-      json(response, 400, { message: '请选择包含 cybercafe-* 子项目的目录。' });
+      json(response, 400, { message: '请选择包含 cybercafe-* 子项目的目录' });
       return;
     }
     // 等待系统选择框期间，用户可能已经通过路径输入保存了工作区；
@@ -134,7 +134,7 @@ async function selectWorkspace(request, response) {
       return;
     }
     if (savingWorkspace) {
-      json(response, 409, { message: '正在保存，请稍后重试。' });
+      json(response, 409, { message: '正在保存，请稍后重试' });
       return;
     }
     const previous = readWorkspace();
@@ -142,7 +142,7 @@ async function selectWorkspace(request, response) {
     if (changed && previous && (!entered?.confirmed || entered.previousWorkspace !== previous)) {
       return json(response, 409, {
         action: 'confirm-switch', workspace: directory, previousWorkspace: previous,
-        message: '切换将停止原目录中由本工具启动的所有服务并关闭对应终端，原目录将不再被监听或代理。',
+        message: '切换将停止原目录中由本工具启动的所有服务并关闭对应终端，原目录将不再被监听或代理',
       });
     }
     let previousProjects = [];
@@ -170,20 +170,20 @@ async function selectWorkspace(request, response) {
     try {
       if (changed && previous) rememberWorkspace(previous);
       rememberWorkspace(directory);
-    } catch { historyWarning = '最近使用记录未能保存。'; }
+    } catch { historyWarning = '最近使用记录未能保存'; }
     const synced = await refreshWorkspace(changed ? previousProjects : null);
     await releaseSave();
     json(response, 200, {
       workspace: directory, previousWorkspace: previous, previousRunning: running.filter(project => !stoppedServices.includes(project)).map(project => `cybercafe-${project}`), stoppedServices,
       message: changed
-        ? `已切换工作目录。原目录由工具管理的服务和终端已停止，运行日志已保留；外部手动启动的服务请自行管理。${synced ? '代理仅接管当前工作区，未启动的项目访问测试部署。请刷新测试页面。' : '代理规则尚未更新，可能仍指向原工作区；请在体检中检查并同步。'}`
-        : synced ? '已保存当前工作目录并同步规则。' : '已保存当前工作目录，但代理规则未同步成功，请在体检中检查。',
+        ? `已切换工作目录。原目录由工具管理的服务和终端已停止，运行日志已保留；外部手动启动的服务请自行管理。${synced ? '代理仅接管当前工作区，未启动的项目访问测试部署。请刷新测试页面' : '代理规则尚未更新，可能仍指向原工作区；请在体检中检查并同步'}`
+        : synced ? '已保存当前工作目录并同步规则' : '已保存当前工作目录，但代理规则未同步成功，请在体检中检查',
       historyWarning,
     });
   } catch (error) {
     await releaseSave();
     const message = error.code === 'ENOENT' || error.code === 'ENOTDIR'
-      ? '目录不存在，或所选路径不是文件夹。'
+      ? '目录不存在，或所选路径不是文件夹'
       : `无法选择或保存工作区：${error.message}`;
     json(response, error.code === 'ENOENT' || error.code === 'ENOTDIR' ? 400 : error.code === 'WORKSPACE_BUSY' ? 409 : 500, { message });
   } finally {

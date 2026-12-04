@@ -42,9 +42,9 @@ export function ruleUrl(protocol, file, platform = process.platform) {
 }
 
 export function listProjects(dir = readWorkspace()) {
-  if (!dir) throw new Error('请先在面板选择项目工作区。');
+  if (!dir) throw new Error('请先在面板选择项目工作区');
   if (!existsSync(dir)) {
-    throw new Error(`找不到项目工作区：${dir}，请在面板选择目录。`);
+    throw new Error(`找不到项目工作区：${dir}，请在面板选择目录`);
   }
   return readdirSync(dir, { withFileTypes: true })
     .filter(entry => entry.isDirectory() && PROJECT_RE.test(entry.name)
@@ -285,7 +285,7 @@ export function compatReplacements(project) {
 export function buildRule(projects, locals, compat = {}) {
   const lines = [
     MARKER,
-    '# 由 cafe-tools 自动同步，请勿手动编辑。',
+    '# 由 cafe-tools 自动同步，请勿手动编辑',
     `${HOST} enable://capture`,
     `${HOST}/__cafe/confirm cafe-projects://browser-report cache://no-store`,
     `${HOST}/__cafe/login-targets.js ${ruleUrl('file', LOGIN_TARGETS_JS)}`,
@@ -394,9 +394,9 @@ export async function sync(workspace = readWorkspace()) {
   const body = buildRule(projects, locals, compat);
   const { inspectCompatibility, writeManagedRule } = require('../whistle/compatibility.cjs');
   const { rule: current, status, writeVerified } = await inspectCompatibility(whistleOrigin, RULE_NAME);
-  if (proxyEnabled && status.disabled) throw new Error('Whistle 已全局停用规则，请先启用规则后重试同步。');
+  if (proxyEnabled && status.disabled) throw new Error('Whistle 已全局停用规则，请先启用规则后重试同步');
   if (current && typeof current.value === 'string' && !current.value.startsWith(MARKER)) {
-    throw new Error(`Whistle 里已有同名规则「${RULE_NAME}」，但不是本工具生成的；请改名或删除后重试。`);
+    throw new Error(`Whistle 里已有同名规则「${RULE_NAME}」，但不是本工具生成的；请改名或删除后重试`);
   }
   if (proxyEnabled && (!current || current.value !== body || !current.selected || !writeVerified)) {
     await writeManagedRule(whistleOrigin, RULE_NAME, body, true, status);

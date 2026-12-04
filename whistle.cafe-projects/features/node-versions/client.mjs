@@ -6,9 +6,11 @@ export function bindNodeVersions() {
   const status = document.querySelector('#node-version-status');
   const errorDetails = document.querySelector('#node-install-error');
   const errorText = document.querySelector('#node-install-error-text');
-  document.querySelector('#node-install-error-copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(errorText.textContent); showInfo('已复制失败详情。'); }
-    catch { showError('复制失败，请手动选择详情复制。'); }
+  document.querySelector('#node-install-error-copy').addEventListener('click', async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    try { await navigator.clipboard.writeText(errorText.textContent); showInfo('已复制失败日志'); }
+    catch { showError('复制失败，请手动选择详情复制'); }
   });
   const select = document.querySelector('#node-version-select');
   const refresh = document.querySelector('#node-version-refresh');
@@ -17,7 +19,21 @@ export function bindNodeVersions() {
   const options = document.querySelector('#node-version-options');
   const dialog = document.querySelector('#node-version-dialog');
   const entry = document.querySelector('#open-node-versions');
-  entry.addEventListener('click', () => { menu.open = false; document.querySelector('#node-install-panel').open = true; dialog.showModal(); });
+  const failures = new Map();
+  const failureKey = () => JSON.stringify([workspace, project]);
+  function markFailure() {
+    const unread = Boolean(failures.get(failureKey())?.unread);
+    projectRuntime.dataset.installFailed = String(unread);
+    projectRuntime.title = unread ? 'Node 安装失败，打开安装与管理查看日志' : '用于后续安装依赖和启动，运行中的服务保持原版本';
+  }
+  entry.addEventListener('click', () => {
+    menu.open = false;
+    const failure = failures.get(failureKey());
+    if (failure) failure.unread = false;
+    markFailure();
+    document.querySelector('#node-install-panel').open = true;
+    dialog.showModal();
+  });
   document.querySelector('#close-node-versions').addEventListener('click', () => dialog.close());
   document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
   menu.addEventListener('keydown', event => { if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); } });
@@ -28,6 +44,13 @@ export function bindNodeVersions() {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = option.textContent;
+      if (!option.value || /（(?:nvm|本机)）/.test(option.textContent)) {
+        const automatic = !option.value;
+        const nvm = option.textContent.includes('（nvm）');
+        button.textContent = automatic ? option.textContent.replace(/（自动匹配）|^自动匹配$/g, '') : option.textContent.replace(/（(?:nvm|本机)）/, '');
+        const tag = document.createElement('span'); tag.className = 'node-source-tag'; tag.dataset.source = automatic ? 'auto' : nvm ? 'nvm' : 'local'; tag.textContent = automatic ? '自动匹配' : nvm ? 'nvm' : '本机';
+        button.append(tag);
+      }
       button.title = option.title || '';
       if (option.value === '') {
         const help = document.createElement('span');
@@ -111,6 +134,7 @@ export function bindNodeVersions() {
     menu.querySelector('summary').setAttribute('aria-disabled', String(select.disabled));
     entry.disabled = busy || confirming || !project;
     renderOptions();
+    markFailure();
     renderRemovals(locked || !project);
     const exact = method.value === 'exact';
     const input = document.querySelector('#node-version-input');
@@ -150,7 +174,14 @@ export function bindNodeVersions() {
         document.querySelector('#node-install-panel').open = false;
         document.querySelector('#node-version-input').value = '';
         select.replaceChildren(new Option('自动匹配', ''));
-        status.textContent = '请刷新版本列表以查看当前选择。';
+        status.textContent = '请刷新版本列表以查看当前选择';
+        const failure = failures.get(failureKey());
+        if (failure) {
+          status.textContent = failure.message;
+          errorText.textContent = failure.details || '';
+          errorDetails.hidden = !failure.details;
+          errorDetails.open = false;
+        }
         if (!busy && project) request(null);
       }
       const stage = event.detail.projects?.find(item => item.name === project)?.startup?.stage || '';
@@ -163,12 +194,13 @@ export function bindNodeVersions() {
   async function request(action, animate = false, removedVersion = '') {
     if (isExpectedDisconnect()) return;
     if (busy || confirming || !project) return;
-    if (action && projectBusy) { showInfo('当前项目正在安装依赖或启动，请等待任务结束后再切换版本。'); return; }
+    if (action && projectBusy) { showInfo('当前项目正在安装依赖或启动，请等待任务结束后再切换版本'); return; }
     if (action === 'install') {
       const value = document.querySelector('#node-version-input').value.trim();
-      if (value.length > 25 || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) { showError('请输入完整版本号，如 22.14.0，不能包含命令或版本范围。'); return; }
+      if (value.length > 25 || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) { showError('请输入完整版本号，如 22.14.0，不能包含命令或版本范围'); return; }
     }
     const current = revision;
+    const targetKey = failureKey();
     confirming = true;
     let confirmed;
     try { confirmed = action === 'remove' ? await confirmAction('从本机 nvm 删除 Node ' + removedVersion + '？所有项目将无法再使用这个版本。项目源码和依赖不会删除。', { title: '删除 Node 版本', label: '删除版本' }) : !action?.startsWith('install') || await confirmAction(action === 'install-manager'
@@ -176,7 +208,7 @@ export function bindNodeVersions() {
       : '下载并安装指定 Node 版本到 nvm？不会停止现有项目或删除依赖。'); }
     finally { confirming = false; }
     if (!confirmed || current !== revision) return;
-    if (action && projectBusy) { showInfo('当前项目已有任务正在执行，请等待任务结束。'); return; }
+    if (action && projectBusy) { showInfo('当前项目已有任务正在执行，请等待任务结束'); return; }
     const startedAt = Date.now();
     busy = true; activeAction = action || ''; refreshing = !action; controls();
     status.dataset.kind = '';
@@ -191,14 +223,14 @@ export function bindNodeVersions() {
         let data = await response.json();
         if (response.status === 409 && data.action === 'confirm-stop') {
           if (!await confirmAction(data.message, { title: '停止项目并切换 Node 版本', label: '停止并重新安装依赖' })) {
-            if (current === revision) status.textContent = '已取消，版本和运行中的服务保持不变。';
+            if (current === revision) status.textContent = '已取消，版本和运行中的服务保持不变';
             return;
           }
           if (current !== revision) return;
           status.textContent = '正在停止项目并准备重新安装依赖…';
           response = await switchVersion(true); data = await response.json();
         }
-        if (!response.ok) throw new Error(data.message || '切换 Node 版本失败。');
+        if (!response.ok) throw new Error(data.message || '切换 Node 版本失败');
         if (current === revision) {
           savedChoice = choice;
           projectBusy = true;
@@ -215,10 +247,11 @@ export function bindNodeVersions() {
         : await fetch(path(), { cache: 'no-store', signal: AbortSignal.timeout(10000) });
       const data = await response.json();
       if (!response.ok) {
-        const error = new Error(data.message || 'Node 版本操作失败。');
+        const error = new Error(data.message || 'Node 版本操作失败');
         error.details = data.details;
         throw error;
       }
+      if (action) failures.delete(targetKey);
       if (current !== revision) return;
       if (action) {
         if (action === 'save') savedChoice = select.value;
@@ -234,8 +267,8 @@ export function bindNodeVersions() {
         projectRuntime.hidden = false;
         projectRuntime.textContent = data.effectiveVersion || 'Node 不可用';
         document.querySelector('#node-menu-label').textContent = data.installed ? 'Node 版本 · NVM' : '系统 Node';
-        entry.textContent = data.installed ? '安装与管理…' : '+ 安装 NVM…';
-        projectRuntime.title = '运行中的服务保持原版本；实际安装、启动时会重新检查所选 Node 是否可用。';
+        document.querySelector('#node-management-label').textContent = data.installed ? '安装与管理…' : '安装 NVM…';
+        projectRuntime.title = '运行中的服务保持原版本；实际安装、启动时会重新检查所选 Node 是否可用';
         document.querySelector('#node-manager-install').hidden = data.installed;
         const autoVersion = data.autoVersion || (!data.selected ? data.effectiveVersion : '');
         select.replaceChildren(new Option(autoVersion ? `${autoVersion}（自动匹配）` : '自动匹配', ''));
@@ -247,9 +280,24 @@ export function bindNodeVersions() {
         select.value = data.selected;
         document.querySelector('#node-dialog-version').textContent = data.effectiveVersion ? data.effectiveVersion + (data.selected ? '' : '（自动匹配）') : '暂不可用';
         document.querySelector('#node-dialog-requirements').textContent = data.requirements.join(' 且 ') || '未声明';
-        status.textContent = data.runtimeError || (data.installed ? '' : '未检测到 nvm，可先使用兼容的本机 Node。');
+        const failure = failures.get(failureKey());
+        status.dataset.kind = failure ? 'error' : '';
+        status.textContent = failure?.message || data.runtimeError || (data.installed ? '' : '未检测到 nvm，可先使用兼容的本机 Node');
       }
-    } catch (error) { if (isExpectedConnectionError(error)) return; if (current === revision) { status.dataset.kind = 'error'; status.textContent = error.message || '操作未完成，请重试。'; if (error.details) { errorText.textContent = error.details; errorDetails.hidden = false; errorDetails.open = false; } if (action === 'save') loadedRevision = -1; if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试。'; showError(error.details ? 'Node 操作失败，请查看弹窗中的失败详情。' : error.message); } }
+    } catch (error) {
+      if (isExpectedConnectionError(error)) return;
+      if (action?.startsWith('install')) failures.set(targetKey, {
+        message: error.message, details: error.details, unread: current !== revision || !dialog.open,
+      });
+      if (current === revision) {
+        status.dataset.kind = 'error';
+        status.textContent = error.message || '操作未完成，请重试';
+        if (error.details) { errorText.textContent = error.details; errorDetails.hidden = false; errorDetails.open = false; }
+        if (action === 'save') loadedRevision = -1;
+        if (!action) projectRuntime.textContent = '暂时无法读取项目 Node 版本，请重试';
+      }
+      showError(error.details ? '操作失败，请查看弹窗中的日志' : error.message);
+    }
     finally {
       // Keep a fast local refresh visible for one rotation.
       if (animate) await new Promise(resolve => setTimeout(resolve, Math.max(0, 800 - (Date.now() - startedAt))));

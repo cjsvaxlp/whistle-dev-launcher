@@ -23,7 +23,8 @@
 .node-version-dropdown button[aria-pressed="true"]::after { content: ''; margin-left: auto; flex: 0 0 16px; width: 16px; height: 16px; background: #269b46; mask: url("../../shared/icons/check.svg") center / contain no-repeat; }
 .node-version-dropdown button:disabled { opacity: .5; cursor: default; }
 .node-version-menu > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#open-node-versions { margin-top: 8px; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; }
+#open-node-versions { display: flex; align-items: center; gap: 4px; margin-top: 8px; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; }
+#open-node-versions > svg { display: block; flex: none; }
 #node-versions summary {
   display: flex;
   align-items: center;
@@ -98,9 +99,9 @@
 }
 @media (prefers-reduced-motion: reduce) { #node-versions summary::before, .node-chevron, .node-install-chevron { transition: none; } }
 #node-versions [hidden] { display: none !important; }
-#node-versions .node-group > summary { gap: 4px; padding: 2px 0; font-size: 13px; font-weight: 500; line-height: 20px; color: var(--accent); }
-#node-versions .node-group > summary:hover { background: transparent; }
-#node-versions .node-group > summary::before { display: none; }
+#node-versions :is(.node-install-group, #node-install-error) > summary { gap: 4px; padding: 2px 0; font-size: 13px; font-weight: 400; line-height: 20px; color: var(--accent); }
+#node-versions :is(.node-install-group, #node-install-error) > summary:hover { background: transparent; }
+#node-versions :is(.node-install-group, #node-install-error) > summary::before { display: none; }
 .node-install-chevron { display: block; flex: 0 0 12px; transform-origin: center; transition: transform 150ms ease; }
 #node-versions #node-install-options, #node-versions #node-manager-required { padding-top: 12px; }
 #node-versions .node-install-select { position: relative; flex: 0 0 168px; width: 168px; max-width: 100%; }
@@ -112,9 +113,18 @@
 }
 #node-versions #node-manager-install { margin-top: 8px; }
 
-#node-versions .node-group[open] > summary .node-install-chevron { transform: rotate(90deg); }
+#node-versions :is(.node-install-group, #node-install-error)[open] > summary .node-install-chevron { transform: rotate(90deg); }
 
 #project-node-runtime { white-space: nowrap; }
+.node-source-tag { display: inline-block; flex: none; padding: 0 4px; border-radius: 4px; background: var(--subtle); color: var(--secondary); font-size: 11px; font-weight: 400; line-height: 18px; vertical-align: middle; }
+.node-source-tag[data-source="nvm"] { background: rgb(0 122 255 / 10%); color: #0062cc; }
+.node-source-tag[data-source="local"] { background: rgb(52 199 89 / 12%); color: #217a38; }
+@media (prefers-color-scheme: dark) {
+  .node-source-tag[data-source="nvm"] { background: rgb(10 132 255 / 18%); color: #80baff; }
+  .node-source-tag[data-source="local"] { background: rgb(48 209 88 / 16%); color: #75d78e; }
+}
+#node-version-options .node-source-tag { margin-left: 4px; }
+#project-node-runtime[data-install-failed="true"]::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: #ff453a; vertical-align: middle; }
 
 #node-version-options { display: grid; gap: 2px; max-height: 240px; overflow-y: auto; }
 

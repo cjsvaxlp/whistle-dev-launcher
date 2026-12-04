@@ -14,9 +14,9 @@ function modeSnapshot() {
   return { mode, browserEnabled, status, supported: ['darwin', 'win32'].includes(process.platform) };
 }
 function setMode(request, response, mode) {
-  if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作。' });
-  if (!['system', 'browser'].includes(mode)) return json(response, 400, { message: '代理模式无效。' });
-  if (mode === 'system' && !['darwin', 'win32'].includes(process.platform)) return json(response, 409, { message: '自动系统代理模式仅支持 macOS 和 Windows 桌面端。' });
+  if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作' });
+  if (!['system', 'browser'].includes(mode)) return json(response, 400, { message: '代理模式无效' });
+  if (mode === 'system' && !['darwin', 'win32'].includes(process.platform)) return json(response, 409, { message: '自动系统代理模式仅支持 macOS 和 Windows 桌面端' });
   saveMode(mode);
   json(response, 200, modeSnapshot());
 }
@@ -36,7 +36,7 @@ function saveBrowserOption(enabled) {
   renameSync(temporary, browserOptionFile);
 }
 function setBrowserOption(request, response, enabled) {
-  if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作。' });
+  if (!authorized(request)) return json(response, 403, { message: '请从本机面板操作' });
   mkdirSync(stateDir, { recursive: true });
   if (!enabled) {
     // Write the mode intent before hiding its control; the desktop restores/applies PAC.

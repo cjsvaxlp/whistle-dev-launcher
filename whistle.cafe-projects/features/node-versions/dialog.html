@@ -12,13 +12,13 @@
             <div><span>下次使用版本</span><strong id="node-dialog-version" title="用于后续安装依赖和启动，运行中的服务保持原版本">正在读取…</strong></div>
             <div><span>项目要求</span><strong id="node-dialog-requirements">正在读取…</strong></div>
           </div>
-          <p class="node-description">优先使用本机已安装版本，缺少时下载到 nvm。</p>
-          <p class="node-hint" id="node-project-task" role="status" hidden>当前项目正在安装依赖或启动，任务完成后才能再次切换版本。可在项目面板查看进度。</p>
+          <p class="node-description">优先使用本机已安装版本，缺少时下载到 nvm</p>
+          <p class="node-hint" id="node-project-task" role="status" hidden>当前项目正在安装依赖或启动，任务完成后才能再次切换版本。可在项目面板查看进度</p>
           <select id="node-version-select" hidden aria-hidden="true" tabindex="-1"><option value="">自动匹配</option></select>
-          <details class="node-group node-install-group" id="node-install-panel">
+          <details class="node-group node-install-group" id="node-install-panel" name="node-management">
             <summary><svg class="node-install-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-right.svg#icon"/></svg><span>安装其他版本</span></summary>
             <div id="node-manager-required" hidden>
-              <p>安装其他版本需要 nvm；当前本机版本仍可继续使用。</p>
+              <p>安装其他版本需要 nvm；当前本机版本仍可继续使用</p>
               <button class="secondary" id="node-manager-install" type="button">安装 nvm</button>
             </div>
             <div id="node-install-options" hidden>
@@ -29,18 +29,17 @@
                 <button class="secondary" id="node-version-install" type="button" hidden>安装指定版本</button>
                 <button class="secondary" id="node-version-match" type="button">匹配并安装</button>
               </div>
-              <p class="node-hint">安装完成后，当前项目后续安装依赖和启动将使用该版本。</p>
+              <p class="node-hint">安装完成后，当前项目后续安装依赖和启动将使用该版本</p>
             </div>
             <p id="node-install-progress" class="node-hint" role="status" aria-live="polite" hidden></p>
           </details>
-          <details class="node-group" id="node-removal-panel" hidden><summary><svg class="node-install-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-right.svg#icon"/></svg><span>删除已安装版本</span></summary><p class="node-hint">从本机 nvm 卸载；使用中或项目已选的版本不可删除。</p><p class="node-hint" id="node-removal-notice" role="status" hidden></p><div id="node-removal-list"></div></details>
-          <p id="node-version-status" role="status">选择项目后点击刷新。</p>
-          <details id="node-install-error" hidden>
-            <summary>操作失败详情</summary>
-            <pre id="node-install-error-text" tabindex="0"></pre>
-            <button class="secondary" id="node-install-error-copy" type="button">复制详情</button>
+          <details class="node-group node-install-group" name="node-management" id="node-removal-panel" hidden><summary><svg class="node-install-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-right.svg#icon"/></svg><span>删除已安装版本</span></summary><p class="node-hint">从本机 nvm 卸载；使用中或项目已选的版本不可删除。</p><p class="node-hint" id="node-removal-notice" role="status" hidden></p><div id="node-removal-list"></div></details>
+          <p id="node-version-status" role="status">选择项目后点击刷新</p>
+          <details id="node-install-error" name="node-management" hidden>
+            <summary><svg class="node-install-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><use href="./shared/icons/chevron-right.svg#icon"/></svg><span>查看失败日志</span><button class="secondary" id="node-install-error-copy" type="button" aria-label="复制失败日志" title="复制失败日志"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="./shared/icons/copy.svg#icon"/></svg></button></summary>
+            <pre id="node-install-error-text" tabindex="0" aria-label="Node 操作失败日志"></pre>
           </details>
-          <p class="node-hint node-switch-note">在项目面板切换版本时会重新安装依赖；项目运行中会先确认停止。</p>
+          <p class="node-hint node-switch-note">在项目面板切换版本时会重新安装依赖；项目运行中会先确认停止</p>
         </div>
       </details>
 </dialog>

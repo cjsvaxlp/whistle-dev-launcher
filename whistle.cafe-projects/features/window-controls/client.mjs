@@ -8,8 +8,8 @@ export async function confirmExit(error = '') {
   exitPending = true;
   try {
     const confirmed = await confirmAction(error
-      ? `退出尚未完成：${error}\n请重试，清理完成后会自动关闭窗口。`
-      : '将停止所有托管项目服务和本工具启动的 Whistle，恢复代理配置后退出。',
+      ? `退出尚未完成：${error}\n请重试，清理完成后会自动关闭窗口`
+      : '将停止所有托管项目服务和本工具启动的 Whistle，恢复代理配置后退出',
     { title: error ? '退出未完成' : '退出 Cybercafe？', label: error ? '重试退出' : '退出' });
     if (!confirmed) { exitPending = false; return; }
     showInfo('正在停止服务并恢复代理…');

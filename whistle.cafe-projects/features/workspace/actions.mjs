@@ -8,11 +8,11 @@ async function readWorkspaceResponse(response) {
   } catch (error) {
     if (error.name !== 'SyntaxError') throw error;
     throw new Error(response.status === 405
-      ? '当前页面不支持目录操作，请在 Cybercafe 主面板中操作。'
-      : '未收到完整的目录操作结果，请刷新面板确认当前工作目录后再重试。');
+      ? '当前页面不支持目录操作，请在 Cybercafe 主面板中操作'
+      : '未收到完整的目录操作结果，请刷新面板确认当前工作目录后再重试');
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    throw new Error('目录操作返回了无效结果，请刷新面板确认当前工作目录。');
+    throw new Error('目录操作返回了无效结果，请刷新面板确认当前工作目录');
   }
   return data;
 }
@@ -44,10 +44,10 @@ export function bindWorkspaceActions({ load, showDoctor }) {
         response = await post('./api/workspace', body);
         data = await readWorkspaceResponse(response);
       }
-      if (!response.ok) throw new Error(data.message || '选择目录失败。');
+      if (!response.ok) throw new Error(data.message || '选择目录失败');
       if (data.cancelled) return;
       if (typeof data.workspace !== 'string' || !data.workspace) {
-        throw new Error('目录操作结果缺少工作目录，请刷新面板确认当前状态。');
+        throw new Error('目录操作结果缺少工作目录，请刷新面板确认当前状态');
       }
       await load({ fresh: true });
       document.dispatchEvent(new CustomEvent('cafe-workspace-saved', { detail: data }));

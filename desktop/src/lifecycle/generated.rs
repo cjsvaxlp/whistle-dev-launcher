@@ -14,7 +14,7 @@ pub(super) fn clear(directory: &Path) -> Result<(), String> {
     let policy: serde_json::Value = serde_json::from_str(include_str!("../../../whistle.cafe-projects/features/cleanup/generated.json"))
         .map_err(|error| error.to_string())?;
     match fs::symlink_metadata(directory) {
-        Ok(info) if info.file_type().is_symlink() => return Err("应用数据目录是符号链接，已取消清理。".into()),
+        Ok(info) if info.file_type().is_symlink() => return Err("应用数据目录是符号链接，已取消清理".into()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(error.to_string()),
         _ => {}

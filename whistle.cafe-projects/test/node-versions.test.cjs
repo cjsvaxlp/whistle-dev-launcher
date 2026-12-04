@@ -36,6 +36,8 @@ for (const platform of ['darwin', 'win32']) {
     workspace = '/clone-b';
     assert.equal(store.selected('/project'), '');
     workspace = '/clone-a';
+    store.save('/project', '');
+    store.save('/project', 'v22.14.0');
     fs.unlinkSync(executable);
     assert.throws(() => store.choose('/project', [], semver), /已被删除/);
     store.save('/project', '');
