@@ -114,8 +114,9 @@ fn open_panel(app: &AppHandle) -> tauri::Result<()> {
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        // Wry uses a titlebar inset, rather than the button's top coordinate.
-        .traffic_light_position(tauri::LogicalPosition::new(14.0, 21.0));
+        // Align the native buttons with the 50px toolbar center. Wry takes
+        // a titlebar inset (including the native button frame), not a top offset.
+        .traffic_light_position(tauri::LogicalPosition::new(14.0, 27.0));
     #[cfg(target_os = "windows")]
     let builder = builder.decorations(false);
     let window = builder
