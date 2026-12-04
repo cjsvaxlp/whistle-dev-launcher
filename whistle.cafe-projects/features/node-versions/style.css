@@ -119,10 +119,8 @@
 .node-source-tag { display: inline-block; flex: none; padding: 0 4px; border-radius: 4px; background: var(--subtle); color: var(--secondary); font-size: 11px; font-weight: 400; line-height: 18px; vertical-align: middle; }
 .node-source-tag[data-source="nvm"] { background: rgb(0 122 255 / 10%); color: #0062cc; }
 .node-source-tag[data-source="local"] { background: rgb(52 199 89 / 12%); color: #217a38; }
-@media (prefers-color-scheme: dark) {
-  .node-source-tag[data-source="nvm"] { background: rgb(10 132 255 / 18%); color: #80baff; }
-  .node-source-tag[data-source="local"] { background: rgb(48 209 88 / 16%); color: #75d78e; }
-}
+:root[data-theme="dark"] .node-source-tag[data-source="nvm"] { background: rgb(10 132 255 / 18%); color: #80baff; }
+:root[data-theme="dark"] .node-source-tag[data-source="local"] { background: rgb(48 209 88 / 16%); color: #75d78e; }
 #node-version-options .node-source-tag { margin-left: 4px; }
 #project-node-runtime[data-install-failed="true"]::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: #ff453a; vertical-align: middle; }
 
