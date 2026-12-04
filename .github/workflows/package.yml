@@ -17,7 +17,7 @@ permissions:
 jobs:
   macos:
     name: macOS Apple Silicon
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/.cafe-tools/desktop-target
@@ -45,9 +45,9 @@ jobs:
             ${{ env.CARGO_TARGET_DIR }}
           # Config/compiler changes get a new cache; source changes reuse the
           # latest compatible dependencies and save the updated build afterward.
-          key: ${{ runner.os }}-${{ runner.arch }}-cargo-v4-macos11-${{ steps.rust-compiler.outputs.commit }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock') }}-${{ hashFiles('desktop/src/**', 'desktop/build.rs', 'desktop/tauri*.json', 'desktop/capabilities/**', 'desktop/ui/**', 'desktop/icons/**', 'whistle.cafe-projects/features/cleanup/generated.json') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-v5-macos26-min11-${{ steps.rust-compiler.outputs.commit }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock') }}-${{ hashFiles('desktop/src/**', 'desktop/build.rs', 'desktop/tauri*.json', 'desktop/capabilities/**', 'desktop/ui/**', 'desktop/icons/**', 'whistle.cafe-projects/features/cleanup/generated.json') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-cargo-v4-macos11-${{ steps.rust-compiler.outputs.commit }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock') }}-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-v5-macos26-min11-${{ steps.rust-compiler.outputs.commit }}-${{ hashFiles('desktop/Cargo.toml', 'desktop/Cargo.lock') }}-
       - name: Test plugin
         run: npm --prefix whistle.cafe-projects test
       - name: Test desktop
