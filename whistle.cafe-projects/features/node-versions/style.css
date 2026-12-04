@@ -127,3 +127,6 @@
 #project-node-runtime[data-install-failed="true"]::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: #ff453a; vertical-align: middle; }
 
 #node-version-options { display: grid; gap: 2px; max-height: 240px; overflow-y: auto; }
+
+#node-version-options .node-auto-help { display:inline-flex; vertical-align:middle; margin-left:6px; color:var(--secondary); cursor:help; }
+#node-version-options .node-auto-help svg { display:block; }

@@ -5,6 +5,7 @@ const { readFileSync } = require('node:fs');
 
 test('Node 管理选择项目读取一次，保留已保存选择，轮询不重复扫描，取消安装不执行', async () => {
   const elements = new Map(), events = {}, reads = [], writes = [];
+  let versionItems = [{ version: 'v20.0.0', node: '/nvm/node', compatible: true }];
   let effectiveVersion = 'v20.0.0', selectedVersion = 'v20.0.0', taskRunning = false;
   function element() { return { textContent: '', value: '', disabled: false, open: false, listeners: {}, dataset: {},
     setAttribute(name, value) { this[name] = value; },
@@ -23,7 +24,7 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
     Option: function(text, value) { this.textContent = text; this.value = value; },
     showInfo() {}, showError(message) { assert.fail(message); }, confirmAction: async () => false,
     fetch: async path => { reads.push(path); return { ok: true, json: async () => ({ installed: true, requirements: [], effectiveVersion, projectBusy: taskRunning,
-      selected: selectedVersion, versions: [{ version: 'v20.0.0', node: '/nvm/node', compatible: true }] }) }; },
+      selected: selectedVersion, versions: versionItems }) }; },
     post: async (path, body, options) => { writes.push({ path, body, options }); return { ok: true, json: async () => ({ message: 'saved' }) }; },
   });
   const source = readFileSync(require.resolve('../features/node-versions/client.mjs'), 'utf8')
@@ -116,6 +117,15 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   effectiveVersion = 'v22.19.0'; selectedVersion = '';
   document.querySelector('#node-version-dialog').listeners.close(); await tick();
   assert.match(document.querySelector('#project-node-runtime').textContent, /v22\.19\.0/);
+  versionItems.push({ version: 'v20.19.0', source: 'nvm', node: '/nvm/v20.19.0/node.exe', compatible: true });
+  versionItems.push({ version: 'v21.0.0', source: 'nvm', node: '/nvm/v21.0.0/node.exe', compatible: true, available: false, unavailableReason: '缺少 node.exe' });
+  const nodeMenu = document.querySelector('#node-version-menu');
+  const beforeOpen = reads.length;
+  nodeMenu.open = true; nodeMenu.listeners.toggle(); await tick();
+  assert.equal(reads.length, beforeOpen + 1, '重新打开菜单读取全局新安装的版本');
+  assert.ok(options.children.some(button => button.textContent.includes('v20.19.0') && !button.disabled));
+  assert.ok(options.children.some(button => button.textContent.includes('安装不完整') && button.disabled));
+  assert.equal(writes.length, 1, '刷新版本列表不能自动切换项目版本');
   taskRunning = true;
   update(); await tick();
   assert.equal(select.disabled, true);
@@ -140,6 +150,14 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   assert.equal(document.querySelector('#node-project-task').hidden, true);
   context.confirmAction = async () => true;
   context.showError = () => {};
+  context.post = async () => {
+    selectedVersion = 'v20.19.0'; effectiveVersion = 'v20.19.0';
+    return { ok: true, json: async () => ({ message: '安装完成' }) };
+  };
+  document.querySelector('#node-version-input').value = '20.19.0';
+  await document.querySelector('#node-version-install').listeners.click();
+  assert.equal(document.querySelector('#project-node-runtime').textContent, 'v20.19.0');
+  assert.equal(select.value, 'v20.19.0', '安装请求结束前同步已保存版本');
   context.post = async () => ({ ok: false, json: async () => ({ message: 'Node 安装失败：下载失败', details: '命令：nvm.exe install 20.19.0\n退出码：1' }) });
   document.querySelector('#node-version-input').value = '20.19.0';
   await document.querySelector('#node-version-install').listeners.click();
@@ -169,29 +187,6 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   assert.equal(options.children.find(button => button.textContent.includes('v22.14.0'))['aria-pressed'], 'true');
   assert.equal(select.disabled, false);
   assert.equal(document.querySelector('#node-install-error').hidden, true);
-  const installedList = document.querySelector('#node-installed-list');
-  let deleteConfirmed = false, deleted = false;
-  context.confirmAction = async (message, options) => { assert.match(message, /删除 Node/); assert.equal(options.label, '删除版本'); return deleteConfirmed; };
-  context.post = async (path, body) => {
-    assert.equal(body.get('action'), 'delete');
-    assert.equal(body.get('version'), 'v20.0.0');
-    deleted = true;
-    return { ok: true, json: async () => ({ message: '已删除' }) };
-  };
-  context.fetch = async path => {
-    const response = await originalFetch(path), data = await response.json();
-    data.versions = deleted ? [] : data.versions;
-    data.versions.push({ version: 'v22.14.0', source: 'nvm', node: '/nvm/new-node', compatible: true });
-    return { ok: true, json: async () => data };
-  };
-  await installedList.children[0].children[1].listeners.click();
-  assert.equal(deleted, false, '取消删除不请求后台');
-  deleteConfirmed = true;
-  await installedList.children[0].children[1].listeners.click();
-  assert.equal(deleted, true);
-  assert.equal(installedList.children.length, 1);
-  assert.match(installedList.children[0].children[0].textContent, /v22.14.0/);
-  assert.equal(select.value, 'v22.14.0');
   context.confirmAction = async () => true;
   let failDownload;
   context.post = () => new Promise(resolve => { failDownload = () => resolve({ ok: false, json: async () => ({ message: '下载失败', details: 'curl: (60) certificate error' }) }); });
@@ -207,6 +202,37 @@ test('Node 管理选择项目读取一次，保留已保存选择，轮询不重
   await document.querySelector('#open-node-versions').listeners.click();
   assert.equal(document.querySelector('#project-node-runtime').dataset.installFailed, 'false');
   assert.match(document.querySelector('#node-install-error-text').textContent, /certificate error/);
+  context.fetch = originalFetch;
+  versionItems = [{ version: 'v18.0.0', node: '/nvm/18/node', source: 'nvm', compatible: false, removeReason: '' }];
+  await document.querySelector('#node-version-refresh').listeners.click({ preventDefault() {}, stopPropagation() {} });
+  let removeRequests = 0;
+  context.confirmAction = async () => false;
+  context.post = async () => { removeRequests++; return { ok: true, json: async () => ({ message: '已删除' }) }; };
+  await document.querySelector('#node-removal-list').children[0].children[2].listeners.click();
+  assert.equal(removeRequests, 0, '取消删除不执行全局变更');
+  context.confirmAction = async () => true;
+  context.post = async (path, body) => {
+    assert.equal(body.get('action'), 'remove'); assert.equal(body.get('confirmed'), 'yes');
+    assert.equal(body.get('version'), 'v18.0.0'); removeRequests++; versionItems = [];
+    return { ok: true, json: async () => ({ message: '已删除' }) };
+  };
+  await document.querySelector('#node-removal-list').children[0].children[2].listeners.click();
+  assert.equal(removeRequests, 1);
+  assert.equal(document.querySelector('#node-removal-panel').hidden, true, '删除成功后重新获取版本列表');
+  versionItems = [{ version: 'v22.19.0', source: 'nvm', compatible: true, removeReason: 'Whistle 正在使用此版本，不能删除。' }];
+  await document.querySelector('#node-version-refresh').listeners.click({ preventDefault() {}, stopPropagation() {} });
+  const protectedRow = document.querySelector('#node-removal-list').children[0];
+  assert.match(protectedRow.children[1].textContent, /Whistle 正在使用/);
+  assert.equal(protectedRow.children[2].disabled, true, 'Whistle 运行版本标注并禁用删除');
+  versionItems = [{ version: 'v20.20.2', source: 'nvm', compatible: true }];
+  await document.querySelector('#node-version-refresh').listeners.click({ preventDefault() {}, stopPropagation() {} });
+  const outdatedRow = document.querySelector('#node-removal-list').children[0];
+  assert.equal(outdatedRow.children[1].textContent, '暂不可删除');
+  assert.match(document.querySelector('#node-removal-notice').textContent, /点击顶部「重启 Whistle」/);
+  assert.equal(document.querySelector('#node-removal-notice').hidden, false);
+  assert.equal(outdatedRow.children[2]['aria-label'], '删除 Node v20.20.2');
+  assert.match(outdatedRow.children[2].innerHTML, /trash.svg#icon/);
+  assert.equal(outdatedRow.children[2].disabled, true, '旧插件缺少删除保护信息时不能默认允许删除');
   title.textContent = 'cybercafe-other';
   update(); await tick();
   assert.equal(document.querySelector('#node-install-error').hidden, true);
