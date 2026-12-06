@@ -17,13 +17,9 @@ export function translate(key, values = {}) {
   return template.replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token);
 }
 
-const select = document.querySelector('#language-select');
-select.replaceChildren(...Object.entries(locales).map(([key, locale]) => {
-  const option = document.createElement('option');
-  option.value = key;
-  option.textContent = locale.label;
-  return option;
-}));
+const toggle = document.querySelector('#language-toggle');
+const languages = Object.keys(locales);
+const nextLanguage = () => languages[(languages.indexOf(language) + 1) % languages.length];
 
 function applyLanguage() {
   document.documentElement.lang = locales[language].tag;
@@ -35,15 +31,17 @@ function applyLanguage() {
       node.setAttribute(attribute, translate(node.getAttribute(`data-i18n-${attribute}`)));
     }
   }
-  select.value = language;
+  const next = nextLanguage();
+  const label = `${translate('language.label')}: ${locales[next].label}`;
+  toggle.setAttribute('aria-label', label);
+  toggle.title = label;
   for (const link of document.querySelectorAll('a[href^="https://nodejs.org/"]')) {
     link.href = `https://nodejs.org/${locales[language].tag.startsWith('zh') ? 'zh-cn' : 'en'}/download`;
   }
   document.dispatchEvent(new Event('site-language-change'));
 }
-select.addEventListener('change', () => {
-  if (!hasLocale(select.value)) return;
-  language = select.value;
+toggle.addEventListener('click', () => {
+  language = nextLanguage();
   try { localStorage.setItem(storageKey, language); } catch { /* Keep this session usable. */ }
   applyLanguage();
 });

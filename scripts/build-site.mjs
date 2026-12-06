@@ -14,6 +14,7 @@ for (const name of ['main-panel.png', 'node-environment.png', 'environment-check
   await cp(join(root, 'docs/images', name), join(output, 'assets', name));
 }
 await cp(join(root, 'desktop/icons/icon.png'), join(output, 'assets/icon.png'));
+await cp(join(root, 'whistle.cafe-projects/shared/icons/languages.svg'), join(output, 'assets/languages.svg'));
 await writeFile(join(output, '.nojekyll'), '');
 
 function git(...args) {
