@@ -14,8 +14,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline:3px solid
 .nav-links { display:flex; align-items:center; gap:28px; font-size:13px; }
 .nav-links > a { color:var(--ink); }
 .nav-links .nav-download { padding:5px 16px; border-radius:999px; background:var(--blue); color:white; }
-.language-select { flex:none; min-height:32px; padding:4px 10px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); font:inherit; cursor:pointer; white-space:nowrap; }
-.language-select:hover { background:var(--canvas); }
+.language-toggle { display:inline-flex; align-items:center; justify-content:center; flex:none; width:32px; height:32px; padding:6px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); font:inherit; cursor:pointer; white-space:nowrap; }
+.language-toggle:hover { background:var(--canvas); }
 html[lang="en"] h1 { letter-spacing:-1.5px; }
 .section-width { max-width:1072px; margin-inline:auto; }
 .hero { padding:80px 24px 0; text-align:center; background:linear-gradient(180deg,#fff 25%,var(--canvas)); }
@@ -96,4 +96,4 @@ h1 { margin:0; font-size:clamp(40px,5.2vw,64px); line-height:1.16; font-weight:7
 .web-setup code { overflow-wrap:anywhere; }
 @media(prefers-color-scheme:dark) { .web-card { background:#242426; border-color:var(--line); } }
 
-@media(max-width:380px) { .nav-links > a[href^="https://github.com/"] { display:none; } .nav-inner { gap:8px; } .nav-links { gap:8px; } .nav-links .nav-download { padding-inline:10px; } .language-select { padding-inline:6px; } }
+@media(max-width:380px) { .nav-links > a[href^="https://github.com/"] { display:none; } .nav-inner { gap:8px; } .nav-links { gap:8px; } .nav-links .nav-download { padding-inline:10px; } .language-toggle { padding-inline:6px; } }
