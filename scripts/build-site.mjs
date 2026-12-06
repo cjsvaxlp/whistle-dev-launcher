@@ -1,6 +1,7 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, writeFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -16,6 +17,15 @@ for (const name of ['main-panel.png', 'node-environment.png', 'environment-check
 await cp(join(root, 'desktop/icons/icon.png'), join(output, 'assets/icon.png'));
 await cp(join(root, 'whistle.cafe-projects/shared/icons/languages.svg'), join(output, 'assets/languages.svg'));
 await writeFile(join(output, '.nojekyll'), '');
+
+// Version the entire module graph together so cached scripts cannot use old controls or locales.
+const modules = ['app.js', 'i18n.js', ...(await readdir(join(output, 'locales'))).filter(name => name.endsWith('.js')).sort().map(name => `locales/${name}`)];
+const sources = await Promise.all(modules.map(name => readFile(join(output, name), 'utf8')));
+const version = createHash('sha256').update(sources.join('')).update(await readFile(join(output, 'style.css'))).update(await readFile(join(output, 'index.html'))).update(await readFile(join(output, 'assets/languages.svg'))).digest('hex').slice(0, 12);
+for (const [index, name] of modules.entries()) {
+  await writeFile(join(output, name), sources[index].replace(/from '(\.\/[^']+\.js)'/g, `from '$1?v=${version}'`));
+}
+
 
 function git(...args) {
   try { return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
@@ -61,6 +71,7 @@ for (const [token, value] of Object.entries({
   __SITE_URL__: siteURL,
 })) html = html.replaceAll(token, escape(value));
 if (/__[A-Z_]+__/.test(html)) throw new Error('官网模板仍有未替换的配置。');
+html = html.replace(/(\.\/(?:app\.js|style\.css|assets\/languages\.svg))(?=["#])/g, `$1?v=${version}`);
 await writeFile(join(output, 'index.html'), html);
-for (const [, path] of html.matchAll(/(?:src|href)="\.\/([^"#]+)"/g)) await readFile(join(output, path));
+for (const [, path] of html.matchAll(/(?:src|href)="\.\/([^"#]+)"/g)) await readFile(join(output, path.split('?')[0]));
 console.log('官网已生成：.cafe-tools/site');
