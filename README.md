@@ -215,7 +215,8 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `desktop/packaging/` | 共用资源收集、应用组装和签名；`build-proxy-session.sh` 按明确的 macOS 最低部署版本构建原生授权助手，`check-macos-target.py` 检查主程序和助手的实际 Mach-O 最低版本，超过声明版本立即阻止打包，避免旧系统上 dyld 启动崩溃。 |
 | `desktop/package-macos.sh` | 生成 DMG。 |
 | `desktop/windows/` | NSIS 安装钩子和旧版内置运行时清理。 |
-| `docs/site/` | Apple 风格静态官网，包含截图、安装说明与多端下载入口。 |
+| `docs/site/locales/` | 各语言独立文案与语言注册表；新增语言文件后在 `index.js` 注册，语言菜单自动生成，缺少的翻译回退中文。 |
+| `docs/site/` | Apple 风格静态官网，包含截图、安装说明、多端下载入口与中英切换；`i18n.js` 使用稳定语义 key，首次访问跟随浏览器语言并保存手动选择。 |
 | `scripts/build-site.mjs` | 收集官网资源并在 CI 读取最新 Release；输出 `.cafe-tools/site/`，不向浏览器暴露令牌。 |
 | `docs/images/` | README 等文档使用的界面截图。 |
 | `.github/workflows/` | 云端测试、打包和 Release 发布。 |

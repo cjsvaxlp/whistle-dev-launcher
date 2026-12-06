@@ -7,8 +7,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const output = resolve(root, '.cafe-tools/site');
 await rm(output, { recursive: true, force: true });
 await mkdir(join(output, 'assets'), { recursive: true });
-for (const name of ['index.html', 'style.css', 'app.js']) {
-  await cp(join(root, 'docs/site', name), join(output, name));
+for (const name of ['index.html', 'style.css', 'app.js', 'i18n.js', 'locales']) {
+  await cp(join(root, 'docs/site', name), join(output, name), { recursive: true });
 }
 for (const name of ['main-panel.png', 'node-environment.png', 'environment-check.png']) {
   await cp(join(root, 'docs/images', name), join(output, 'assets', name));

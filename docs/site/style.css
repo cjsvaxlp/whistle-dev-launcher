@@ -4,7 +4,7 @@ html { scroll-behavior:smooth; scroll-padding-top:80px; }
 body { margin:0; color:var(--ink); background:#fff; font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif; -webkit-font-smoothing:antialiased; }
 a { color:var(--blue); text-decoration:none; }
 a:hover { text-decoration:underline; }
-a:focus-visible, summary:focus-visible { outline:3px solid #0071e3; outline-offset:5px; border-radius:6px; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline:3px solid #0071e3; outline-offset:5px; border-radius:6px; }
 .skip-link { position:fixed; top:8px; left:8px; z-index:10; padding:8px 16px; background:white; transform:translateY(-160%); }
 .skip-link:focus { transform:none; }
 .navigation { position:sticky; top:0; z-index:3; background:rgb(255 255 255 / 88%); backdrop-filter:blur(20px); border-bottom:1px solid rgb(0 0 0 / 7%); }
@@ -14,6 +14,9 @@ a:focus-visible, summary:focus-visible { outline:3px solid #0071e3; outline-offs
 .nav-links { display:flex; align-items:center; gap:28px; font-size:13px; }
 .nav-links > a { color:var(--ink); }
 .nav-links .nav-download { padding:5px 16px; border-radius:999px; background:var(--blue); color:white; }
+.language-select { flex:none; min-height:32px; padding:4px 10px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); font:inherit; cursor:pointer; white-space:nowrap; }
+.language-select:hover { background:var(--canvas); }
+html[lang="en"] h1 { letter-spacing:-1.5px; }
 .section-width { max-width:1072px; margin-inline:auto; }
 .hero { padding:80px 24px 0; text-align:center; background:linear-gradient(180deg,#fff 25%,var(--canvas)); }
 .eyebrow { margin:0 0 16px; color:var(--muted); font-size:12px; font-weight:650; letter-spacing:2px; }
@@ -60,8 +63,8 @@ h1 { margin:0; font-size:clamp(40px,5.2vw,64px); line-height:1.16; font-weight:7
 .faq details:last-child { border-bottom:1px solid var(--line); }
 .faq summary { padding:18px 0; display:flex; align-items:center; justify-content:space-between; gap:16px; cursor:pointer; list-style:none; font-size:15px; font-weight:550; }
 .faq summary::-webkit-details-marker { display:none; }
-.faq summary span { flex:none; color:var(--muted); transition:transform .15s; }
-.faq details[open] summary span { transform:rotate(45deg); }
+.faq summary span[aria-hidden] { flex:none; color:var(--muted); transition:transform .15s; }
+.faq details[open] summary span[aria-hidden] { transform:rotate(45deg); }
 .faq details p { margin:0; padding:0 28px 20px 0; color:var(--muted); font-size:14px; }
 .footer { border-top:1px solid var(--line); padding:24px; display:flex; flex-wrap:wrap; gap:12px 24px; font-size:12px; color:var(--muted); }
 .footer span:first-child { color:var(--ink); font-weight:600; }
@@ -74,7 +77,7 @@ h1 { margin:0; font-size:clamp(40px,5.2vw,64px); line-height:1.16; font-weight:7
 .setup-preview { padding:0 24px; margin-bottom:56px; }
 .setup-preview > summary { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 0; border-block:1px solid var(--line); color:var(--blue); cursor:pointer; list-style:none; font-size:14px; }
 .setup-preview > summary::-webkit-details-marker { display:none; }
-.setup-preview[open] > summary span { transform:rotate(45deg); }
+.setup-preview[open] > summary span[aria-hidden] { transform:rotate(45deg); }
 .setup-preview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; padding-top:24px; }
 .setup-preview figure { margin:0; min-width:0; }
 .setup-preview img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:12px; }
@@ -92,3 +95,5 @@ h1 { margin:0; font-size:clamp(40px,5.2vw,64px); line-height:1.16; font-weight:7
 .web-setup pre { padding:12px; overflow-x:auto; border-radius:8px; background:var(--canvas); color:var(--ink); font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace; }
 .web-setup code { overflow-wrap:anywhere; }
 @media(prefers-color-scheme:dark) { .web-card { background:#242426; border-color:var(--line); } }
+
+@media(max-width:380px) { .nav-links > a[href^="https://github.com/"] { display:none; } .nav-inner { gap:8px; } .nav-links { gap:8px; } .nav-links .nav-download { padding-inline:10px; } .language-select { padding-inline:6px; } }
