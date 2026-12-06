@@ -18,7 +18,7 @@ export default {
     "choose": "Choose your setup",
     "guide": "See how it works",
     "platforms": "macOS and Windows · Desktop / Web",
-    "imageAlt": "Cybercafe panel with a project list on the left and project actions, proxy status, and a Node version menu on the right",
+    "imageAlt": "A single Cybercafe panel split into light and dark themes, showing projects, proxy status, and the built-in terminal",
     "imageCaption": "Projects, proxy settings, and runtimes in one place."
   },
   "features": {

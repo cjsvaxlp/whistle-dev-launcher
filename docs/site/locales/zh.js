@@ -18,7 +18,7 @@ export default {
     "choose": "选择使用方式",
     "guide": "了解如何使用",
     "platforms": "支持 macOS 与 Windows · 桌面端 / Web 端",
-    "imageAlt": "Cybercafe 开发助手主面板，左侧是项目列表，右侧展示项目操作、代理状态和 Node 版本菜单",
+    "imageAlt": "Cybercafe 主面板左右分屏展示浅色与深色主题，包含项目列表、代理状态和内置终端",
     "imageCaption": "项目、代理与运行环境，清楚地放在一起。"
   },
   "features": {
