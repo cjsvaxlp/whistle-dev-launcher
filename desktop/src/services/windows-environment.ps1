@@ -45,10 +45,10 @@ function Find-CafeEnvironment {
     $env:PATH = [Environment]::ExpandEnvironmentVariables(($paths | Where-Object { $_ }) -join ';')
 
     $node = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (!$node) { throw '缺少 Node.js。请先安装 Node.js LTS（包含 npm），再点击“开启代理 / 启动 Whistle”重试。' }
+    if (!$node) { throw '缺少 Node.js。请先安装 Node.js LTS（包含 npm），再点击“启动 / 重试连接”重试。' }
     $version = (& $node.Source --version | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $version -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 20) {
-        throw 'Node.js 无法运行或版本低于 20。请安装 Node.js LTS 后重试。'
+        throw "Node.js 无法运行或版本低于 20（检测到：$version），请切换到 Node.js 20+ 后重试连接"
     }
     $npm = Get-Command npm.cmd,npm.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (!$npm) {

@@ -105,9 +105,8 @@ pub fn request_exit(app: &AppHandle) {
                             crate::services::PANEL_URL,
                         );
                         if window.eval(script).is_err() { crate::window::confirm_native_exit(&handle); }
-                    } else if let Some(window) = handle.get_webview_window("connection") {
-                        let message = serde_json::to_string(&error).unwrap_or_default();
-                        let _ = window.eval(format!("document.getElementById('connection-status').textContent = {message};"));
+                    } else if handle.get_webview_window("connection").is_some() {
+                        let _ = crate::window::show_error(&handle, &error);
                     }
                     eprintln!("退出未完成：{error}");
                 });

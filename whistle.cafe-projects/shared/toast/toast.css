@@ -98,6 +98,16 @@
 }
 
 .error-toast .toast-message {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  pointer-events: auto;
+  cursor: default;
   min-width: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -108,3 +118,5 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.error-toast .toast-message:focus-visible { outline: 2px solid #007aff; outline-offset: 3px; }
