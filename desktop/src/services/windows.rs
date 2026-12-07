@@ -59,31 +59,47 @@ pub fn state_directory() -> Result<PathBuf, String> {
         .map(|path| path.join("Cybercafe/data"))
         .ok_or_else(|| "无法读取本机应用数据目录".into())
 }
+fn check_running_node() -> Result<(), String> {
+    let output = shell(r#"$ErrorActionPreference='Stop'
+$owners = @(Get-NetTCPConnection -LocalPort 8899 -State Listen -ErrorAction Stop | Where-Object { $_.LocalAddress -in @('127.0.0.1','0.0.0.0','::','::1') } | Select-Object -ExpandProperty OwningProcess -Unique)
+if ($owners.Count -ne 1) { throw '无法确认 8899 端口的监听进程，请检查占用后重试连接' }
+$process = Get-CimInstance Win32_Process -Filter ("ProcessId = " + $owners[0]) -ErrorAction Stop
+if ($process.Name -ne 'node.exe' -or !$process.ExecutablePath) { throw '8899 端口的进程不是可识别的 Node.js，请在原启动位置停止占用后重试连接' }
+& $process.ExecutablePath --version
+if ($LASTEXITCODE -ne 0) { throw '现有 Whistle 的 Node.js 无法运行，请修复 Node.js 并停止旧实例后重试连接' }
+"#)?;
+    super::check_node_version(&String::from_utf8_lossy(&output.stdout), true)
+}
+
 pub fn start() -> Result<Status, String> {
     let mut owned = OWNED_PID.lock().map_err(|e| e.to_string())?;
-    if status() == Status::Offline {
-        let root = tools()?;
-        let output = shell(&format!(
-            "& {{ {} }} -ToolsRoot {}",
-            include_str!("windows-environment.ps1"),
-            literal(&root.to_string_lossy()),
-        ))?;
-        let started = String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .any(|line| line.contains("Whistle@") && line.trim_end().ends_with(" started"));
-        for _ in 0..20 {
-            if status() == Status::Ready {
-                break;
-            }
-            thread::sleep(Duration::from_millis(250));
+    let current = status();
+    if current != Status::Offline {
+        check_running_node()?;
+        return super::panel_ready_or_error();
+    }
+    let root = tools()?;
+    let output = shell(&format!(
+        "& {{ {} }} -ToolsRoot {}",
+        include_str!("windows-environment.ps1"),
+        literal(&root.to_string_lossy()),
+    ))?;
+    let started = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .any(|line| line.contains("Whistle@") && line.trim_end().ends_with(" started"));
+    if started {
+        let output = shell("(Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 8899 -State Listen -ErrorAction Stop | Select-Object -First 1).OwningProcess")?;
+        *owned = String::from_utf8_lossy(&output.stdout).trim().parse().ok();
+    }
+    for _ in 0..20 {
+        if status() == Status::Ready {
+            break;
         }
-        if started && status() == Status::Ready {
-            let output = shell("(Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 8899 -State Listen -ErrorAction Stop | Select-Object -First 1).OwningProcess")?;
-            *owned = String::from_utf8_lossy(&output.stdout).trim().parse().ok();
-        }
+        thread::sleep(Duration::from_millis(250));
     }
     if status() != Status::Ready {
-        return Err("无法连接工具插件面板。请确认 Whistle 运行在 127.0.0.1:8899，并已加载 cafe-projects 插件；不会自动升级或覆盖全局 Whistle".into());
+        return if status() == Status::PanelUnavailable { super::panel_ready_or_error() }
+            else { Err("Whistle 启动后未监听 8899，请检查启动配置后重试连接".into()) };
     }
     Ok(Status::Ready)
 }

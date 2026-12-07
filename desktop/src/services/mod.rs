@@ -36,6 +36,26 @@ impl Status {
     }
 }
 
+fn check_node_version(version: &str, reusing: bool) -> Result<(), String> {
+    let version = version.trim();
+    let major = version.strip_prefix('v').and_then(|value| value.split('.').next()?.parse::<u32>().ok());
+    match major {
+        Some(20..) => Ok(()),
+        Some(_) if reusing => Err(format!("8899 上运行的 Whistle 使用 Node.js {version}，本工具要求 Node.js 20+；请安装兼容版本，在原启动位置停止旧 Whistle，再点击重试连接")),
+        Some(_) => Err(format!("启动 Whistle 的 Node.js 为 {version}，本工具要求 Node.js 20+；请切换到兼容版本后重试连接")),
+        None => Err("无法确认 Whistle 使用的 Node.js 版本，请检查 Node.js 安装后重试连接".into()),
+    }
+}
+
+fn panel_ready_or_error() -> Result<Status, String> {
+    let detail = match platform::request("api/token", false) {
+        Ok(data) if valid_token(&data) => return Ok(Status::Ready),
+        Ok(_) => "插件未返回有效连接令牌".to_owned(),
+        Err(error) => error,
+    };
+    Err(format!("8899 端口已监听，但 cafe-projects 插件未加载或不可用：{detail}；请先在原启动位置停止旧 Whistle，再点击重试连接，应用将重新检测并加载内置插件"))
+}
+
 fn valid_token(data: &serde_json::Value) -> bool {
     data["token"].as_str().is_some_and(|token|
         token.len() == 64 && token.bytes().all(|byte| byte.is_ascii_hexdigit()))

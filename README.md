@@ -188,7 +188,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `shared/icons/` | 系统与公共图标，一图一 SVG；窗口状态切换引用对应素材，不在客户端拼写路径；功能专属素材放在对应功能的 `assets/`，Node 官方图标位于 `features/node-versions/assets/`。 |
 | `shared/dialog/` | 公共弹框外观、标题栏、按钮区、遮罩、容器焦点与关闭按钮动画；功能专属样式留在各功能模块。 |
 | `shared/theme/` | 主面板和终端共用的主题配置。工具栏图标在浅色、深色和跟随系统之间切换，选择保存在本地。 |
-| `shared/toast/` | 公共胶囊提示，错误显示 2 秒，持续错误去重。 |
+| `shared/toast/` | 公共胶囊提示，错误显示 2 秒，持续错误去重；点击文案复制，悬停或聚焦时暂停关闭。 |
 | `shared/process/` | 托管 POSIX 进程组的信号与存活检查；识别 macOS 僵尸进程组的 EPERM，保留真实权限错误。 |
 | `shared/http/` | 请求、令牌、本机鉴权和操作确认（`confirm.html` 为公共确认弹框）；`connection-state.mjs` 管理重启期间的有限断连窗口，供面板与同源终端共享，正常断连不误报，真正失败仍提示。 |
 | `shared/config/` | 工具公共路径、Whistle 连接及运行配置；业务入口由 `business/` 提供。 |
@@ -210,7 +210,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `desktop/src/services/` | 共用服务流程；仅环境查找和进程操作保留平台差异，嵌入脚本按需安装 Whistle。 |
 | `desktop/src/system_proxy/` | macOS PAC 接管与恢复；`session.rs` 连接应用子进程，断连后重建会话并最多重试一次，处理 30 秒授权超时及原生重试弹框，`session.swift` 复用原生授权会话，保留其他代理设置，不安装特权服务。 |
 | `desktop/capabilities/` | 仅向本机面板授予窗口操作、选择目录及安全退出权限。 |
-| `desktop/ui/` | 连接异常页面。 |
+| `desktop/ui/` | 连接异常页面；构建时将公共 Toast、主题及所需图标复制到忽略提交的 `shared/`，插件不可用时也可离线显示统一提示。 |
 | `desktop/icons/` | 应用与 Dock 图标同步 PNG 和 ICNS；菜单栏使用独立的 `tray-template.svg` 源图与 `tray-template.png` 单色模板，修改时同步。 |
 | `desktop/packaging/` | 共用资源收集、应用组装和签名；`build-proxy-session.sh` 按明确的 macOS 最低部署版本构建原生授权助手，`check-macos-target.py` 检查主程序和助手的实际 Mach-O 最低版本，超过声明版本立即阻止打包，避免旧系统上 dyld 启动崩溃。 |
 | `desktop/package-macos.sh` | 生成 DMG。 |

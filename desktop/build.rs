@@ -1,4 +1,16 @@
 fn main() {
+    // Bundle the same shared UI assets locally; the connection page must work without Whistle.
+    for asset in ["toast/toast.mjs", "toast/toast.css", "http/connection-state.mjs", "theme/theme.js", "icons/alert.svg", "icons/info.svg"] {
+        let source = std::path::Path::new("../whistle.cafe-projects/shared").join(asset);
+        let target = std::path::Path::new("ui/shared").join(asset);
+        println!("cargo:rerun-if-changed={}", source.display());
+        println!("cargo:rerun-if-changed={}", target.display());
+        let content = std::fs::read(&source).expect("无法读取公共界面资源");
+        if std::fs::read(&target).ok().as_ref() != Some(&content) {
+            std::fs::create_dir_all(target.parent().expect("资源目录")).expect("无法创建界面资源目录");
+            std::fs::write(&target, content).expect("无法打包公共界面资源");
+        }
+    }
     println!("cargo:rerun-if-changed=src/lifecycle/macos_quit.m");
     println!("cargo:rerun-if-changed=src/window/macos_controls.m");
     println!("cargo:rerun-if-env-changed=MACOSX_DEPLOYMENT_TARGET");
