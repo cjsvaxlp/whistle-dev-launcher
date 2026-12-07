@@ -23,12 +23,9 @@ struct MenuState {
 fn update_connection_status(app: &AppHandle, text: &str, busy: bool) {
     if let Some(window) = app.get_webview_window("connection") {
         let text = serde_json::to_string(text).expect("JSON string");
-        let _ = window.eval(
-            format!("document.getElementById('connection-status').textContent = {text};")
-                + &format!(
-            "document.getElementById('start-proxy').setAttribute('aria-disabled', '{busy}');"
-        ),
-        );
+        let _ = window.eval(format!(
+            "(() => {{ document.getElementById('connection-status').textContent = {text}; const action = document.getElementById('start-proxy'); action.setAttribute('aria-disabled', '{busy}'); action.textContent = {busy} ? '正在检查…' : '启动 / 重试连接'; }})()"
+        ));
     }
 }
 

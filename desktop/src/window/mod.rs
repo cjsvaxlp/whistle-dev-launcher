@@ -190,8 +190,8 @@ fn open_connection_window(app: &AppHandle) -> tauri::Result<()> {
     let handle = app.clone();
     let window = WebviewWindowBuilder::new(app, "connection", WebviewUrl::App("index.html".into()))
         .title("Cybercafe 本地调试")
-        .inner_size(520.0, 264.0)
-        .min_inner_size(440.0, 250.0)
+        .inner_size(560.0, 340.0)
+        .min_inner_size(440.0, 300.0)
         .on_navigation(move |url| {
             if is_start_proxy_action(url) {
                 let app = handle.clone();

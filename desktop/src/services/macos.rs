@@ -66,6 +66,21 @@ fn listener_pid() -> Option<u32> {
     pids.next().is_none().then_some(pid)
 }
 
+fn check_running_node() -> Result<(), String> {
+    let pid = listener_pid().ok_or("无法确认 8899 端口的监听进程，请检查占用后重试连接")?;
+    let output = Command::new("/usr/sbin/lsof")
+        .args(["-a", "-p", &pid.to_string(), "-d", "txt", "-Fn"]).output()
+        .map_err(|error| format!("无法读取 Whistle 使用的 Node.js：{error}"))?;
+    let executable = String::from_utf8_lossy(&output.stdout).lines()
+        .filter_map(|line| line.strip_prefix('n').map(PathBuf::from))
+        .find(|path| path.file_name().is_some_and(|name| name == "node"))
+        .ok_or("8899 端口的进程不是可识别的 Node.js，请在原启动位置停止占用后重试连接")?;
+    let version = Command::new(executable).arg("--version").output()
+        .map_err(|error| format!("无法检查现有 Whistle 的 Node.js，请停止旧实例后重试连接：{error}"))?;
+    if !version.status.success() { return Err("现有 Whistle 的 Node.js 无法运行，请修复 Node.js 并停止旧实例后重试连接".into()); }
+    super::check_node_version(&String::from_utf8_lossy(&version.stdout), true)
+}
+
 fn find_w2(contents: &Path) -> Result<PathBuf, String> {
     let configured = fs::read_to_string(contents.join("Resources/w2-path")).unwrap_or_default();
     let path = PathBuf::from(configured.trim());
@@ -168,19 +183,9 @@ fn ensure_plugin(contents: &Path, w2: &Path, path: &std::ffi::OsStr) -> Result<(
 pub fn start() -> Result<Status, String> {
     let mut owned = OWNED_WHISTLE.lock().expect("Whistle lifecycle lock");
     let current = status();
-    if current == Status::Ready {
-        return Ok(current);
-    }
-    if current == Status::PanelUnavailable {
-        // Whistle 的端口先起来、插件后加载；这里等插件可用，避免菜单刚启动就报“面板不可用”。
-        for _ in 0..40 {
-            thread::sleep(Duration::from_millis(250));
-            let next = status();
-            if next == Status::Ready {
-                return Ok(next);
-            }
-        }
-        return Ok(Status::PanelUnavailable);
+    if current != Status::Offline {
+        check_running_node()?;
+        return super::panel_ready_or_error();
     }
     let contents = app_contents()?;
     let executable = find_w2(&contents)?;
@@ -190,6 +195,10 @@ pub fn start() -> Result<Status, String> {
             .chain(env::split_paths(&env::var_os("PATH").unwrap_or_default())),
     )
     .map_err(|error| error.to_string())?;
+    let version = Command::new("node").arg("--version").env("PATH", &path).output()
+        .map_err(|error| format!("无法运行 Whistle 使用的 Node.js：{error}"))?;
+    if !version.status.success() { return Err("Whistle 使用的 Node.js 无法运行，请修复安装后重试连接".into()); }
+    super::check_node_version(&String::from_utf8_lossy(&version.stdout), false)?;
     let tools = tools_directory(&contents)?;
     // An installer can replace the app bundle while the Whistle daemon is still running.
     let working_directory = env::var_os("HOME")
@@ -213,13 +222,11 @@ pub fn start() -> Result<Status, String> {
         .lines()
         .any(|line| line.contains("Whistle@") && line.trim_end().ends_with(" started"));
     error_output(output, "启动 Whistle 失败")?;
+    if started { *owned = listener_pid(); }
     let mut panel_seen = false;
     for _ in 0..40 {
         let current = status();
         if current == Status::Ready {
-            if started {
-                *owned = listener_pid();
-            }
             return Ok(current);
         }
         if current == Status::PanelUnavailable {
@@ -228,7 +235,7 @@ pub fn start() -> Result<Status, String> {
         thread::sleep(Duration::from_millis(250));
     }
     if panel_seen {
-        return Ok(Status::PanelUnavailable);
+        return super::panel_ready_or_error();
     }
     Err("Whistle 启动后未监听 8899".into())
 }
