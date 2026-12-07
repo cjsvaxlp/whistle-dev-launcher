@@ -188,7 +188,7 @@ Windows 使用 NSIS 当前用户安装；两端共用应用名称 `Cybercafe 本
 | `shared/icons/` | 系统与公共图标，一图一 SVG；窗口状态切换引用对应素材，不在客户端拼写路径；功能专属素材放在对应功能的 `assets/`，Node 官方图标位于 `features/node-versions/assets/`。 |
 | `shared/dialog/` | 公共弹框外观、标题栏、按钮区、遮罩、容器焦点与关闭按钮动画；功能专属样式留在各功能模块。 |
 | `shared/theme/` | 主面板和终端共用的主题配置。工具栏图标在浅色、深色和跟随系统之间切换，选择保存在本地。 |
-| `shared/toast/` | 公共胶囊提示，错误显示 2 秒，持续错误去重。 |
+| `shared/toast/` | 公共胶囊提示，错误显示 2 秒，持续错误去重；点击文案复制，悬停或聚焦时暂停关闭。 |
 | `shared/process/` | 托管 POSIX 进程组的信号与存活检查；识别 macOS 僵尸进程组的 EPERM，保留真实权限错误。 |
 | `shared/http/` | 请求、令牌、本机鉴权和操作确认（`confirm.html` 为公共确认弹框）；`connection-state.mjs` 管理重启期间的有限断连窗口，供面板与同源终端共享，正常断连不误报，真正失败仍提示。 |
 | `shared/config/` | 工具公共路径、Whistle 连接及运行配置；业务入口由 `business/` 提供。 |
