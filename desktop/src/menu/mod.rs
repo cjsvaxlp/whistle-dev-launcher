@@ -20,11 +20,10 @@ struct MenuState {
     busy: AtomicBool,
 }
 
-fn update_connection_status(app: &AppHandle, text: &str, busy: bool) {
+fn update_connection_status(app: &AppHandle, busy: bool) {
     if let Some(window) = app.get_webview_window("connection") {
-        let text = serde_json::to_string(text).expect("JSON string");
         let _ = window.eval(format!(
-            "(() => {{ document.getElementById('connection-status').textContent = {text}; const action = document.getElementById('start-proxy'); action.setAttribute('aria-disabled', '{busy}'); action.textContent = {busy} ? '正在检查…' : '启动 / 重试连接'; }})()"
+            "(() => {{ const action = document.getElementById('start-proxy'); action.setAttribute('aria-disabled', '{busy}'); action.textContent = {busy} ? '正在检查…' : '启动 / 重试连接'; if ({busy}) import('./shared/toast/toast.mjs').then(m => m.showInfo('正在启动 Whistle…')); }})()"
         ));
     }
 }
@@ -42,7 +41,7 @@ pub fn run_action(app: &AppHandle, action: &str) {
     }
     let panel = matches!(action, "panel" | "start");
     if action == "start" {
-        update_connection_status(app, "正在启动 Whistle…", true);
+        update_connection_status(app, true);
     }
     let task = action.to_owned();
     let _ = state.status.set_text(match action {
@@ -90,9 +89,15 @@ pub fn run_action(app: &AppHandle, action: &str) {
                             let _ = window.reload();
                         }
                     }
-                    match show_window(&handle, &status) {
+                    let opened = if status == Status::Ready { show_window(&handle, &status) }
+                        else { crate::window::show_error(&handle, status.description()) };
+                    match opened {
                         Ok(()) => status.description().to_owned(),
-                        Err(error) => format!("打开面板失败：{error}"),
+                        Err(error) => {
+                            let message = format!("打开面板失败：{error}");
+                            let _ = crate::window::show_error(&handle, &message);
+                            message
+                        }
                     }
                 }
                 Ok(status) => {
@@ -104,18 +109,12 @@ pub fn run_action(app: &AppHandle, action: &str) {
                     status.description().to_owned()
                 }
                 Err(error) => {
-                    if let Some(window) = handle.get_webview_window("panel") {
-                        let message = serde_json::to_string(&error).expect("JSON error");
-                        let _ = window.eval(format!("import('./shared/toast/toast.mjs').then(m => m.showError({message}))"));
-                    }
-                    if panel {
-                        let _ = show_window(&handle, &Status::Offline);
-                    }
+                    let _ = crate::window::show_error(&handle, &error);
                     error
                 }
             };
             if task == "start" {
-                update_connection_status(&handle, &text, false);
+                update_connection_status(&handle, false);
             }
             let _ = state.status.set_text(text);
         });

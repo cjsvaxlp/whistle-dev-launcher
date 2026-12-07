@@ -3,8 +3,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cybercafe 本地调试</title>
+<link rel="stylesheet" href="./shared/toast/toast.css">
+<script src="./shared/theme/theme.js"></script>
 <style>
-  :root { color-scheme: light dark; }
+  :root { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
   body { margin: 32px; font: 15px/1.65 -apple-system, sans-serif; }
   h1 { font-size: 22px; margin: 0 0 8px; }
   p { margin: 0 0 16px; }
@@ -19,12 +22,10 @@
   }
   .action:focus-visible { outline: 2px solid #0066cc; outline-offset: 3px; }
   .action[aria-disabled="true"] { opacity: .65; pointer-events: none; }
-  #connection-status { margin: 12px 0 0; overflow-wrap: anywhere; }
 </style>
 <main>
   <h1>Whistle 面板未连接</h1>
   <p>检查 Node.js 和本机 Whistle，插件就绪后自动打开项目面板</p>
   <a class="action" id="start-proxy" href="./start-proxy">启动 / 重试连接</a>
-  <p id="connection-status" role="status"></p>
 </main>
 </html>

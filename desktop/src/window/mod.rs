@@ -180,15 +180,29 @@ fn is_connection_page(url: &Url) -> bool {
     is_tauri_asset(url) && matches!(url.path(), "" | "/" | "/index.html")
 }
 
-fn open_connection_window(app: &AppHandle) -> tauri::Result<()> {
+fn error_toast_script(message: &str) -> String {
+    let message = serde_json::to_string(message).expect("JSON error");
+    format!("(() => {{ const show = () => import('./shared/toast/toast.mjs').then(m => m.showError({message})); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show, {{ once: true }}); else show(); }})()")
+}
+
+pub fn show_error(app: &AppHandle, message: &str) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window("panel") {
+        return window.eval(error_toast_script(message));
+    }
+    open_connection_window(app, Some(message))
+}
+
+fn open_connection_window(app: &AppHandle, error: Option<&str>) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("connection") {
         window.unminimize()?;
         window.show()?;
+        if let Some(error) = error { window.eval(error_toast_script(error))?; }
         return window.set_focus();
     }
 
     let handle = app.clone();
     let window = WebviewWindowBuilder::new(app, "connection", WebviewUrl::App("index.html".into()))
+        .initialization_script(error.map(error_toast_script).unwrap_or_default())
         .title("Cybercafe 本地调试")
         .inner_size(560.0, 340.0)
         .min_inner_size(440.0, 300.0)
@@ -224,7 +238,7 @@ pub fn show_window(app: &AppHandle, status: &Status) -> tauri::Result<()> {
         }
         return Ok(());
     }
-    open_connection_window(app)
+    open_connection_window(app, None)
 }
 
 #[cfg(test)]
