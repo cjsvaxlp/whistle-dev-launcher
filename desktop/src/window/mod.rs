@@ -180,6 +180,11 @@ fn is_connection_page(url: &Url) -> bool {
     is_tauri_asset(url) && matches!(url.path(), "" | "/" | "/index.html")
 }
 
+fn is_repair_action(url: &Url) -> bool {
+    is_tauri_asset(url) && url.path() == "/repair-whistle"
+        && url.query().is_none() && url.fragment().is_none()
+}
+
 fn error_toast_script(message: &str) -> String {
     let message = serde_json::to_string(message).expect("JSON error");
     format!("(() => {{ const show = () => import('./shared/toast/toast.mjs').then(m => m.showError({message})); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show, {{ once: true }}); else show(); }})()")
@@ -207,6 +212,12 @@ fn open_connection_window(app: &AppHandle, error: Option<&str>) -> tauri::Result
         .inner_size(560.0, 340.0)
         .min_inner_size(440.0, 300.0)
         .on_navigation(move |url| {
+            #[cfg(target_os = "macos")]
+            if is_repair_action(url) {
+                let app = handle.clone();
+                let _ = handle.run_on_main_thread(move || crate::menu::run_action(&app, "repair"));
+                return false;
+            }
             if is_start_proxy_action(url) {
                 let app = handle.clone();
                 let _ = handle.run_on_main_thread(move || crate::menu::run_action(&app, "start"));
@@ -244,6 +255,20 @@ pub fn show_window(app: &AppHandle, status: &Status) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plugin_recovery_only_accepts_the_local_connection_action() {
+        for (url, allowed) in [
+            ("tauri://localhost/repair-whistle", true),
+            ("http://tauri.localhost/repair-whistle", true),
+            ("https://example.com/repair-whistle", false),
+            ("http://127.0.0.1:8899/repair-whistle", false),
+            ("tauri://localhost/repair-whistle?extra=1", false),
+            ("tauri://localhost/repair-whistle#extra", false),
+        ] {
+            assert_eq!(is_repair_action(&url.parse().unwrap()), allowed, "{url}");
+        }
+    }
 
     #[test]
     fn plugin_tabs_accept_whistles_relative_entry_without_allowing_other_pages() {

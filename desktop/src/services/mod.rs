@@ -11,6 +11,8 @@ use std::sync::OnceLock;
 #[cfg(target_os = "macos")]
 mod process_tree;
 pub use platform::{open_browser_url, state_directory, stop, stop_owned, stop_project_services};
+#[cfg(target_os = "macos")]
+pub use platform::repair_plugin;
 
 pub const PANEL_URL: &str = "http://127.0.0.1:8899/plugin.cafe-projects/";
 static DESKTOP_OWNER: OnceLock<String> = OnceLock::new();
@@ -76,10 +78,17 @@ pub fn proxy_paused() -> bool {
 }
 
 // Keep the plugin's start guard held through proxy restoration and file cleanup.
+fn stop_projects_if_ready(current: Status, stop: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    // A listening Whistle without our plugin has no shutdown API. Do not let
+    // its 404 prevent closing the connection window. Local log writers are
+    // still checked below, even when the API is unavailable.
+    if current == Status::Ready { stop()?; }
+    Ok(())
+}
+
 pub fn stop_for_exit() -> Result<(), String> {
-    if status() != Status::Offline {
-        platform::request(&format!("api/stop-all?desktop_pid={}", std::process::id()), true)?;
-    }
+    stop_projects_if_ready(status(), ||
+        platform::request(&format!("api/stop-all?desktop_pid={}", std::process::id()), true).map(|_| ()))?;
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     while live_log_writers()? {
         if std::time::Instant::now() >= deadline {
@@ -91,7 +100,7 @@ pub fn stop_for_exit() -> Result<(), String> {
 }
 
 pub fn cancel_exit() -> Result<(), String> {
-    if status() != Status::Offline {
+    if status() == Status::Ready {
         platform::request(&format!("api/shutdown/cancel?desktop_pid={}", std::process::id()), true)?;
     }
     Ok(())
@@ -162,6 +171,20 @@ pub fn open_test() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn disconnected_panel_does_not_call_a_missing_shutdown_api() {
+        for current in [Status::Offline, Status::PanelUnavailable] {
+            stop_projects_if_ready(current, || panic!("插件不可用时不能调用停止接口")).unwrap();
+        }
+    }
+
+    #[test]
+    fn connected_panel_stops_projects_and_preserves_real_failures() {
+        let called = std::cell::Cell::new(false);
+        stop_projects_if_ready(Status::Ready, || { called.set(true); Ok(()) }).unwrap();
+        assert!(called.get());
+        assert_eq!(stop_projects_if_ready(Status::Ready, || Err("项目未停止".into())).unwrap_err(), "项目未停止");
+    }
     #[test]
     fn only_a_real_panel_token_counts_as_ready() {
         assert!(valid_token(&serde_json::json!({"token": "a".repeat(64)})));
