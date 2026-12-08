@@ -13,6 +13,7 @@ async function startPanel() {
     import('../features/node-versions/client.mjs'),
     import('../features/window-controls/client.mjs'),
     import('../shared/theme/theme.js'),
+    import('../features/holidays/client.mjs'),
   ]);
   const [
     { bindProxyMode },
