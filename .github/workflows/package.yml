@@ -15,7 +15,12 @@ on:
         description: '构建分支（默认 dev；指定发布 tag 时忽略）'
         required: true
         default: dev
-        type: string
+        type: choice
+        options:
+          - dev
+          - main
+          - feat/holiday-backgrounds
+          - feat/website-i18n
       release_tag:
         description: '发布已有 tag（例如 v1.0.0）；留空仅构建，不发布'
         required: false
