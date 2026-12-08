@@ -183,9 +183,29 @@ fn ensure_plugin(contents: &Path, w2: &Path, path: &std::ffi::OsStr) -> Result<(
 pub fn start() -> Result<Status, String> {
     let mut owned = OWNED_WHISTLE.lock().expect("Whistle lifecycle lock");
     let current = status();
-    if current != Status::Offline {
-        check_running_node()?;
-        return super::panel_ready_or_error();
+    if current != Status::Offline { check_running_node()?; }
+    if current == Status::Ready {
+        return Ok(current);
+    }
+    if current == Status::PanelUnavailable {
+        // Whistle 的端口先起来、插件后加载；这里等插件可用，避免菜单刚启动就报“面板不可用”。
+        for _ in 0..40 {
+            thread::sleep(Duration::from_millis(250));
+            let next = status();
+            if next == Status::Ready {
+                return Ok(next);
+            }
+        }
+        // The listener can disappear while the plugin is loading. Continue the
+        // normal start path in that case instead of getting stuck on this page.
+        if status() != Status::Offline {
+            if owned.is_some() && *owned == listener_pid() {
+                super::process_tree::stop(owned.expect("owned listener"))?;
+                *owned = None;
+            } else {
+                return Err("当前 Whistle 未能加载工具插件。请点击「重新加载工具插件」，确认后重启 Whistle".into());
+            }
+        }
     }
     let contents = app_contents()?;
     let executable = find_w2(&contents)?;
@@ -235,9 +255,38 @@ pub fn start() -> Result<Status, String> {
         thread::sleep(Duration::from_millis(250));
     }
     if panel_seen {
+        if started { *owned = listener_pid(); }
         return super::panel_ready_or_error();
     }
     Err("Whistle 启动后未监听 8899".into())
+}
+
+// Only the explicit, confirmed recovery action may stop an external instance.
+pub fn repair_plugin() -> Result<(), String> {
+    if status() == Status::Ready { return Ok(()); }
+    let contents = app_contents()?;
+    let executable = find_w2(&contents)?;
+    let tools = tools_directory(&contents)?;
+    if !tools.join("whistle.cafe-projects/index.cjs").is_file() {
+        return Err("应用内工具插件缺失，请重新安装开发助手".into());
+    }
+    if status() == Status::Offline { return Ok(()); }
+    let bin = executable.parent().ok_or("找不到 Whistle 运行目录")?;
+    let path = env::join_paths(std::iter::once(bin.to_path_buf())
+        .chain(env::split_paths(&env::var_os("PATH").unwrap_or_default())))
+        .map_err(|error| error.to_string())?;
+    // Let Whistle's own CLI stop its daemon; never kill an arbitrary port owner.
+    let output = Command::new(executable).args(["stop", "-p", "8899"])
+        .env("PATH", path).output().map_err(|error| format!("停止 Whistle 失败：{error}"))?;
+    error_output(output, "停止 Whistle 失败")?;
+    for _ in 0..40 {
+        if status() == Status::Offline {
+            *OWNED_WHISTLE.lock().expect("Whistle lifecycle lock") = None;
+            return Ok(());
+        }
+        thread::sleep(Duration::from_millis(250));
+    }
+    Err("8899 端口仍被占用，未强制结束进程。请在原启动位置停止服务后重试".into())
 }
 
 pub fn stop() -> Result<Status, String> { stop_managed(false) }
