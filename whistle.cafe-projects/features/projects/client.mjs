@@ -83,6 +83,32 @@ function sortedProjects() {
   });
 }
 
+let selectionAnimation;
+
+function slideSelection(from) {
+  const current = list.querySelector('button[aria-current="true"]');
+  if (!from || !current?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const to = current.getBoundingClientRect();
+  if (from.top === to.top) return;
+  const highlight = document.createElement('span');
+  highlight.className = 'project-selection-slide';
+  highlight.setAttribute('aria-hidden', 'true');
+  highlight.style.cssText = `top:${current.offsetTop}px;left:${current.offsetLeft}px;width:${to.width}px;height:${to.height}px`;
+  list.append(highlight);
+  current.classList.add('selection-sliding');
+  const animation = highlight.animate([
+    { transform: `translateY(${from.top - to.top}px) scaleY(${from.height / to.height})` },
+    { transform: 'none' },
+  ], { duration: 260, easing: 'cubic-bezier(.22, .75, .25, 1)' });
+  selectionAnimation = highlight;
+  animation.onfinish = () => {
+    highlight.remove();
+    current.classList.remove('selection-sliding');
+    if (selectionAnimation === highlight) selectionAnimation = null;
+  };
+}
+
 function renderList() {
   if (!snapshot) return;
   const projects = sortedProjects();
@@ -121,9 +147,12 @@ function renderList() {
     tag.textContent = project.active ? (snapshot.proxyEnabled === false ? '运行中' : `:${project.port}`) : '未运行';
     button.append(tag);
     button.addEventListener('click', () => {
+      const previous = selectionAnimation?.isConnected ? selectionAnimation : list.querySelector('button[aria-current="true"]');
+      const from = selected !== project.name ? previous?.getBoundingClientRect?.() : null;
       if (selected !== project.name) setStatus('', '');
       selected = project.name;
       render();
+      slideSelection(from);
     });
     fragment.append(button);
   }
@@ -152,6 +181,13 @@ function renderList() {
   list.replaceChildren(fragment);
 }
 
+function updateText(element, text) {
+  if (element.textContent === text) return;
+  const child = element.firstChild;
+  if (child?.nodeType === 3 && child === element.lastChild) child.data = text;
+  else element.textContent = text;
+}
+
 function render() {
   if (!snapshot) return;
   if (!changingProxy) {
@@ -168,27 +204,27 @@ function render() {
   }
 
   if (snapshot.workspaceUnavailable) {
-    sync.textContent = '等待重新选择工作区';
+    updateText(sync, '等待重新选择工作区');
     sync.dataset.state = 'warn';
     syncNow.hidden = true;
   } else if (!snapshot.workspace) {
-    sync.textContent = '等待选择工作区';
+    updateText(sync, '等待选择工作区');
     sync.dataset.state = '';
     syncNow.hidden = true;
   } else if (snapshot.syncError) {
-    sync.textContent = '同步失败';
+    updateText(sync, '同步失败');
     sync.dataset.state = 'warn';
     syncNow.hidden = false;
   } else if (!snapshot.updatedAt) {
-    sync.textContent = '正在自动同步…';
+    updateText(sync, '正在自动同步…');
     sync.dataset.state = '';
     syncNow.hidden = true;
   } else if (snapshot.stale) {
-    sync.textContent = `同步未运行 · 状态更新于 ${ago(snapshot.updatedAt)}`;
+    updateText(sync, `同步未运行 · 状态更新于 ${ago(snapshot.updatedAt)}`);
     sync.dataset.state = 'warn';
     syncNow.hidden = false;
   } else {
-    sync.textContent = `同步正常 · ${ago(snapshot.updatedAt)}更新`;
+    updateText(sync, `同步正常 · ${ago(snapshot.updatedAt)}更新`);
     sync.dataset.state = 'ok';
     syncNow.hidden = true;
   }
@@ -196,18 +232,18 @@ function render() {
   renderList();
   document.dispatchEvent(new CustomEvent('cafe-projects-updated', { detail: snapshot }));
   renderReadiness(info);
-  title.textContent = snapshot.workspaceUnavailable ? '重新选择项目目录' : info ? `cybercafe-${info.name}` : '选择项目';
+  updateText(title, snapshot.workspaceUnavailable ? '重新选择项目目录' : info ? `cybercafe-${info.name}` : '选择项目');
 
   if (info && info.active) {
-    meta.textContent = '';
+    updateText(meta, '');
   } else if (info && info.unmatched) {
-    meta.textContent = `检测到 127.0.0.1:${info.unmatched.port} 上的服务，但它没有以 /cybercafe-${info.name}/ 为 base 启动；可以点「接管并重启」结束它并按可接管方式重启`;
+    updateText(meta, `检测到 127.0.0.1:${info.unmatched.port} 上的服务，但它没有以 /cybercafe-${info.name}/ 为 base 启动；可以点「接管并重启」结束它并按可接管方式重启`);
   } else if (info) {
-    meta.textContent = '';
+    updateText(meta, '');
   } else if (snapshot.workspaceUnavailable) {
-    meta.textContent = '之前选择的目录已失效，选择新的项目目录后即可继续';
+    updateText(meta, '之前选择的目录已失效，选择新的项目目录后即可继续');
   } else {
-    meta.textContent = '在左侧选择项目后，可以启动本地开发服务';
+    updateText(meta, '在左侧选择项目后，可以启动本地开发服务');
   }
 
   meta.hidden = !meta.textContent;
@@ -222,23 +258,23 @@ function render() {
   start.classList.toggle('danger', stopping);
   start.disabled = !info || busy || launching || installing
     || (stopping ? !info.canStop : unmatched || missingDeps);
-  start.textContent = stopping
+  updateText(start, stopping
     ? '停止服务'
     : installing
       ? '安装中…'
       : launching
         ? '启动中…'
-        : '启动服务';
+        : '启动服务');
 
   install.hidden = !info || info.deps.status === 'ready' || installing || active || unmatched;
   deleteDependencies.hidden = !info;
   deleteDependencies.disabled = !info || busy || installing || launching || unmatched || missingDeps;
-  install.textContent = info && info.deps.status === 'stale' ? '重新安装依赖' : '安装依赖';
+  updateText(install, info && info.deps.status === 'stale' ? '重新安装依赖' : '安装依赖');
   const entryNoteText = business.projects[info?.name]?.entryNote || '';
   projectEntryNote.hidden = !entryNoteText;
-  projectEntryNote.textContent = entryNoteText;
+  updateText(projectEntryNote, entryNoteText);
   const openLabel = '打开项目页面';
-  open.textContent = openLabel;
+  updateText(open, openLabel);
   const startup = info?.startup;
   gameChannelField.hidden = info?.name !== 'game';
   gameChannel.required = !gameChannelField.hidden;
@@ -338,7 +374,7 @@ export function load({ fresh = false } = {}) {
         : error.message || '暂时无法读取项目列表';
       reportError('projects-load', snapshot.workspaceUnavailable ? '' : loadError);
       render();
-      sync.textContent = snapshot.workspaceUnavailable ? '等待重新选择工作区' : '暂时无法读取状态';
+      updateText(sync, snapshot.workspaceUnavailable ? '等待重新选择工作区' : '暂时无法读取状态');
       sync.dataset.state = 'warn';
     })
     .finally(() => {
@@ -484,30 +520,36 @@ function renderReadiness(info) {
   const confirmed = rules && Boolean(info?.browser?.confirmed);
   const preparing = Boolean(snapshot.syncPending && snapshot.proxyEnabled !== false && !loadError);
   const steps = document.querySelector('#readiness-steps');
-  steps.replaceChildren();
-  for (const [label, done, pending] of [[preparing ? '正在准备代理…' : '代理已经开启', rules, preparing], ['测试链接已代理到本地资源', confirmed]]) {
-    const item = document.createElement('li');
-    item.dataset.complete = String(done);
-    item.dataset.pending = String(Boolean(pending));
-    item.textContent = label;
-    steps.append(item);
-  }
+  const statuses = [
+    [preparing ? '正在准备代理…' : '代理已经开启', rules, preparing],
+    ['测试链接已代理到本地资源', confirmed, false],
+  ];
+  statuses.forEach(([label, done, pending], index) => {
+    let item = steps.children[index];
+    if (!item) {
+      item = document.createElement('li');
+      steps.append(item);
+    }
+    if (item.dataset.complete !== String(done)) item.dataset.complete = String(done);
+    if (item.dataset.pending !== String(pending)) item.dataset.pending = String(pending);
+    updateText(item, label);
+  });
   const error = actionErrors.get(selected);
   const failed = info?.startup?.stage === 'failed';
   const syncFailure = snapshot.proxyEnabled !== false && (snapshot.syncError || (!snapshot.syncPending && snapshot.workspace && snapshot.stale && Boolean(snapshot.updatedAt) && !info?.launching && !info?.installing));
   const detail = loadError || error?.message || (failed && info.startup.message) || (info?.installStatus === 'failed' && '依赖安装失败，请查看终端中的具体原因，处理后重新安装') || syncFailure;
   const issue = document.querySelector('#project-issue');
   issue.hidden = !detail;
-  document.querySelector('#issue-title').textContent = snapshot.workspaceUnavailable ? '项目目录已失效' : snapshot.connectionUnavailable ? '本机面板连接中断' : loadError ? '项目列表读取失败' : error || failed ? '项目操作未完成' : info?.installStatus === 'failed' ? '依赖安装失败' : '代理规则未就绪';
+  updateText(document.querySelector('#issue-title'), snapshot.workspaceUnavailable ? '项目目录已失效' : snapshot.connectionUnavailable ? '本机面板连接中断' : loadError ? '项目列表读取失败' : error || failed ? '项目操作未完成' : info?.installStatus === 'failed' ? '依赖安装失败' : '代理规则未就绪');
   const issueDetail = document.querySelector('#issue-detail');
   issueDetail.title = typeof detail === 'string' ? detail : '';
-  issueDetail.textContent = typeof detail === 'string' && /Command failed:|spawn .*ENOENT|Error:.*[A-Z]:\\/i.test(detail)
+  updateText(issueDetail, typeof detail === 'string' && /Command failed:|spawn .*ENOENT|Error:.*[A-Z]:\\/i.test(detail)
     ? '后台检查执行失败，请点击重试或检查环境；完整错误可在此提示的悬浮说明中查看'
-    : typeof detail === 'string' ? detail : '同步状态已过期，请在环境体检中检查并同步规则';
+    : typeof detail === 'string' ? detail : '同步状态已过期，请在环境体检中检查并同步规则');
   retryAction = loadError || (!error && !failed && info?.installStatus !== 'failed') ? 'load' : error?.action || (info?.installStatus === 'failed' ? 'install' : 'start');
   if (snapshot.workspaceUnavailable) retryAction = 'workspace';
   const retry = document.querySelector('#issue-retry');
-  retry.textContent = snapshot.workspaceUnavailable ? '重新选择项目目录' : '重试';
+  updateText(retry, snapshot.workspaceUnavailable ? '重新选择项目目录' : '重试');
   retry.hidden = retryAction === 'load' && !loadError;
   retry.disabled = busy || Boolean(info?.installing || info?.launching) || (!['load', 'workspace'].includes(retryAction) && !info);
   document.querySelector('#issue-doctor').hidden = Boolean(snapshot.workspaceUnavailable);

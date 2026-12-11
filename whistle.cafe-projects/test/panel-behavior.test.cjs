@@ -439,7 +439,7 @@ function render(overrides = {}, projectOverrides = {}, error) {
   const context = { document, snapshot: { proxyEnabled: true, updatedAt: 'now', workspace: '/work', ...overrides }, selected: 'hub', actionErrors: new Map(error ? [['hub', error]] : []), loadError: '', busy: false, info };
   vm.createContext(context);
   const source = readFileSync(require.resolve('../features/projects/client.mjs'), 'utf8');
-  vm.runInContext(source.slice(source.indexOf('function renderReadiness(info)'), source.indexOf("document.querySelector('#issue-retry').addEventListener")) + '\nrenderReadiness(info);', context);
+  vm.runInContext(source.slice(source.indexOf('function updateText('), source.indexOf('function render()')) + source.slice(source.indexOf('function renderReadiness(info)'), source.indexOf("document.querySelector('#issue-retry').addEventListener")) + '\nrenderReadiness(info);', context);
   return nodes;
 }
 
