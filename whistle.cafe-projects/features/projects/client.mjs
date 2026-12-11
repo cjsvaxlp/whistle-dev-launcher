@@ -68,7 +68,6 @@ function notifyStartup(startup) {
 function depLabel(project) {
   if (project.installing) return { text: '安装中', className: 'installing' };
   if (project.deps.status === 'missing') return { text: '缺依赖', className: 'missing' };
-  if (project.deps.status === 'stale') return { text: '待更新', className: 'stale', title: 'lockfile 比 node_modules 新，依赖可能已过期，建议重新安装' };
   return null;
 }
 

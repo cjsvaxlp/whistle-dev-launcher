@@ -22,6 +22,8 @@ struct MenuState {
 
 fn update_connection_status(app: &AppHandle, busy: bool) {
     if let Some(window) = app.get_webview_window("connection") {
+        #[cfg(target_os = "macos")]
+        let _ = window.eval("document.getElementById('repair-help').hidden = false;");
         let _ = window.eval(format!(
             "(() => {{ const action = document.getElementById('start-proxy'); action.setAttribute('aria-disabled', '{busy}'); action.textContent = {busy} ? '正在检查…' : '启动 / 重试连接'; if ({busy}) import('./shared/toast/toast.mjs').then(m => m.showInfo('正在启动 Whistle…')); }})()"
         ));
@@ -39,8 +41,19 @@ pub fn run_action(app: &AppHandle, action: &str) {
     if state.busy.swap(true, Ordering::AcqRel) {
         return;
     }
-    let panel = matches!(action, "panel" | "start");
-    if action == "start" {
+    if action == "repair" {
+        let confirmed = rfd::MessageDialog::new()
+            .set_title("重新加载工具插件？")
+            .set_description("将停止当前 Whistle，再使用应用内插件启动。期间代理会暂时中断，当前 Whistle 的其他使用者也会受影响。不会删除已有规则。")
+            .set_buttons(rfd::MessageButtons::OkCancelCustom("重启并加载".into(), "取消".into()))
+            .show();
+        if !matches!(confirmed, rfd::MessageDialogResult::Custom(label) if label == "重启并加载") {
+            state.busy.store(false, Ordering::Release);
+            return;
+        }
+    }
+    let panel = matches!(action, "panel" | "start" | "repair");
+    if matches!(action, "start" | "repair") {
         update_connection_status(app, true);
     }
     let task = action.to_owned();
@@ -58,6 +71,8 @@ pub fn run_action(app: &AppHandle, action: &str) {
                 Err("正在退出应用".into())
             } else {
                 match task.as_str() {
+                    #[cfg(target_os = "macos")]
+                    "repair" => services::repair_plugin().and_then(|_| services::resume_proxy()),
                     "start" => {
                         #[cfg(any(target_os = "macos", target_os = "windows"))]
                         crate::system_proxy::resume();
@@ -113,7 +128,7 @@ pub fn run_action(app: &AppHandle, action: &str) {
                     error
                 }
             };
-            if task == "start" {
+            if matches!(task.as_str(), "start" | "repair") {
                 update_connection_status(&handle, false);
             }
             let _ = state.status.set_text(text);

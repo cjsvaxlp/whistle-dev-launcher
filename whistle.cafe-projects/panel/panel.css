@@ -241,11 +241,6 @@ header {
   background: var(--error-bg);
 }
 
-.dep.stale {
-  color: var(--warning);
-  background: var(--warning-bg);
-}
-
 .dep.installing {
   color: var(--link);
   background: var(--info-bg);

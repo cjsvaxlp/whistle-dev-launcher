@@ -102,10 +102,10 @@ fn open_test_page(url: &Url) {
 
 fn open_panel(app: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("panel") {
-        window.unminimize()?;
-        window.show()?;
         #[cfg(target_os = "macos")]
         center_native_controls(&window);
+        window.unminimize()?;
+        window.show()?;
         return window.set_focus();
     }
 
@@ -115,7 +115,8 @@ fn open_panel(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .hidden_title(true);
+        .hidden_title(true)
+        .visible(false);
     #[cfg(target_os = "windows")]
     let builder = builder.decorations(false);
     let window = builder
@@ -150,15 +151,13 @@ fn open_panel(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     center_native_controls(&window);
     window.on_window_event(move |event| {
-        #[cfg(target_os = "macos")]
-        if matches!(event, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
-            if let Some(window) = handle.get_webview_window("panel") { center_native_controls(&window); }
-        }
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
             confirm_close(&handle);
         }
     });
+    #[cfg(target_os = "macos")]
+    window.show()?;
     window.set_focus()
 }
 
@@ -178,6 +177,11 @@ fn is_connection_page(url: &Url) -> bool {
     // Tauri simplifies App("index.html") to tauri://localhost on macOS,
     // whose custom-scheme URL has an empty path rather than "/".
     is_tauri_asset(url) && matches!(url.path(), "" | "/" | "/index.html")
+}
+
+fn is_repair_action(url: &Url) -> bool {
+    is_tauri_asset(url) && url.path() == "/repair-whistle"
+        && url.query().is_none() && url.fragment().is_none()
 }
 
 fn error_toast_script(message: &str) -> String {
@@ -207,6 +211,12 @@ fn open_connection_window(app: &AppHandle, error: Option<&str>) -> tauri::Result
         .inner_size(560.0, 340.0)
         .min_inner_size(440.0, 300.0)
         .on_navigation(move |url| {
+            #[cfg(target_os = "macos")]
+            if is_repair_action(url) {
+                let app = handle.clone();
+                let _ = handle.run_on_main_thread(move || crate::menu::run_action(&app, "repair"));
+                return false;
+            }
             if is_start_proxy_action(url) {
                 let app = handle.clone();
                 let _ = handle.run_on_main_thread(move || crate::menu::run_action(&app, "start"));
@@ -229,21 +239,37 @@ fn open_connection_window(app: &AppHandle, error: Option<&str>) -> tauri::Result
 }
 
 pub fn show_window(app: &AppHandle, status: &Status) -> tauri::Result<()> {
-    #[cfg(target_os = "macos")]
-    app.show()?;
     if *status == Status::Ready {
         open_panel(app)?;
         if let Some(window) = app.get_webview_window("connection") {
             window.close()?;
         }
+        #[cfg(target_os = "macos")]
+        app.show()?;
         return Ok(());
     }
+    #[cfg(target_os = "macos")]
+    app.show()?;
     open_connection_window(app, None)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plugin_recovery_only_accepts_the_local_connection_action() {
+        for (url, allowed) in [
+            ("tauri://localhost/repair-whistle", true),
+            ("http://tauri.localhost/repair-whistle", true),
+            ("https://example.com/repair-whistle", false),
+            ("http://127.0.0.1:8899/repair-whistle", false),
+            ("tauri://localhost/repair-whistle?extra=1", false),
+            ("tauri://localhost/repair-whistle#extra", false),
+        ] {
+            assert_eq!(is_repair_action(&url.parse().unwrap()), allowed, "{url}");
+        }
+    }
 
     #[test]
     fn plugin_tabs_accept_whistles_relative_entry_without_allowing_other_pages() {
@@ -378,14 +404,11 @@ mod tests {
     }
 }
 
-// Window events cover resize, focus and restoration; no web-to-native sizing IPC.
+// Called only from the main-thread window flow; AppKit owns subsequent layout updates.
 #[cfg(target_os = "macos")]
 fn center_native_controls(window: &tauri::WebviewWindow) {
-    let target = window.clone();
-    let _ = window.run_on_main_thread(move || {
-        extern "C" { fn cybercafe_center_window_controls(window: *mut std::ffi::c_void); }
-        if let Ok(native) = target.ns_window() {
-            unsafe { cybercafe_center_window_controls(native); }
-        }
-    });
+    extern "C" { fn cybercafe_center_window_controls(window: *mut std::ffi::c_void); }
+    if let Ok(native) = window.ns_window() {
+        unsafe { cybercafe_center_window_controls(native); }
+    }
 }
