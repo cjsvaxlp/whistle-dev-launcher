@@ -175,6 +175,7 @@ jobs:
       BUILD_MACOS: ${{ inputs.build_macos }}
       BUILD_WINDOWS: ${{ inputs.build_windows }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: Cybercafe-*
@@ -201,6 +202,11 @@ jobs:
           if (( macos_count != expected_macos || windows_count != expected_windows )); then
             echo 'Installer artifacts do not match the selected platforms' >&2
             exit 1
+          fi
+          if [[ "$BUILD_MACOS" == true ]]; then
+            dmg=(dist/*.dmg)
+            python3 scripts/build-cask.py "$GH_REPO" "$RELEASE_TAG" "${dmg[0]}" > dist/cybercafe.rb
+            installers+=(dist/cybercafe.rb)
           fi
           # Keep a new release in draft until all selected installers are uploaded.
           if ! gh release view "$RELEASE_TAG" > /dev/null 2>&1; then

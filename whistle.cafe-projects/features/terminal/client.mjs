@@ -2,7 +2,7 @@ import { showError, reportError } from '../../shared/toast/toast.mjs';
 import { confirmAction, post } from '../../shared/http/client.mjs';
 
 const params = new URLSearchParams(location.search);
-const project = params.get('project') || '';
+let project = params.get('project') || '';
 let workspace = params.get('workspace') || '';
 let workspaceChanged = false;
 const title = document.querySelector('#title');
@@ -17,9 +17,12 @@ const noticeText = document.querySelector('#notice-text');
 const takeover = document.querySelector('#takeover');
 
 let pending = false;
-let refreshing = false;
+let logRequest;
+const scrollPositions = new Map();
+let restoringScroll = false;
 let refreshTimer;
 let diagnosticsKey;
+let projectRevision = 0;
 
 if (!/^[a-z0-9-]+$/.test(project)) {
   title.textContent = '项目参数无效';
@@ -54,14 +57,22 @@ function renderDiagnostics(list) {
   }));
 }
 
+function readScrollPosition() {
+  return output.scrollTop + output.clientHeight >= output.scrollHeight - 30 ? null : output.scrollTop;
+}
+
 async function refresh() {
-  if (refreshing || pending || document.hidden || workspaceChanged) return;
+  if (logRequest || pending || document.hidden || workspaceChanged) return;
   clearTimeout(refreshTimer);
-  refreshing = true;
+  const request = new AbortController();
+  logRequest = request;
+  const deadline = setTimeout(() => request.abort(new DOMException('读取日志超时', 'TimeoutError')), 5000);
+  const revision = projectRevision;
   try {
     const query = workspace ? '?' + new URLSearchParams({ workspace }) : '';
-    const response = await fetch(`./api/logs/${encodeURIComponent(project)}${query}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    const response = await fetch(`./api/logs/${encodeURIComponent(project)}${query}`, { cache: 'no-store', signal: request.signal });
     const data = await response.json();
+    if (revision !== projectRevision) return;
     if (!response.ok) {
       workspaceChanged = response.status === 409;
       throw new Error(data.message || '读取失败');
@@ -73,10 +84,11 @@ async function refresh() {
     const idle = data.source === 'none' && data.job?.status !== 'running'
       && data.job?.status !== 'failed' && data.startup?.stage !== 'failed';
     const text = idle ? '' : data.lines.join('\n');
-    if (output.textContent !== text) {
-      const atBottom = output.scrollTop + output.clientHeight >= output.scrollHeight - 30;
-      output.textContent = text;
-      if (atBottom) output.scrollTop = output.scrollHeight;
+    if (restoringScroll || output.textContent !== text) {
+      const position = restoringScroll ? scrollPositions.get(project) : readScrollPosition();
+      if (output.textContent !== text) output.textContent = text;
+      output.scrollTop = position ?? output.scrollHeight;
+      restoringScroll = false;
     }
     renderDiagnostics(idle ? [] : data.diagnostics || []);
     if (data.source === 'external') {
@@ -99,6 +111,7 @@ async function refresh() {
       setStatus('等待启动…', '');
     }
   } catch (error) {
+    if (revision !== projectRevision) return;
     setStatus(workspaceChanged ? '工作区已切换，请从主面板重新打开终端' : '等待 Whistle…', 'warn');
     reportError('terminal-load', error.message);
     if (workspaceChanged) {
@@ -110,23 +123,30 @@ async function refresh() {
     }
     takeover.hidden = true;
   } finally {
-    refreshing = false;
-    clearTimeout(refreshTimer);
-    if (!document.hidden && !workspaceChanged && !pending) refreshTimer = setTimeout(refresh, 3000);
+    clearTimeout(deadline);
+    if (logRequest === request) {
+      logRequest = undefined;
+      clearTimeout(refreshTimer);
+      if (!document.hidden && !workspaceChanged && !pending) {
+        refreshTimer = setTimeout(refresh, 3000);
+      }
+    }
   }
 }
 
 async function serviceAction(button, action, message, pendingText) {
   if (pending || button.disabled || workspaceChanged || !workspace) return;
+  const revision = projectRevision;
   pending = true;
   button.disabled = true;
   try {
-    if (!await confirmAction(message)) return;
+    if (!await confirmAction(message) || revision !== projectRevision) return;
     setStatus(pendingText, '');
     const response = await post(`./api/${action}/${encodeURIComponent(project)}`, undefined, { workspace });
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || '操作失败');
   } catch (error) {
+    if (revision !== projectRevision) return;
     setStatus('操作失败', 'warn');
     showError(error.message);
   } finally {
@@ -145,6 +165,28 @@ back.hidden = new URLSearchParams(location.search).get('embedded') === '1';
 back.addEventListener('click', () => {
   location.href = './?project=' + encodeURIComponent(project);
 });
+
+if (params.get('embedded') === '1') {
+  document.addEventListener('cafe-terminal-project', event => {
+    if (!/^[a-z0-9-]+$/.test(event.detail) || workspaceChanged) return;
+    event.preventDefault();
+    if (project === event.detail) return;
+    if (!restoringScroll) scrollPositions.set(project, readScrollPosition());
+    restoringScroll = true;
+    project = event.detail;
+    projectRevision++;
+    logRequest?.abort();
+    logRequest = undefined;
+    title.textContent = `cybercafe-${project}`;
+    document.title = `终端 · cybercafe-${project}`;
+    output.textContent = '';
+    renderDiagnostics([]);
+    notice.hidden = true;
+    takeover.hidden = true;
+    setStatus('正在读取日志…', '');
+    refresh();
+  });
+}
 
 refresh();
 document.addEventListener('visibilitychange', () => {

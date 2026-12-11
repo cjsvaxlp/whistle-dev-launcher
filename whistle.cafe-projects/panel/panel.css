@@ -172,6 +172,8 @@ header {
 }
 
 .list {
+  position: relative;
+  isolation: isolate;
   overflow: auto;
   min-height: 0;
 }
@@ -199,6 +201,15 @@ header {
 .list button[aria-current=true] {
   background: var(--selected);
   font-weight: 600;
+}
+
+.list button.selection-sliding { background: transparent; }
+.project-selection-slide {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 8px;
+  background: var(--selected);
 }
 
 .star {

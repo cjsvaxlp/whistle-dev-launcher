@@ -60,8 +60,11 @@ document.addEventListener('cafe-projects-updated', event => {
 
 function loadFrame(project) {
   if (current === project) return;
+  const canReuse = Boolean(current);
   current = project;
   pendingProject = '';
+  const change = new CustomEvent('cafe-terminal-project', { cancelable: true, detail: project });
+  if (canReuse && frame.contentDocument?.dispatchEvent(change) === false) return;
   frame.src = './terminal.html?' + new URLSearchParams({ project, embedded: '1', workspace });
 }
 

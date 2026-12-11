@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+
+if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+  exit 0
+fi
+
+exec python3 - <<'PY'
+import re
+import subprocess
+from pathlib import Path
+
+files = {
+    "desktop/tauri.conf.json": r'("version":\s*")(\d+\.\d+\.\d+)(")',
+    "desktop/Cargo.toml": r'(^\[package\]\r?\nname = "cybercafe-desktop"\r?\nversion = ")(\d+\.\d+\.\d+)(")',
+    "desktop/Cargo.lock": r'(^name = "cybercafe-desktop"\r?\nversion = ")(\d+\.\d+\.\d+)(")',
+    "desktop/Info.plist": r'(<key>CFBundleShortVersionString</key>\s*<string>)(\d+\.\d+\.\d+)(</string>)',
+}
+
+if subprocess.run(["git", "diff", "--quiet", "--", *files]).returncode:
+    raise SystemExit("版本文件有未暂存的改动，请先处理后再提交")
+
+def version_tuple(value):
+    return tuple(map(int, value.split(".")))
+
+contents = {}
+versions = []
+for name, pattern in files.items():
+    path = Path(name)
+    content = path.read_bytes().decode("utf-8")
+    matches = list(re.finditer(pattern, content, re.MULTILINE))
+    if len(matches) != 1:
+        raise SystemExit(f"无法识别应用版本号：{name}")
+    contents[path] = (content, matches[0].span(2))
+    versions.append(version_tuple(matches[0].group(2)))
+
+tags = subprocess.check_output(["git", "tag", "--list"], text=True).splitlines()
+versions.extend(version_tuple(tag[1:]) for tag in tags if re.fullmatch(r"v\d+\.\d+\.\d+", tag))
+major, minor, patch = max(versions)
+version = f"{major}.{minor}.{patch + 1}"
+for path, (content, (start, end)) in contents.items():
+    path.write_bytes((content[:start] + version + content[end:]).encode("utf-8"))
+
+subprocess.run(["git", "add", "--", *files], check=True)
+print(f"桌面应用版本已更新为 {version}")
+PY
