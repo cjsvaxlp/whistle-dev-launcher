@@ -17,7 +17,9 @@ const noticeText = document.querySelector('#notice-text');
 const takeover = document.querySelector('#takeover');
 
 let pending = false;
-let refreshing = false;
+let logRequest;
+const scrollPositions = new Map();
+let restoringScroll = false;
 let refreshTimer;
 let diagnosticsKey;
 let projectRevision = 0;
@@ -55,14 +57,20 @@ function renderDiagnostics(list) {
   }));
 }
 
+function readScrollPosition() {
+  return output.scrollTop + output.clientHeight >= output.scrollHeight - 30 ? null : output.scrollTop;
+}
+
 async function refresh() {
-  if (refreshing || pending || document.hidden || workspaceChanged) return;
+  if (logRequest || pending || document.hidden || workspaceChanged) return;
   clearTimeout(refreshTimer);
-  refreshing = true;
+  const request = new AbortController();
+  logRequest = request;
+  const deadline = setTimeout(() => request.abort(new DOMException('读取日志超时', 'TimeoutError')), 5000);
   const revision = projectRevision;
   try {
     const query = workspace ? '?' + new URLSearchParams({ workspace }) : '';
-    const response = await fetch(`./api/logs/${encodeURIComponent(project)}${query}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    const response = await fetch(`./api/logs/${encodeURIComponent(project)}${query}`, { cache: 'no-store', signal: request.signal });
     const data = await response.json();
     if (revision !== projectRevision) return;
     if (!response.ok) {
@@ -76,10 +84,11 @@ async function refresh() {
     const idle = data.source === 'none' && data.job?.status !== 'running'
       && data.job?.status !== 'failed' && data.startup?.stage !== 'failed';
     const text = idle ? '' : data.lines.join('\n');
-    if (output.textContent !== text) {
-      const atBottom = output.scrollTop + output.clientHeight >= output.scrollHeight - 30;
-      output.textContent = text;
-      if (atBottom) output.scrollTop = output.scrollHeight;
+    if (restoringScroll || output.textContent !== text) {
+      const position = restoringScroll ? scrollPositions.get(project) : readScrollPosition();
+      if (output.textContent !== text) output.textContent = text;
+      output.scrollTop = position ?? output.scrollHeight;
+      restoringScroll = false;
     }
     renderDiagnostics(idle ? [] : data.diagnostics || []);
     if (data.source === 'external') {
@@ -114,11 +123,13 @@ async function refresh() {
     }
     takeover.hidden = true;
   } finally {
-    refreshing = false;
-    clearTimeout(refreshTimer);
-    if (!document.hidden && !workspaceChanged && !pending) {
-      if (revision !== projectRevision) refresh();
-      else refreshTimer = setTimeout(refresh, 3000);
+    clearTimeout(deadline);
+    if (logRequest === request) {
+      logRequest = undefined;
+      clearTimeout(refreshTimer);
+      if (!document.hidden && !workspaceChanged && !pending) {
+        refreshTimer = setTimeout(refresh, 3000);
+      }
     }
   }
 }
@@ -160,8 +171,12 @@ if (params.get('embedded') === '1') {
     if (!/^[a-z0-9-]+$/.test(event.detail) || workspaceChanged) return;
     event.preventDefault();
     if (project === event.detail) return;
+    if (!restoringScroll) scrollPositions.set(project, readScrollPosition());
+    restoringScroll = true;
     project = event.detail;
     projectRevision++;
+    logRequest?.abort();
+    logRequest = undefined;
     title.textContent = `cybercafe-${project}`;
     document.title = `终端 · cybercafe-${project}`;
     output.textContent = '';

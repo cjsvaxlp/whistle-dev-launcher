@@ -37,7 +37,7 @@ function harness(file, extra = {}) {
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     showTerminal() {}, focusTerminal() {}, showError() {}, showInfo() {}, reportError() {},
     isExpectedDisconnect: () => false, isExpectedConnectionError: () => false, setExpectedDisconnect() {},
-    setTimeout() {}, clearTimeout() {}, AbortSignal,
+    setTimeout() {}, clearTimeout() {}, AbortSignal, AbortController, DOMException,
     ...extra,
   });
   const source = readFileSync(require.resolve(file), 'utf8').replace(/\r\n?/g, '\n').replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
@@ -923,6 +923,35 @@ test('终端停止后清空显示，未启动保持空框，重新启动和失�
   data = { ...data, source: 'none', pid: null, lines: ['启动失败原因'], startup: { stage: 'failed' } };
   await context.refresh();
   assert.equal(nodes.get('#output').textContent, '启动失败原因');
+});
+
+test('嵌入终端立即切换日志请求并恢复各项目滚动位置', async () => {
+  const requests = [];
+  const { document, nodes } = harness('../features/terminal/client.mjs', {
+    location: { search: '?project=alpha&workspace=/work&embedded=1' },
+    fetch: (url, { signal }) => new Promise(resolve => requests.push({ url, signal, resolve })),
+  });
+  const output = nodes.get('#output');
+  Object.assign(output, { scrollHeight: 1000, clientHeight: 200, scrollTop: 0 });
+  const select = name => document.listeners['cafe-terminal-project']({ detail: name, preventDefault() {} });
+  const respond = async (index, text) => {
+    requests[index].resolve({ ok: true, json: async () => ({ source: 'panel', lines: [text] }) });
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  select('beta');
+  assert.equal(requests[0].signal.aborted, true);
+  assert.match(requests[1].url, /logs\/beta/);
+  await respond(0, '旧日志');
+  assert.equal(output.textContent, '');
+  await respond(1, 'beta 日志');
+  assert.equal(output.scrollTop, 1000);
+  output.scrollTop = 125;
+  select('alpha');
+  await respond(2, 'alpha 日志');
+  select('beta');
+  await respond(3, 'beta 新日志');
+  assert.equal(output.scrollTop, 125);
+  assert.equal(output.textContent, 'beta 新日志');
 });
 
 test('停止进度和成功只通过 Toast 提示，不占据终端上方状态行', async () => {
