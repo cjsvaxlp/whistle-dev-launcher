@@ -125,6 +125,15 @@ cargo test --locked --manifest-path desktop/Cargo.toml
 
 ### 安装包
 
+带 macOS 安装包的版本发布会同时生成 Homebrew Cask（`cybercafe.rb`）。在 GitHub Releases 下载该文件后，进入下载目录运行：
+
+```sh
+brew install --cask ./cybercafe.rb
+```
+
+Cask 适用于 Apple Silicon，安装时会校验对应 Release 的 DMG。首次运行仍需准备 Node.js 20+（含 npm）。`scripts/build-cask.py` 根据发布 tag 和实际 DMG 生成安装描述。
+
+
 推荐 GitHub Actions：选择 **Build desktop packages → Run workflow**，完成后从 Artifacts 下载 macOS Apple Silicon DMG 或 Windows x64 EXE，保留 14 天。本机无需 Rust。
 
 桌面打包和官网部署均仅手动触发，推送 main、其他分支或 tag 都不会自动构建。发布版本时，先创建并推送 tag：
