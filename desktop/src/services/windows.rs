@@ -11,6 +11,43 @@ use std::{
 use super::{status, Status, PANEL_URL};
 static OWNED_PID: Mutex<Option<u32>> = Mutex::new(None);
 
+pub fn lock_desktop_instance() -> Result<std::fs::File, String> {
+    let directory = env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .ok_or("无法读取本机应用数据目录")?
+        .join("Cybercafe");
+    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+    let lock = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(directory.join("desktop.lock"))
+        .map_err(|error| error.to_string())?;
+    lock.try_lock().map_err(|error| error.to_string())?;
+    Ok(lock)
+}
+
+pub fn watch_installer_exit(app: tauri::AppHandle) -> std::io::Result<()> {
+    let request = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or_else(|| {
+        std::io::Error::other("无法读取本机应用数据目录")
+    })?)
+    .join("Cybercafe")
+    .join(format!("upgrade-exit-{}", std::process::id()));
+    match std::fs::remove_file(&request) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+    thread::spawn(move || loop {
+        if std::fs::remove_file(&request).is_ok() {
+            crate::lifecycle::request_exit(&app);
+        }
+        thread::sleep(Duration::from_millis(250));
+    });
+    Ok(())
+}
+
 fn shell(script: &str) -> Result<Output, String> {
     let script =
         format!("[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); {script}");

@@ -43,12 +43,23 @@ fn select_project_folder() -> Option<String> {
 }
 
 fn main() {
+    #[cfg(target_os = "windows")]
+    let _instance_lock = match services::lock_desktop_instance() {
+        Ok(lock) => lock,
+        Err(error) => {
+            eprintln!("无法取得 Cybercafe 实例锁：{error}");
+            return;
+        }
+    };
+
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![select_project_folder, exit_application])
         .setup(|app| {
             #[cfg(target_os = "macos")]
             lifecycle::install_system_quit(app.handle())?;
             menu::setup(app)?;
+            #[cfg(target_os = "windows")]
+            services::watch_installer_exit(app.handle().clone())?;
             menu::run_action(
                 app.handle(),
                 if services::proxy_paused() {
