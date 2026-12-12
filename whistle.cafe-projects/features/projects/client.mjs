@@ -157,26 +157,28 @@ function renderList() {
     fragment.append(button);
   }
   if (!projects.length) {
+    const emptyState = document.createElement('div');
+    emptyState.className = 'project-list-empty';
     const empty = document.createElement('p');
-    empty.className = 'empty';
     if (snapshot.workspaceUnavailable) {
       empty.textContent = '原项目目录已不存在，请重新选择';
     } else if (loadError) {
       empty.textContent = loadError;
     } else if (!snapshot.workspace) {
-      empty.textContent = '尚未配置项目工作区';
+      empty.textContent = '选择工作目录后，项目会显示在这里';
     } else {
       empty.textContent = snapshot.projects.length ? '没有匹配的项目' : '工作区里没有找到可启动的项目';
     }
-    fragment.append(empty);
+    emptyState.append(empty);
     if (!snapshot.projects.length) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'secondary';
       button.textContent = snapshot.workspace ? '重新选择项目目录' : '选择项目目录';
       button.addEventListener('click', () => document.querySelector('#save-workspace').click());
-      fragment.append(button);
+      emptyState.append(button);
     }
+    fragment.append(emptyState);
   }
   list.replaceChildren(fragment);
 }
