@@ -178,7 +178,7 @@ header {
   min-height: 0;
 }
 
-.list button {
+.list > button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -194,7 +194,7 @@ header {
   cursor: pointer;
 }
 
-.list button:hover {
+.list > button:hover {
   background: var(--hover);
 }
 
@@ -204,6 +204,22 @@ header {
 }
 
 .list button.selection-sliding { background: transparent; }
+
+.project-list-empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 12px 0 0;
+  text-align: left;
+}
+
+.project-list-empty p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .project-selection-slide {
   position: absolute;
   z-index: -1;

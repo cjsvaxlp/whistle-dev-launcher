@@ -749,7 +749,7 @@ for (const state of ['unconfigured', 'missing', 'empty']) {
     vm.runInContext(actionsSource + '\nbindWorkspaceActions({ load: refresh, showDoctor: async () => {} });', context);
     context.fixture = { workspace: state === 'unconfigured' ? '' : 'D:/workspace', projects: [], workspaceUnavailable: state === 'missing' };
     vm.runInContext('snapshot = fixture; renderList();', context);
-    const entries = nodes.get('#projects').children[0].children;
+    const entries = nodes.get('#projects').children[0].children[0].children;
     const choose = entries.find(element => element.listeners.click);
     assert.ok(choose);
     assert.equal(choose.textContent, state === 'unconfigured' ? '选择项目目录' : '重新选择项目目录');

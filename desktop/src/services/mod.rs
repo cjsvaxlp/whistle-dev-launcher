@@ -11,6 +11,8 @@ use std::sync::OnceLock;
 #[cfg(target_os = "macos")]
 mod process_tree;
 pub use platform::{open_browser_url, state_directory, stop, stop_owned, stop_project_services};
+#[cfg(target_os = "windows")]
+pub use platform::{lock_desktop_instance, watch_installer_exit};
 #[cfg(target_os = "macos")]
 pub use platform::repair_plugin;
 

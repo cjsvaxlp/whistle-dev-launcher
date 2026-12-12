@@ -6,7 +6,7 @@ const root = resolve(__dirname, '../whistle.cafe-projects');
 const port = Number(process.env.CAFE_PREVIEW_PORT || 18997);
 const { renderHtml } = require('../whistle.cafe-projects/server/templates.cjs');
 // All APIs below are in-memory fixtures. Never forward mutations to Whistle.
-const state = { workspace: '/preview/cybercafe-front', mode: 'system', browserEnabled: true, proxyEnabled: true, token: 'a'.repeat(64) };
+const state = { workspace: process.env.CAFE_PREVIEW_EMPTY === '1' ? '' : '/preview/cybercafe-front', mode: 'system', browserEnabled: true, proxyEnabled: true, token: 'a'.repeat(64) };
 const projects = ['hub', 'inter', 'monitor', 'store', 'newcms'].map((name, i) => ({
   name, active: i === 0, canStop: i === 0, favorite: i < 3,
   port: i === 0 ? 5173 : null, deps: { status: i === 4 ? 'missing' : 'ready' },
@@ -108,9 +108,9 @@ async function api(request, response, url) {
   if (action === 'projects') return json(response, 200, {
     workspace: state.workspace, updatedAt: new Date().toISOString(), stale: false, syncPending: false,
     proxyMode: state.mode, proxyEnabled: state.proxyEnabled, rule: 'Cafe 自动代理', entryUrl: '/?doctor=0',
-    projects: projects.map(item => ({ ...item, terminalSource: item.active ? 'panel' : 'none' })),
+    projects: state.workspace ? projects.map(item => ({ ...item, terminalSource: item.active ? 'panel' : 'none' })) : [],
   });
-  if (action === 'workspaces') return json(response, 200, { current: state.workspace, branch: 'preview', workspaces: [state.workspace, '/preview/another-workspace'].map(directory => ({ directory, label: directory.split('/').at(-1) })) });
+  if (action === 'workspaces') return json(response, 200, { current: state.workspace, branch: state.workspace ? 'preview' : '', workspaces: state.workspace ? [state.workspace, '/preview/another-workspace'].map(directory => ({ directory, label: directory.split('/').at(-1) })) : [] });
   if (action === 'proxy-mode') return json(response, 200, { mode: state.mode, browserEnabled: state.browserEnabled, supported: true, status: { mode: state.mode, pending: false } });
   if (action === 'node-versions') {
     const selected = selections.get(url.searchParams.get('project')) || '';
