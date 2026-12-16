@@ -101,7 +101,11 @@ async function openWindowsTerminal(project, file, launchId, runtime) {
         '--allowed-hosts', host,
         '--client-web-socket-url', 'wss://' + host + ':18443' + prefix + '__hmr',
       ];
-  await launchLogged(file, runtime.node, [cli, ...args], {
+  const proxyTools = join(pluginDir, 'features/proxy');
+  const commandArgs = vite
+    ? [join(proxyTools, 'vite-server.cjs'), ...args]
+    : ['--require', join(proxyTools, 'webpack-preload.cjs'), cli, ...args];
+  await launchLogged(file, runtime.node, commandArgs, {
     cwd: directory,
     env: {
       ...process.env,

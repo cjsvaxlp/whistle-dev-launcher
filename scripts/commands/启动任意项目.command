@@ -65,6 +65,8 @@ if [[ -f "$state_file" ]] && command -v node >/dev/null 2>&1; then
   fi
 fi
 
+export CAFE_STATE_DIR="$state_dir"
+proxy_tools="$tool_dir/whistle.cafe-projects/features/proxy"
 cd "$workspace/$project"
 print "若 Whistle 和代理监听已运行，服务就绪后测试网址会自动改走本地。"
 if [[ -f vite.config.js || -f vite.config.ts ]]; then
@@ -75,13 +77,13 @@ if [[ -f vite.config.js || -f vite.config.ts ]]; then
   mode=development
   [[ ! -f .env.test && ! -f env/.env.test ]] || mode=test
   export __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=cloudgametest2.migufun.com
-  exec ./node_modules/.bin/vite --mode "$mode" --host 127.0.0.1 --base "$prefix"
+  exec "${CAFE_NODE_BIN:-node}" "$proxy_tools/vite-server.cjs" --mode "$mode" --host 127.0.0.1 --base "$prefix"
 fi
 if [[ ! -x node_modules/.bin/webpack || ! -f build/webpack.dev.conf.js ]]; then
   print -u2 "缺少 $project 的 Webpack 开发依赖或配置。"
   exit 1
 fi
 export NODE_ENV=development HOST=127.0.0.1
-exec ./node_modules/.bin/webpack serve --config build/webpack.dev.conf.js \
+exec "${CAFE_NODE_BIN:-node}" --require "$proxy_tools/webpack-preload.cjs" ./node_modules/.bin/webpack serve --config build/webpack.dev.conf.js \
   --host 127.0.0.1 --no-open --allowed-hosts cloudgametest2.migufun.com \
   --client-web-socket-url "wss://cloudgametest2.migufun.com:18443${prefix}__hmr"

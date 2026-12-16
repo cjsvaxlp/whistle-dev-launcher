@@ -28,16 +28,4 @@ function navigationRules(projects, ruleUrl) {
   return lines;
 }
 
-function apiRules(locals) {
-  const lines = [];
-  // CMS 的 /cmsapi 由本地 devServer 代理到 console API。只代理页面本身而
-  // 不代理 /cmsapi 时，请求会落到远端 nginx，验证码等接口返回 405。
-  if (locals.cms) {
-    const { port, pid, host = '127.0.0.1' } = locals.cms;
-    lines.push(`# cms api: /cmsapi → ${host}:${port} (local devServer proxy)`);
-    lines.push(`${HOST}/cmsapi/ http://${host}:${port}/cmsapi/ reqHeaders://host=${host}:${port} cache://no-store resHeaders://x-cafe-local=cms-api-${port}-${pid || 0}`);
-  }
-  return lines;
-}
-
-module.exports = { navigationRules, apiRules };
+module.exports = { navigationRules };

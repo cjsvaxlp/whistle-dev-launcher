@@ -19,7 +19,8 @@ const whistleOrigin = process.env.CAFE_WHISTLE_ORIGIN || 'http://127.0.0.1:8899'
 const stateFile = join(stateDir, 'state.json');
 
 const { host: HOST, prefixOf } = require('../../../business/config.cjs');
-const { navigationRules, apiRules } = require('../../../business/rules.cjs');
+const { navigationRules } = require('../../../business/rules.cjs');
+const { apiRules } = require('./dev-api-rules.cjs');
 const RULE_NAME = 'Cafe 自动代理';
 const MARKER = '# cafe-tools managed: cafe-auto-proxy';
 const POWERSHELL = join(process.env.SystemRoot || 'C:\\Windows',
@@ -275,7 +276,7 @@ export function compatReplacements(project) {
   ));
 }
 
-export function buildRule(projects, locals, compat = {}) {
+export function buildRule(projects, locals, compat = {}, api = []) {
   const lines = [
     MARKER,
     '# 由 cafe-tools 自动同步，请勿手动编辑',
@@ -308,7 +309,7 @@ export function buildRule(projects, locals, compat = {}) {
     }
     lines.push(`${HOST}${prefixOf(project)} http://${host}:${port}${prefixOf(project)} reqHeaders://host=${host}:${port} cache://no-store resHeaders://x-cafe-local=${project}-${port}-${pid || 0}`);
   }
-  lines.push(...apiRules(locals));
+  lines.push(...api);
   for (const project of Object.keys(compat)) {
     const { port, pid, host = '127.0.0.1' } = compat[project];
     lines.push(`# compat: cybercafe-${project} → ${host}:${port} (base /)`);
@@ -372,7 +373,7 @@ export async function sync(workspace = readWorkspace()) {
   const { locals, compat, unmatched } = await detectLocals(projects, workspace);
   const proxyEnabled = isLocalProxyEnabled();
   if (proxyEnabled) await writeCompatFiles(compat);
-  const body = buildRule(projects, locals, compat);
+  const body = buildRule(projects, locals, compat, apiRules(HOST, stateDir, { ...locals, ...compat }));
   const { inspectCompatibility, writeManagedRule } = require('../whistle/compatibility.cjs');
   const { rule: current, status, writeVerified } = await inspectCompatibility(whistleOrigin, RULE_NAME);
   if (proxyEnabled && status.disabled) throw new Error('Whistle 已全局停用规则，请先启用规则后重试同步');

@@ -11,7 +11,7 @@
 | `config.json` | 测试域名、平台入口、项目路由、登录后目标和提示文案 |
 | `config.cjs` | 为服务端和注入页面提供同一份配置 |
 | `entries.cjs` | 生成“打开项目页面”的地址，保留登录入口与目标页面的区别 |
-| `rules.cjs` | 业务脚本注入、门户跳转和 CMS 专属代理规则 |
+| `rules.cjs` | 业务脚本注入和门户跳转 |
 | `navigation/` | 当前云网吧业务的登录、门户、CMS 会话与页面适配 |
 
 ## JSON 字段
@@ -42,6 +42,10 @@
 
 `projects` 配置访问入口，不负责创建、下载项目，也不是项目发现白名单；项目列表仍通过扫描用户选择的工作区生成
 
+通过工具启动的 Vite 和 webpack 开发服务器会上报已生效的代理路径。Whistle 复用这些路径，目标地址、鉴权和路径改写由开发服务器处理。若多个运行中的项目上报同一路径，按请求的来源项目页面（`Referer`）区分。命中时可在 Network 查看 `x-cafe-api-proxy` 响应头。
+
+外部启动且未上报的实例，以及使用函数匹配、`bypass` 或 webpack 通配路径的代理，需要直接通过原开发服务器访问。
+
 ## 接入其他业务时的顺序
 
 1. 确认新项目的测试域名、项目目录命名、访问路径、hash/history 路由，以及登录和权限流程
@@ -56,7 +60,7 @@
 需要特别检查：
 
 - `navigation/` 中的域名、业务项目名、登录 API、Cookie、Storage 键和权限菜单结构
-- `rules.cjs` 中的 `power`、`cms`、`newcms`、`/cmsapi/` 及注入条件；`portal`、`cms` 字段不是所有适配逻辑的全局开关
+- `rules.cjs` 中的 `power`、`cms`、`newcms`及注入条件；`portal`、`cms` 字段不是所有适配逻辑的全局开关
 - `whistle.cafe-projects/features/projects/store.cjs`、`features/proxy/sync.mjs` 与相关运行模块中的项目命名和路径约定
 - `whistle.cafe-projects/features/badge/badge.js` 对项目路径的识别
 - `scripts/commands/` 中的目录扫描、测试入口、Vite allowed hosts 和 WebSocket 地址
