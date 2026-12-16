@@ -18,9 +18,42 @@ test('IPv6 loopback detection retains its address without changing IPv4 or accep
   }, { legacy: { port: 5175, host: '[::1]' } });
   assert.ok(rules.includes('http://[::1]:5173/cybercafe-store/'));
   assert.ok(rules.includes('ws://[::1]:5173/cybercafe-store/'));
-  assert.ok(rules.includes('http://[::1]:8080/cmsapi/'));
   assert.ok(rules.includes('http://127.0.0.1:5174/cybercafe-demo/'));
   assert.ok(rules.includes('http://[::1]:5175/'));
+});
+
+test('reported Vite and webpack proxy paths preserve URL and identify the project', t => {
+  const { apiRules } = require('../features/proxy/dev-api-rules.cjs');
+  const { reportPath, webpackPaths } = require('../features/proxy/dev-server.cjs');
+  const state = mkdtempSync(join(tmpdir(), 'cafe-dev-proxy-'));
+  t.after(() => rmSync(state, { recursive: true, force: true }));
+  mkdirSync(join(state, 'cache'));
+  const instances = {
+    store: { pid: '123', port: 5173, engine: 'vite' },
+    cms: { pid: '345', port: 8080, engine: 'webpack', host: '[::1]' },
+  };
+  writeFileSync(reportPath(state, 123, 5173), JSON.stringify({ engine: 'vite', paths: ['^/store-api(?:/|$)'] }));
+  writeFileSync(reportPath(state, 345, 8080), JSON.stringify({
+    engine: 'webpack', paths: webpackPaths([{ context: ['/cmsapi'], target: 'http://localhost' }]),
+  }));
+  const rules = apiRules('test.example:18443', state, instances);
+  for (const [project, path, origin] of [
+    ['store', '/store-api/orders?page=1', 'http://127.0.0.1:5173'],
+    ['cms', '/cmsapi/orders?page=1', 'http://[::1]:8080'],
+  ]) {
+    const line = rules.find(rule => rule.endsWith(`${project}-${instances[project].engine}`));
+    const [expression, target] = line.split(' ');
+    const matcher = new RegExp(expression.slice(1, -1));
+    for (const protocol of ['http', 'https']) {
+      assert.equal(`${protocol}://test.example:18443${path}`.replace(matcher, target), origin + path);
+    }
+    assert.equal(matcher.test('https://other.example:18443' + path), false);
+  }
+  assert.deepEqual(apiRules('test.example:18443', state, { store: { ...instances.store, pid: 999 } }), []);
+  writeFileSync(reportPath(state, 123, 5173), JSON.stringify({ engine: 'vite', paths: ['/cmsapi'] }));
+  const shared = apiRules('test.example:18443', state, instances);
+  assert.match(shared.find(rule => rule.includes('x-cafe-api-proxy=store-vite')), /includeFilter:\/\/reqH\.referer:.*cybercafe-store/);
+  assert.match(shared.find(rule => rule.includes('x-cafe-api-proxy=cms-webpack')), /includeFilter:\/\/reqH\.referer:.*cybercafe-cms/);
 });
 
 for (const mode of ['prefix', 'compat']) {
