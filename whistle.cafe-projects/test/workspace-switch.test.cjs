@@ -81,7 +81,11 @@ test('同名 clone 切换需确认，停止原目录全部托管进程并保留�
     writeFileSync(join(directory, 'node_modules', '.bin', 'vite'), '', { mode: 0o755 });
     writeFileSync(join(directory, 'package.json'), '{}');
     writeFileSync(join(directory, 'vite.config.js'), '');
-    writeFileSync(join(directory, 'service.cjs'), `const {spawn}=require('node:child_process');const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)']);const s=require('node:http').createServer((q,r)=>r.end('<script src="/cybercafe-${name}/@vite/client"></script>'));s.listen(0,'127.0.0.1',()=>require('node:fs').writeFileSync('service.json',JSON.stringify({pid:process.pid,child:child.pid,port:s.address().port})));`);
+    writeFileSync(join(directory, 'service.cjs'), `const {spawn}=require('node:child_process');const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)']);const s=require('node:http').createServer((q,r)=>r.end('<script src="/cybercafe-${name}/@vite/client"></script>'));s.listen(0, '127.0.0.1', () => {
+      const { writeFileSync, renameSync } = require('node:fs');
+      writeFileSync('service.json.tmp', JSON.stringify({ pid: process.pid, child: child.pid, port: s.address().port }));
+      renameSync('service.json.tmp', 'service.json');
+    });`);
     await launcher.openTerminal(name, logs.prepareLog(name), 'fixture-' + name, { node: process.execPath });
     for (let attempt = 0; !existsSync(join(directory, 'service.json')) && attempt < 100; attempt++) await delay(20);
     managed.push(JSON.parse(readFileSync(join(directory, 'service.json'), 'utf8')));
