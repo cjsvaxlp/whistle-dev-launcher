@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
-const { once } = require('node:events');
+const { once, EventEmitter } = require('node:events');
 const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
@@ -24,7 +24,15 @@ test('plugin protocol responds without redirect and shares confirmation with pan
   const server = createServer(request => {
     request.originalReq = { url: 'https://cloudgametest2.migufun.com:18443' + request.url };
   });
-  plugin.server(server);
+  let pushed;
+  plugin.server(server, { wsParser: {
+    getSender() {
+      const sender = new EventEmitter();
+      sender.send = message => { pushed = JSON.parse(message); };
+      return sender;
+    },
+    getReceiver: () => ({}),
+  } });
   const panel = createServer();
   plugin.uiServer(panel);
   t.after(() => {
@@ -57,13 +65,20 @@ test('plugin protocol responds without redirect and shares confirmation with pan
       new (require('node:vm').Script)(body);
     }
   }
-  const query = new URLSearchParams({ project: 'demo', proof: 'demo-5173-456', since, workspace: workspaceId });
-  const response = await fetch(origin + '/__cafe/confirm?' + query, {
-    redirect: 'manual', headers: { referer: 'https://cloudgametest2.migufun.com:18443/cybercafe-demo/' },
-  });
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get('location'), null);
-  assert.deepEqual(await response.json(), { accepted: true });
+  const query = new URLSearchParams({ project: 'demo', proof: 'demo-5173-456', page: '/cybercafe-demo/' });
+  const upgrade = source => {
+    const socket = new EventEmitter();
+    socket.write = socket.end = value => { socket.response = value; };
+    server.emit('upgrade', { url: '/__cafe/status?' + query, headers: {
+      origin: source, 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==', 'sec-websocket-version': '13',
+    } }, socket);
+    socket.emit('close');
+    return socket.response;
+  };
+  assert.match(upgrade(business.config.origin), /^HTTP\/1.1 101/);
+  assert.equal(pushed.confirmed, true);
+  assert.equal(pushed.state.workspaceId, workspaceId);
+  assert.match(upgrade('https://unrelated.example'), /^HTTP\/1.1 403/);
   // A damaged/unwritable logs location must not turn a readable checkout into
   // a failed project-list request (including Windows ENOTDIR/EACCES failures).
   writeFileSync(join(directory, 'logs'), 'blocked log directory');
@@ -76,8 +91,9 @@ test('plugin protocol responds without redirect and shares confirmation with pan
   const recovered = await (await fetch('http://127.0.0.1:' + panel.address().port + '/api/projects')).json();
   assert.equal(recovered.projects[0].logError, '');
   assert.equal(state.projects.find(project => project.name === 'demo').browser.confirmed, true);
-  const rejected = await fetch(origin + '/__cafe/confirm?' + query, { headers: { referer: 'https://unrelated.example/' } });
-  assert.equal(rejected.status, 409);
+  for (const path of ['/__cafe/confirm', '/__cafe/state.json']) {
+    assert.equal((await fetch(origin + path)).status, 404);
+  }
   const unknown = await fetch(origin + '/other');
   assert.equal(unknown.status, 404);
 });

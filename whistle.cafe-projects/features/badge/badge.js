@@ -64,7 +64,8 @@
   let failed = false;
   let timer = null;
   let suspended = false;
-  let refreshing = false;
+  let socket;
+  let identity;
   let localConfirmed = false;
 
   const isCollapsed = () => {
@@ -157,28 +158,6 @@
     }
   }
 
-  async function refresh() {
-    if (refreshing || suspended || document.hidden) return;
-    refreshing = true;
-    try {
-      const response = await fetch('/__cafe/state.json?t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(5000) });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      state = await response.json();
-      localConfirmed = false;
-      const local = state.projects?.[project];
-      if (local && state.proxyEnabled !== false && pageProof === `${project}-${local.port}-${local.pid || 0}`) {
-        const query = new URLSearchParams({ project, proof: pageProof, since: local.since, workspace: state.workspaceId });
-        const report = await fetch('/__cafe/confirm?' + query, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
-        localConfirmed = report.ok;
-      }
-      failed = false;
-    } catch {
-      failed = true;
-      localConfirmed = false;
-    } finally { refreshing = false; }
-    render();
-  }
-
   pill.addEventListener('click', () => {
     const open = card.hidden;
     card.hidden = !open;
@@ -206,19 +185,69 @@
       pill.setAttribute('aria-expanded', 'false');
     }
   });
-  function stopPolling() {
-    if (timer !== null) window.clearInterval(timer);
+  function disconnect() {
+    window.clearTimeout(timer);
     timer = null;
+    const previous = socket;
+    socket = null;
+    previous?.close();
+    localConfirmed = false;
   }
-  function resumePolling() {
-    if (suspended || document.hidden) { stopPolling(); return; }
-    if (timer === null) timer = window.setInterval(refresh, window.__cafeBadgeTiming.refreshInterval);
-    refresh();
+
+  function connect() {
+    if (suspended || document.hidden || socket || timer !== null) return;
+    const url = new URL('/__cafe/status', window.location.href);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.searchParams.set('project', project);
+    url.searchParams.set('page', window.location.pathname);
+    if (pageProof) url.searchParams.set('proof', pageProof);
+    if (identity) {
+      url.searchParams.set('since', identity.since);
+      url.searchParams.set('workspace', identity.workspace);
+    }
+
+    const current = socket = new window.WebSocket(url);
+    const interval = window.__cafeBadgeTiming.refreshInterval;
+    function reconnect() {
+      if (socket !== current) return;
+      disconnect();
+      failed = true;
+      render();
+      timer = window.setTimeout(() => { timer = null; connect(); }, interval);
+    }
+    function armTimeout() {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(reconnect, interval * 3);
+    }
+    current.addEventListener('close', reconnect);
+    current.addEventListener('error', reconnect);
+    current.addEventListener('message', event => {
+      if (socket !== current) return;
+      try {
+        const next = JSON.parse(event.data);
+        state = next.state;
+        const local = state?.projects?.[project];
+        localConfirmed = Boolean(next.confirmed && local
+          && pageProof === `${project}-${local.port}-${local.pid || 0}`);
+        if (localConfirmed && !identity) identity = { since: local.since, workspace: state.workspaceId };
+        failed = false;
+        armTimeout();
+        render();
+      } catch { reconnect(); }
+    });
+    armTimeout();
   }
-  document.addEventListener('visibilitychange', resumePolling);
-  window.addEventListener('pagehide', () => { suspended = true; stopPolling(); });
-  window.addEventListener('pageshow', () => { suspended = false; resumePolling(); });
+
+  function resume() {
+    if (suspended || document.hidden) {
+      disconnect();
+      render();
+    } else connect();
+  }
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('pagehide', () => { suspended = true; resume(); });
+  window.addEventListener('pageshow', () => { suspended = false; resume(); });
 
   setCollapsed(isCollapsed());
-  resumePolling();
+  resume();
 })();
