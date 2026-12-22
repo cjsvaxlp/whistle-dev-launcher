@@ -1,7 +1,6 @@
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { recordBrowserReport } = require('./browser-status.cjs');
-const { readState } = require('../projects/store.cjs');
+const { bindBadgeSocket } = require('./badge-socket.cjs');
 const { json } = require('../../shared/http/http.cjs');
 const { config, browserScript } = require('../../../business/config.cjs');
 
@@ -22,14 +21,12 @@ function handleReport(request, response) {
       return response.end(asset[0] === 'badge.js'
         ? browserScript() + '\n' + readFileSync(join(__dirname, '../badge/timing.js'), 'utf8') + '\nwindow.__cafeBadgeStyles = ' + JSON.stringify(readFileSync(join(__dirname, '../badge/badge.css'), 'utf8')) + ';\n' + body : body);
     }
-    if (url.origin !== config.origin || url.pathname !== '/__cafe/confirm') {
-      return json(response, 404, { message: '接口不存在' });
-    }
-    if (request.method !== 'GET') return json(response, 405, { message: '请求方式不支持' });
-    const accepted = recordBrowserReport(readState(), url.searchParams, request.headers.referer);
-    return json(response, accepted ? 200 : 409, { accepted });
+    return json(response, 404, { message: '接口不存在' });
   } catch {
     return json(response, 400, { message: '回报参数无效' });
   }
 }
-exports.reportServer = server => server.on('request', handleReport);
+exports.reportServer = (server, options) => {
+  server.on('request', handleReport);
+  bindBadgeSocket(server, options?.wsParser);
+};

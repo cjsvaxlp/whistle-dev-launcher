@@ -1,5 +1,5 @@
-// Reports are emitted by the injected badge only after a same-origin HEAD probe
-// receives the local-forwarding marker. This is diagnostic state, not authorization.
+// The badge reports the marker injected into the current document.
+// This is diagnostic state, not authorization.
 const reports = new Map();
 const { confirmationMaxAge: MAX_AGE } = require('../badge/timing.js');
 const { config, prefixOf } = require('../../../business/config.cjs');

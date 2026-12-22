@@ -281,10 +281,9 @@ export function buildRule(projects, locals, compat = {}, api = []) {
     MARKER,
     '# 由 cafe-tools 自动同步，请勿手动编辑',
     `${HOST} enable://capture`,
-    `${HOST}/__cafe/confirm cafe-projects://browser-report cache://no-store`,
+    `${HOST}/__cafe/status cafe-projects://badge-status`,
     `${HOST}/__cafe/badge.js cafe-projects://badge-js`,
     `${HOST}/__cafe/badge.css cafe-projects://badge-css`,
-    `${HOST}/__cafe/state.json ${ruleUrl('file', stateFile)}`,
     ...navigationRules(projects, ruleUrl),
   ];
   const badgeHtml = readFileSync(BADGE_HTML, 'utf8');
