@@ -1,3 +1,4 @@
+import './live.mjs';
 import { showError } from '../shared/toast/toast.mjs';
 
 async function startPanel() {

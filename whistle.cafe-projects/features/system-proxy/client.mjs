@@ -10,7 +10,6 @@ export async function bindProxyMode() {
   let lastError = '';
   let lastNotice = '';
   let requestedMode = null;
-  let refreshTimer;
   function notifyPending(message) {
     const notice = message ? message.replace(/[…。.]+$/u, '') : '';
     if (notice && notice !== lastNotice) showInfo(message);
@@ -21,8 +20,8 @@ export async function bindProxyMode() {
   function selectMode(mode) {
     for (const input of control.querySelectorAll('input[name="proxy-mode"]')) input.checked = input.value === mode;
   }
-  async function readMode() {
-    const response = await fetch('./api/proxy-mode', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+  async function readMode(pushed) {
+    const response = pushed || await window.cafeLive.read('/api/proxy-mode');
     if (!response.ok) throw new Error('无法读取代理接入模式');
     const data = await response.json();
     savedMode = data.mode;
@@ -91,27 +90,17 @@ export async function bindProxyMode() {
       showError(error.message);
     } finally { busy = false; control.disabled = !supported; }
   });
-  async function refresh() {
-    clearTimeout(refreshTimer);
+  async function refresh(pushed) {
     if (!busy && !document.hidden && !isExpectedDisconnect()) {
       busy = true;
-      try { await readMode(); } catch (error) {
+      try { await readMode(pushed); } catch (error) {
         if (!isExpectedConnectionError(error)) {
           if (lastError !== error.message) showError(error.message);
           lastError = error.message;
         }
       } finally { busy = false; }
     }
-    clearTimeout(refreshTimer);
-    if (!document.hidden) refreshTimer = setTimeout(refresh, 3000);
   }
-  document.addEventListener('visibilitychange', () => {
-    clearTimeout(refreshTimer);
-    if (!document.hidden) refresh();
-  });
-  window.addEventListener('pagehide', () => clearTimeout(refreshTimer));
-  window.addEventListener('pageshow', event => {
-    if (event.persisted && !document.hidden) refresh();
-  });
+  window.cafeLive.subscribe('/api/proxy-mode', refresh);
   await refresh();
 }

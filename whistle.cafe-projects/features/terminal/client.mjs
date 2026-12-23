@@ -1,3 +1,4 @@
+import '../../panel/live.mjs';
 import { showError, reportError } from '../../shared/toast/toast.mjs';
 import { confirmAction, post } from '../../shared/http/client.mjs';
 
@@ -20,7 +21,7 @@ let pending = false;
 let logRequest;
 const scrollPositions = new Map();
 let restoringScroll = false;
-let refreshTimer;
+let stopLogSubscription;
 let diagnosticsKey;
 let projectRevision = 0;
 
@@ -61,16 +62,22 @@ function readScrollPosition() {
   return output.scrollTop + output.clientHeight >= output.scrollHeight - 30 ? null : output.scrollTop;
 }
 
-async function refresh() {
+function subscribeLogs() {
+  stopLogSubscription?.();
+  if (document.hidden || workspaceChanged) return;
+  const query = workspace ? '?' + new URLSearchParams({ workspace }) : '';
+  stopLogSubscription = window.cafeLive.subscribe('/api/logs/' + project + query, refresh);
+}
+
+async function refresh(pushed) {
   if (logRequest || pending || document.hidden || workspaceChanged) return;
-  clearTimeout(refreshTimer);
   const request = new AbortController();
   logRequest = request;
   const deadline = setTimeout(() => request.abort(new DOMException('读取日志超时', 'TimeoutError')), 5000);
   const revision = projectRevision;
   try {
     const query = workspace ? '?' + new URLSearchParams({ workspace }) : '';
-    const response = await fetch(`./api/logs/${encodeURIComponent(project)}${query}`, { cache: 'no-store', signal: request.signal });
+    const response = pushed || await window.cafeLive.read(`/api/logs/${project}${query}`, { signal: request.signal });
     const data = await response.json();
     if (revision !== projectRevision) return;
     if (!response.ok) {
@@ -115,7 +122,7 @@ async function refresh() {
     setStatus(workspaceChanged ? '工作区已切换，请从主面板重新打开终端' : '等待 Whistle…', 'warn');
     reportError('terminal-load', error.message);
     if (workspaceChanged) {
-      clearTimeout(refreshTimer);
+      stopLogSubscription?.();
       output.textContent = '';
       diags.replaceChildren();
       notice.hidden = false;
@@ -124,13 +131,7 @@ async function refresh() {
     takeover.hidden = true;
   } finally {
     clearTimeout(deadline);
-    if (logRequest === request) {
-      logRequest = undefined;
-      clearTimeout(refreshTimer);
-      if (!document.hidden && !workspaceChanged && !pending) {
-        refreshTimer = setTimeout(refresh, 3000);
-      }
-    }
+    if (logRequest === request) logRequest = undefined;
   }
 }
 
@@ -184,16 +185,15 @@ if (params.get('embedded') === '1') {
     notice.hidden = true;
     takeover.hidden = true;
     setStatus('正在读取日志…', '');
+    subscribeLogs();
     refresh();
   });
 }
 
+subscribeLogs();
 refresh();
-document.addEventListener('visibilitychange', () => {
-  clearTimeout(refreshTimer);
-  if (!document.hidden && !pending && !workspaceChanged) refresh();
-});
-window.addEventListener('pagehide', () => clearTimeout(refreshTimer));
+document.addEventListener('visibilitychange', subscribeLogs);
+window.addEventListener('pagehide', () => stopLogSubscription?.());
 window.addEventListener('pageshow', event => {
-  if (event.persisted && !document.hidden && !workspaceChanged) refresh();
+  if (event.persisted) subscribeLogs();
 });
