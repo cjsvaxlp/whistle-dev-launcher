@@ -14,6 +14,7 @@ const { doctor, fix } = require('../features/doctor/server.cjs');
 const { getLog, clearProjectLogs } = require('../features/logs/routes.cjs');
 const { listLogRuns } = require('../features/logs/store.cjs');
 const { getRule, restartWhistle } = require('../features/whistle/server.cjs');
+const { bindPanelLive } = require('./panel-live.cjs');
 const { renderHtml } = require('./templates.cjs');
 
 const panelAssets = new Map([
@@ -38,6 +39,7 @@ const panelAssets = new Map([
   ["/", ["panel/index.html", "text/html; charset=utf-8"]],
   ["/features/terminal/terminal.css", ["features/terminal/terminal.css", "text/css; charset=utf-8"]],
   ["/features/badge/badge.html", ["features/badge/badge.html", "text/html; charset=utf-8"]],
+  ["/panel/live.mjs", ["panel/live.mjs", "text/javascript; charset=utf-8"]],
   ["/panel/app.mjs", ["panel/app.mjs", "text/javascript; charset=utf-8"]],
   ["/terminal.html", ["features/terminal/terminal.html", "text/html; charset=utf-8"]],
   ["/features/terminal/terminal.html", ["features/terminal/terminal.html", "text/html; charset=utf-8"]],
@@ -84,7 +86,7 @@ function servePanel(response, path) {
   }
 }
 
-async function handle(request, response) {
+async function handle(request, response, liveRead = false) {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   const url = new URL(request.url, origin);
@@ -93,10 +95,10 @@ async function handle(request, response) {
   if (path === '/api/node-versions' && ['GET', 'POST'].includes(request.method)) return require('../features/node-versions/server.cjs').handle(request, response, url);
   if (request.method === 'GET') {
     if (panelAssets.has(path)) return servePanel(response, path);
-    if (path === '/api/proxy-mode') return json(response, 200, modeSnapshot());
+    if (liveRead && path === '/api/proxy-mode') return json(response, 200, modeSnapshot());
     if (path === '/api/token') return json(response, 200, { token, desktopOwner: process.env.CAFE_DESKTOP_OWNER || null });
     if (path === '/api/workspaces') return json(response, 200, await workspaceOverview());
-    if (path === '/api/projects') {
+    if (liveRead && path === '/api/projects') {
       try {
         return json(response, 200, snapshot());
       } catch (error) {
@@ -122,6 +124,9 @@ async function handle(request, response) {
   const logMatch = /^\/api\/logs\/([a-z0-9-]+)(?:\/(runs|clear))?$/.exec(path);
   if (logMatch) {
     const [, project, action] = logMatch;
+    if (!liveRead && !action && url.searchParams.get('download') !== '1') {
+      return json(response, 404, { message: '接口不存在' });
+    }
     if (url.searchParams.has('workspace') && url.searchParams.get('workspace') !== readWorkspace()) return json(response, 409, { message: '工作区已切换，请从主面板重新打开终端' });
     if (action === 'clear' && (request.method !== 'POST' || !authorized(request))) {
       return json(response, 403, { message: '请从本机 Whistle 面板操作' });
@@ -183,7 +188,9 @@ async function handle(request, response) {
   json(response, 404, { message: '接口不存在' });
 }
 
-exports.uiServer = server => {
+exports.uiServer = (server, options) => {
+  const parser = options?.wsParser;
+  bindPanelLive(server, parser, readPanelLive);
   server.on('request', (request, response) => {
     handle(request, response).catch(error => {
       if (response.headersSent) return response.destroy();
@@ -193,3 +200,21 @@ exports.uiServer = server => {
     });
   });
 };
+
+// Snapshot reads stay internal to the authenticated panel connection.
+async function readPanelLive(path) {
+  let status;
+  let body;
+  try {
+    await handle({ url: path, method: 'GET' }, {
+      setHeader() {},
+      writeHead(code) { status = code; },
+      end(value) { body = value; },
+    }, true);
+  } catch (error) {
+    status = 503;
+    body = JSON.stringify({ message: error.message });
+  }
+  return { status, data: JSON.parse(body) };
+}
+exports.readPanelLive = readPanelLive;

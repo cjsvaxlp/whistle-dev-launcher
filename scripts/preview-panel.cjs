@@ -153,6 +153,19 @@ http.createServer(async (request, response) => {
   try {
     const type = /\.(?:mjs|js)$/.test(file) ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
     let text = readFileSync(file, 'utf8');
+    // Preview runs without a Whistle plugin process. Only its demo data
+    // uses this adapter, which is never served by the installed application.
+    if (relative === 'panel/live.mjs') text = `
+      window.cafeLive = {
+        read(path, options) { return fetch(path, options); },
+        subscribe(path, listener) {
+          const timer = setInterval(async () => {
+            if (!document.hidden) listener(await this.read(path));
+          }, 3000);
+          return () => clearInterval(timer);
+        },
+      };
+    `;
     if (type === 'text/html') {
       text = renderHtml(text, name => readFileSync(resolve(root, name), 'utf8'));
       text = text.replaceAll('CAFE_CSRF', state.token);

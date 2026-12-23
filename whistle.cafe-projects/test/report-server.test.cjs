@@ -82,13 +82,14 @@ test('plugin protocol responds without redirect and shares confirmation with pan
   // A damaged/unwritable logs location must not turn a readable checkout into
   // a failed project-list request (including Windows ENOTDIR/EACCES failures).
   writeFileSync(join(directory, 'logs'), 'blocked log directory');
-  const listResponse = await fetch('http://127.0.0.1:' + panel.address().port + '/api/projects');
+  const { readPanelLive } = require('../server/ui-server.cjs');
+  const listResponse = await readPanelLive('/api/projects');
   assert.equal(listResponse.status, 200);
-  const state = await listResponse.json();
+  const state = listResponse.data;
   assert.match(state.projects[0].logError, /无法读取项目日志/);
   assert.equal(state.projects[0].log, false);
   rmSync(join(directory, 'logs'));
-  const recovered = await (await fetch('http://127.0.0.1:' + panel.address().port + '/api/projects')).json();
+  const recovered = (await readPanelLive('/api/projects')).data;
   assert.equal(recovered.projects[0].logError, '');
   assert.equal(state.projects.find(project => project.name === 'demo').browser.confirmed, true);
   for (const path of ['/__cafe/confirm', '/__cafe/state.json']) {

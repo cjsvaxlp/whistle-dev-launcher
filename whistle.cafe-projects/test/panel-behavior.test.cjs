@@ -40,6 +40,10 @@ function harness(file, extra = {}) {
     setTimeout() {}, clearTimeout() {}, AbortSignal, AbortController, DOMException,
     ...extra,
   });
+  context.window.cafeLive ||= {
+    read: (path, options) => context.fetch('.' + path, options),
+    subscribe: () => () => {},
+  };
   const source = readFileSync(require.resolve(file), 'utf8').replace(/\r\n?/g, '\n').replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
   vm.runInContext(source, context);
   return { context, nodes, document, values };
@@ -599,30 +603,19 @@ test('高级浏览器选项控制工具栏显示，勾选不切模式，取消�
   assert.deepEqual(requests, ['./api/browser-proxy-option/on', './api/browser-proxy-option/off']);
 });
 
-test('面板失败刷新逐步退避，恢复后还原间隔，准备中保持快速刷新，隐藏时停止', async () => {
-  const intervals = [];
-  let failing = true;
-  let projects = [];
-  const { context, document } = harness('../features/projects/client.mjs', {
-    setTimeout(callback, delay) { intervals.push(delay); return intervals.length; },
+test('面板状态读取失败或恢复均不启动轮询', async () => {
+  let reads = 0;
+  const { context } = harness('../features/projects/client.mjs', {
+    setTimeout() { assert.fail('状态读取不应调度下一次轮询'); },
     fetch: async () => {
-      if (failing) throw new Error('offline');
-      return { ok: true, json: async () => ({ workspace: '/work', projects }) };
+      if (++reads === 1) throw new Error('offline');
+      return { ok: true, json: async () => ({ workspace: '/work', projects: [] }) };
     },
   });
   vm.runInContext('render = () => {};', context);
-  for (let i = 0; i < 5; i++) await context.load();
-  assert.deepEqual(intervals, [15000, 30000, 60000, 120000, 120000]);
-  failing = false;
   await context.load();
-  assert.equal(intervals.at(-1), 15000);
-  projects = [{ launching: true }];
   await context.load();
-  assert.equal(intervals.at(-1), 3000);
-  document.hidden = true;
-  const scheduled = intervals.length;
-  await context.load();
-  assert.equal(intervals.length, scheduled);
+  assert.equal(reads, 2);
 });
 
 test('macOS 目录选择仍走服务端，不调用 Windows 原生命令', async () => {

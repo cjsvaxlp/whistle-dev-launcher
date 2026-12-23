@@ -144,7 +144,9 @@ test('同名 clone 切换需确认，停止原目录全部托管进程并保留�
   assert.equal(readFileSync(oldLog, 'utf8'), 'clone A log');
   assert.equal(readFileSync(bLog, 'utf8'), 'clone B log');
   assert.equal((await post('/api/stop/demo', undefined, { 'X-Cafe-Workspace': encodeURIComponent(b) })).status, 409);
-  assert.equal((await fetch(base + '/api/logs/demo?' + new URLSearchParams({ workspace: b }))).status, 409);
+  const { readPanelLive } = require('../server/ui-server.cjs');
+  assert.equal((await fetch(base + '/api/logs/demo')).status, 404);
+  assert.equal((await readPanelLive('/api/logs/demo?' + new URLSearchParams({ workspace: b }))).status, 409);
   assert.equal((await fetch(`http://127.0.0.1:${ports[1]}`)).status, 200);
   projects.beginWorkspaceChange();
   assert.equal((await post('/api/start/demo')).status, 409);
@@ -177,9 +179,9 @@ test('同名 clone 切换需确认，停止原目录全部托管进程并保留�
   assert.equal(await projects.runSync(), true);
   // A stale saved checkout must remain recoverable through directory selection.
   renameSync(b, b + '-moved');
-  const missingResponse = await fetch(base + '/api/projects');
+  const missingResponse = await readPanelLive('/api/projects');
   assert.equal(missingResponse.status, 503);
-  const missingData = await missingResponse.json();
+  const missingData = missingResponse.data;
   assert.equal(missingData.code, 'ENOENT');
   assert.equal(missingData.workspaceUnavailable, true);
   assert.ok(missingData.message.includes(b));

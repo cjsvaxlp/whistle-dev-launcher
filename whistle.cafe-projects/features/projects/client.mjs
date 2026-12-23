@@ -299,24 +299,10 @@ function render() {
   notifyStartup(startup);
 }
 
-const IDLE_REFRESH_INTERVAL = 15000;
-const ACTIVE_REFRESH_INTERVAL = 3000;
 let refreshInFlight;
-let refreshTimer;
-let refreshFailures = 0;
-const MAX_ERROR_REFRESH_INTERVAL = 120000;
 
 export function shouldOpenDirectly() {
   return proxyShutdown || snapshot?.proxyEnabled === false;
-}
-
-function scheduleRefresh() {
-  if (document.hidden || proxyShutdown) return;
-  const pending = !loadError && snapshot?.projects.some(project => project.installing || project.launching);
-  const interval = refreshFailures
-    ? Math.min(MAX_ERROR_REFRESH_INTERVAL, IDLE_REFRESH_INTERVAL * 2 ** Math.min(refreshFailures - 1, 4))
-    : pending ? ACTIVE_REFRESH_INTERVAL : IDLE_REFRESH_INTERVAL;
-  refreshTimer = setTimeout(load, interval);
 }
 
 proxySwitch.addEventListener('change', async () => {
@@ -328,7 +314,6 @@ proxySwitch.addEventListener('change', async () => {
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || '切换本地代理失败');
     proxyShutdown = false;
-    if (proxyShutdown) clearTimeout(refreshTimer);
     await refreshInFlight;
     snapshot.proxyEnabled = data.proxyEnabled;
     showInfo(data.message);
@@ -341,11 +326,10 @@ proxySwitch.addEventListener('change', async () => {
   }
 });
 
-export function load({ fresh = false } = {}) {
+export function load({ fresh = false, pushed } = {}) {
   if (proxyShutdown || isExpectedDisconnect()) return Promise.resolve();
-  if (refreshInFlight) return fresh ? refreshInFlight.then(() => load()) : refreshInFlight;
-  clearTimeout(refreshTimer);
-  refreshInFlight = fetch('./api/projects', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+  if (refreshInFlight) return fresh || pushed ? refreshInFlight.then(() => load({ pushed })) : refreshInFlight;
+  refreshInFlight = (pushed ? Promise.resolve(pushed) : window.cafeLive.read('/api/projects'))
     .then(response => response.json().then(data => ({ response, data })))
     .then(({ response, data }) => {
       if (isExpectedDisconnect()) return;
@@ -354,7 +338,6 @@ export function load({ fresh = false } = {}) {
         throw Object.assign(new Error(data.message || '读取状态失败'), { workspaceUnavailable: data.workspaceUnavailable === true });
       }
       loadError = '';
-      refreshFailures = 0;
       reportError('projects-load', '');
       reportError('sync', data.syncError || '');
       for (const project of data.projects) {
@@ -367,7 +350,6 @@ export function load({ fresh = false } = {}) {
     })
     .catch(error => {
       if (isExpectedConnectionError(error)) return;
-      refreshFailures++;
       snapshot ??= { projects: [] };
       snapshot.workspaceUnavailable = error.workspaceUnavailable === true;
       snapshot.connectionUnavailable = /^(Load failed|Failed to fetch|NetworkError(?: when attempting to fetch resource\.)?)$/i.test(error.message || '');
@@ -381,7 +363,6 @@ export function load({ fresh = false } = {}) {
     })
     .finally(() => {
       refreshInFlight = null;
-      scheduleRefresh();
     });
   return refreshInFlight;
 }
@@ -505,10 +486,7 @@ onlyFav.addEventListener('change', () => {
   render();
 });
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) clearTimeout(refreshTimer);
-  else load();
-});
+window.cafeLive.subscribe('/api/projects', pushed => load({ pushed }));
 
 export function hasWorkspace() {
   return Boolean(snapshot?.workspace);

@@ -108,7 +108,10 @@ test('panel lifecycle, install guard, and project log cleanup', {
   const { token, desktopOwner } = await (await get('/api/token')).json();
   assert.equal(desktopOwner, 'fixture-desktop-session');
   const post = (path, key = token) => fetch(base + path, { method: 'POST', headers: { 'X-Cafe-Token': key } });
-  const project = async name => (await (await get('/api/projects')).json()).projects.find(item => item.name === name);
+  const { readPanelLive } = require('../server/ui-server.cjs');
+  assert.equal((await get('/api/projects')).status, 404);
+  assert.equal((await get('/api/proxy-mode')).status, 404);
+  const project = async name => (await readPanelLive('/api/projects')).data.projects.find(item => item.name === name);
 
   for (const asset of ['client.mjs', 'style.css']) assert.equal((await get('/features/node-versions/' + asset)).status, 200);
   assert.equal((await get('/shared/http/connection-state.mjs')).status, 200);
@@ -191,7 +194,7 @@ test('panel lifecycle, install guard, and project log cleanup', {
     await delay(50);
   }
   assert.equal((await project('missing')).startup.stage, 'failed');
-  assert.match((await (await get('/api/logs/missing')).json()).lines.join('\n'), /fixture install failure/);
+  assert.match((await readPanelLive('/api/logs/missing')).data.lines.join('\n'), /fixture install failure/);
   assert.equal(terminalLaunches.length, 1);
 
   const switchNode = version => fetch(base + '/api/switch-node/missing', {
